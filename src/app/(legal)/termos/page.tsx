@@ -22,8 +22,8 @@ export default function Termos() {
       <h2>1. O Serviço</h2>
       <p>
         O {C.name} é um software por assinatura (SaaS) que reúne métricas de plataformas de anúncio que você conecta e as apresenta em dashboards e
-        análises, com links para enviar ao cliente, além de permitir criar landing pages. Também sugere otimizações, que só são aplicadas nas campanhas quando
-        você clica em Aplicar ou liga o modo automático. Os recursos disponíveis dependem do plano contratado.
+        análises, com links para enviar ao cliente, além de permitir criar landing pages. Também sugere otimizações, que você decide se faz e aplica
+        no gerenciador da própria plataforma; o {C.name} não altera as campanhas. Os recursos disponíveis dependem do plano contratado.
       </p>
 
       <h2>2. Conta e responsabilidades</h2>
@@ -31,7 +31,7 @@ export default function Termos() {
         <li>Você precisa ter 18 anos ou mais e informar dados verdadeiros.</li>
         <li>Você é responsável pela senha e por tudo o que acontece na sua conta. Avise-nos se suspeitar de acesso indevido.</li>
         <li>O dono da organização decide quem participa e com qual papel, dentro do limite de usuários do plano.</li>
-        <li>Você responde pelas decisões tomadas a partir dos dados e pelas otimizações que aplicar ou deixar no automático.</li>
+        <li>Você responde pelas decisões tomadas a partir dos dados e pelas mudanças que fizer nas suas contas de anúncio.</li>
       </ul>
 
       <h2>3. Planos e pagamento</h2>
@@ -60,9 +60,8 @@ export default function Termos() {
 
       <h2>5. Conexões com plataformas de terceiros</h2>
       <p>
-        Ao conectar uma conta de anúncio, você declara ter autorização para acessá-la e nos permite a leitura e as alterações autorizadas por
-        você: ler as métricas necessárias e, quando você aplicar uma otimização ou ligar o automático, pausar campanhas e ajustar o orçamento
-        diário. Você pode desconectá-la a qualquer momento.
+        Ao conectar uma conta de anúncio, você declara ter autorização para acessá-la e nos permite ler as métricas necessárias para o Serviço. O {C.name}
+        não altera campanhas, orçamentos ou anúncios. Você pode desconectá-la a qualquer momento.
       </p>
       <p>
         As conexões com a Meta, o Google e outras plataformas dependem desses serviços e estão sujeitas às políticas e aos termos

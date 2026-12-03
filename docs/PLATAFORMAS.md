@@ -51,7 +51,7 @@ Enquanto o login de uma plataforma depende de aprovação (a Análise do App do 
 
 | Plataforma | Por token hoje | O que o cliente cola |
 |---|---|---|
-| Meta Ads, Instagram e Página do Facebook | Sim | Token de usuário do sistema do Business Manager dele (não expira), com `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic`, `instagram_manage_insights` e, para o botão Aplicar, `ads_management` |
+| Meta Ads, Instagram e Página do Facebook | Sim | Token de usuário do sistema do Business Manager dele (não expira), com `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic` e `instagram_manage_insights` (só leitura) |
 | GA4 | Sim | Chave JSON de uma conta de serviço do Google Cloud dele, com acesso de Leitor na propriedade. A chave fica no Vault (no lugar do refresh token, prefixo `sa:`) e gera o token de 1 hora quando precisa (`providers/google-service-account.ts`). Não expira |
 | TikTok Ads | Sim, para quem tem app aprovado | App ID, Secret e o `auth_code` da autorização do anunciante no app dele. O VYZ troca pelo token de longo prazo; o Secret não fica guardado |
 | LinkedIn Ads | Sim, para quem tem o Advertising API aprovado | Token do gerador do app dele (`r_ads` e `r_ads_reporting`). Vale 60 dias: a conexão expira e pede "Trocar token" |
@@ -73,7 +73,7 @@ Ressalva do Meta: sem a Análise do App, o token lê com segurança as contas da
    - ativos: **Contas de anúncio**, **Páginas** e **Contas do Instagram**;
    - permissões: todas as da tabela abaixo.
 
-   O ID dessa configuração vai em `META_LOGIN_CONFIG_ID`. O código não manda `scope`: as permissões vêm desta configuração. Sem `ads_management`, o VYZ só lê, e o botão Aplicar avisa para reconectar.
+   O ID dessa configuração vai em `META_LOGIN_CONFIG_ID`. O código não manda `scope`: as permissões vêm desta configuração. Sem `ads_management`: o VYZ só lê.
 
    Permissões que o código usa de fato (login e token do cliente):
 
@@ -81,7 +81,6 @@ Ressalva do Meta: sem a Análise do App, o token lê com segurança as contas da
    |---|---|
    | `ads_read` | Ler campanhas, conjuntos, anúncios e métricas das contas de anúncio escolhidas. |
    | `business_management` | Listar os Business Managers e as contas de anúncio de cada um. |
-   | `ads_management` | Pausar ou reativar campanha e mudar o orçamento diário, só no Aplicar ou no automático (opcional: sem ela, o VYZ só lê). |
    | `pages_show_list` | Listar as Páginas do Facebook da pessoa e os Instagrams ligados a elas. |
    | `read_insights` | Ler os números das Páginas (seguidores, visualizações, interações). |
    | `pages_read_engagement` | Ler os posts das Páginas e as interações deles, para o ranking de conteúdo. |
@@ -91,7 +90,7 @@ Ressalva do Meta: sem a Análise do App, o token lê com segurança as contas da
 
    Fora do login do cliente, o WhatsApp do VYZ usa um token próprio de usuário do sistema com `whatsapp_business_messaging` (envio de relatórios e alertas; ver `docs/WHATSAPP.md`).
 
-   A separação "login padrão só leitura + passo opcional para escrita" fica para depois da Análise do App: exige uma segunda configuração (com `ads_management`) só para esse passo.
+   O VYZ não pede `ads_management` (decisão de 03/12/2026): não altera as contas de anúncio, só sugere (`OPTIMIZE_WRITES` em `src/features/optimize/actions.ts`).
 5. Em Configurações > Básico, preencha:
    - o domínio do app: `vyzualize.com.br`;
    - a política de privacidade;
@@ -101,8 +100,8 @@ Ressalva do Meta: sem a Análise do App, o token lê com segurança as contas da
    - em URIs de redirecionamento do OAuth válidos, ponha `https://vyzualize.com.br/api/integrations/meta/callback`;
    - ligue **Exigir segredo do app**.
 7. Na **Análise do App**, peça Acesso Avançado para todas as permissões da tabela do passo 4 (as de Página e Instagram também: sem elas, só as contas da própria empresa funcionam).
-   - Grave um vídeo mostrando o login, a lista de contas e o botão Aplicar com o "de → para".
-   - Explique que o VYZ só pausa campanhas e ajusta orçamento, sempre com registro e com a opção de desfazer.
+   - Grave um vídeo mostrando o login, a escolha das contas e os dados chegando no dashboard.
+   - Status (30/11/2026): todas aprovadas com Acesso Avançado, menos `ads_management`, que saiu do app.
 8. Variáveis na Vercel: `META_APP_ID`, `META_APP_SECRET` e `META_LOGIN_CONFIG_ID`.
 
 ## Google Ads e YouTube
@@ -197,14 +196,9 @@ Por isso, no VYZ elas são da modalidade **importação por planilha**: o client
 
 O que ainda não tem: login do Google para planilha fechada (hoje é só por link compartilhado) e planilha com colunas além das do modelo.
 
-## Otimizações (botão Aplicar e automático)
+## Otimizações (só sugestão)
 
-- Só aparecem em tarefas de campanhas do Meta, do Google ou do TikTok com conexão ativa (`WRITE_PLATFORMS` em `src/features/optimize/actions.ts`).
-- O VYZ confere na plataforma se o valor ainda é o "de" antes de mudar; se alguém mexeu, não altera nada.
-- Tudo fica em `optimization_runs`, e dá para desfazer em até 30 dias (`UNDO_DAYS` em `src/server/optimize/service.ts`).
-- O automático é do Avançado e do Personalizado (`autoOptimize`) e é configurado por workspace no A Fazer:
-  - variação máxima do orçamento por dia;
-  - idade mínima da campanha;
-  - se pode pausar e se pode aumentar o orçamento (desligado por padrão).
-
-  Ele nunca cria nem reativa campanha.
+- O VYZ não altera nada nas contas de anúncio: `OPTIMIZE_WRITES = false` em `src/features/optimize/actions.ts`.
+- As tarefas de campanhas do Meta, do Google e do TikTok mostram a mudança sugerida ("de → para") e o botão **Como fazer**, com o passo a passo (`manualSteps`) e o link do gerenciador (`MANAGER_URL`).
+- A pessoa faz a mudança na plataforma e marca a tarefa como concluída.
+- O código de aplicar, desfazer e do automático (`src/server/optimize/`) continua no repositório, travado pela mesma constante, e `autoOptimize` está desligado em todos os planos.

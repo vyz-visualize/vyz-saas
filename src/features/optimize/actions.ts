@@ -1,17 +1,19 @@
-// Otimizações que o VYZ aplica nas plataformas pela API, a partir das tarefas
-// do A Fazer. Puro: serve ao site, ao app, às rotas e aos testes.
+// Otimizações sugeridas a partir das tarefas do A Fazer. Puro: serve ao site,
+// ao app, às rotas e aos testes.
 //
-// Dois tipos de mudança, sempre numa campanha que já existe:
-//   - pause:  pausar a campanha (nunca reativa sozinho; reativar só desfazendo);
+// Dois tipos de sugestão, sempre numa campanha que já existe:
+//   - pause:  pausar a campanha;
 //   - budget: mudar o orçamento diário da campanha.
-// Com aprovação (todos os planos): a pessoa vê o "de → para" e toca em Aplicar.
-// Automático (Avançado): o VYZ aplica dentro dos limites do projeto (ver
-// checkAutopilot) e avisa pelo app e pelo WhatsApp. Tudo fica registrado e
-// pode ser desfeito.
+// O VYZ NÃO altera nada nas contas de anúncio (OPTIMIZE_WRITES = false): mostra o
+// "de → para" e o passo a passo, e a pessoa faz no gerenciador da plataforma.
+// O código de aplicar e do automático continua aqui, desligado, caso um dia volte.
+
+/** O VYZ escreve nas contas de anúncio? Desligado: só sugere. */
+export const OPTIMIZE_WRITES = false;
 
 export type OptimizationKind = "pause" | "budget";
 
-/** Plataformas em que o VYZ consegue aplicar pela API (escrita). */
+/** Plataformas em que o VYZ sugere mudança de campanha (pausar, orçamento). */
 export const WRITE_PLATFORMS = ["meta", "google", "tiktok"] as const;
 export type WritePlatform = (typeof WRITE_PLATFORMS)[number];
 export const isWritePlatform = (v: unknown): v is WritePlatform => (WRITE_PLATFORMS as readonly unknown[]).includes(v);
@@ -97,6 +99,39 @@ export function inverseAction(a: OptimizationAction): OptimizationAction {
 
 /** Variação do orçamento (+0,2 = 20% a mais). */
 export const budgetChange = (a: OptimizationAction) => (a.kind === "budget" ? (a.to as number) / (a.from as number) - 1 : 0);
+
+// ---- como fazer na plataforma ---------------------------------------------------------
+
+/** Link do gerenciador de anúncios da plataforma. */
+export const MANAGER_URL: Record<WritePlatform, string> = {
+  meta: "https://adsmanager.facebook.com/adsmanager/manage/campaigns",
+  google: "https://ads.google.com/aw/campaigns",
+  tiktok: "https://ads.tiktok.com/i18n/manage/campaign",
+};
+
+export const MANAGER_NAME: Record<WritePlatform, string> = {
+  meta: "Gerenciador de Anúncios do Meta",
+  google: "Google Ads",
+  tiktok: "TikTok Ads Manager",
+};
+
+/** Passo a passo para a pessoa fazer a mudança no gerenciador. */
+export function manualSteps(a: OptimizationAction): string[] {
+  const open = `Abra o ${MANAGER_NAME[a.platform]} na conta desta campanha.`;
+  const find = `Na lista de campanhas, procure por "${a.campaignName}".`;
+  if (a.kind === "pause") {
+    if (a.to === "paused") return [open, find, "Desligue a chave de status da campanha para pausar.", "Confira se o status mudou para pausada."];
+    return [open, find, "Ligue a chave de status da campanha para reativar.", "Confira se o status voltou para ativa."];
+  }
+  const to = money(a.to as number, a.currency);
+  const budgetWhere =
+    a.platform === "meta"
+      ? "Clique no valor da coluna Orçamento (se o orçamento estiver nos conjuntos de anúncios, ajuste em cada conjunto)."
+      : a.platform === "google"
+        ? "Clique no valor da coluna Orçamento e edite o orçamento diário."
+        : "Clique em Editar na campanha e vá em Orçamento (se estiver nos grupos de anúncios, ajuste em cada grupo).";
+  return [open, find, budgetWhere, `Troque o orçamento diário para ${to} e salve.`];
+}
 
 // ---- automático (Avançado) ----------------------------------------------------------
 

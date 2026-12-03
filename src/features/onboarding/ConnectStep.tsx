@@ -121,7 +121,7 @@ export function ConnectStep({ state, result, api, nav, showTestBadges }: { state
     ? missing
       ? `Quer conectar o ${PROVIDERS[missing].name} também? Se não, é só continuar.`
       : "Agora é só continuar e escolher as contas."
-    : "Um login por plataforma, sem copiar ID. O VYZ lê os relatórios e só altera campanhas quando você clica em Aplicar ou liga o automático.";
+    : "Um login por plataforma, sem copiar ID. O VYZ só lê os relatórios e não altera nada nas suas campanhas.";
 
   // volta do login: tira ?conectado=/?erro= e o "#_=_" que a Meta põe no fim, sem recarregar
   useEffect(() => {

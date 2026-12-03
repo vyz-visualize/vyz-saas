@@ -1,9 +1,10 @@
 // Como cada plataforma entra no VYZ. Puro: serve à tela de contas, ao A Fazer
 // e à documentação (docs/PLATAFORMAS.md, que segue esta mesma tabela).
 //
-//   oauth_write  login (OAuth) com leitura e escrita: o VYZ lê os dados e
-//                aplica otimizações (pausar, orçamento) pelo botão Aplicar;
-//   oauth_read   login (OAuth) só leitura: dados entram, mudanças são manuais;
+//   oauth_write  login (OAuth) com leitura e escrita. Sem uso hoje: o VYZ não
+//                altera as contas (OPTIMIZE_WRITES), só sugere;
+//   oauth_read   login (OAuth) só leitura: dados entram, mudanças são manuais
+//                (o VYZ sugere e a pessoa faz no gerenciador);
 //   import       sem API aberta: os dados entram por planilha (CSV ou Google
 //                Sheets) ou relatório agendado; mudanças são manuais.
 //
@@ -29,10 +30,10 @@ export type PlatformConnection = {
 
 export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
   meta: {
-    mode: "oauth_write",
+    mode: "oauth_read",
     status: "live",
-    writes: ["pausar e reativar campanha", "orçamento diário"],
-    note: "Login do Meta: dados e otimizações aplicadas pelo VYZ.",
+    writes: [],
+    note: "Login do Meta: dados das contas de anúncio, só leitura. Otimizações são sugeridas e feitas por você no Gerenciador.",
   },
   instagram: {
     mode: "oauth_read",
@@ -47,15 +48,15 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     note: "Vem pelo login do Meta: seguidores, visualizações, interações e posts.",
   },
   google: {
-    mode: "oauth_write",
+    mode: "oauth_read",
     status: "live",
-    writes: ["pausar e reativar campanha", "orçamento diário"],
-    note: "Login do Google: dados e otimizações aplicadas pelo VYZ.",
+    writes: [],
+    note: "Login do Google: dados das contas do Google Ads, só leitura. Otimizações são sugeridas e feitas por você no Google Ads.",
   },
   youtube: {
-    mode: "oauth_write",
+    mode: "oauth_read",
     status: "live",
-    writes: ["pausar e reativar campanha", "orçamento diário"],
+    writes: [],
     note: "Entra pelo login do Google Ads (as campanhas de vídeo estão lá).",
   },
   ga4: {
@@ -65,10 +66,10 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     note: "Login do Google, só leitura (propriedades do GA4).",
   },
   tiktok: {
-    mode: "oauth_write",
+    mode: "oauth_read",
     status: "live",
-    writes: ["pausar e reativar campanha", "orçamento diário"],
-    note: "Login do TikTok: dados das contas de anúncio.",
+    writes: [],
+    note: "Login do TikTok: dados das contas de anúncio, só leitura.",
   },
   linkedin: {
     mode: "oauth_read",

@@ -9,7 +9,7 @@
 // Desfazer); no Avançado há o automático por projeto. Responsáveis, cronograma, grupos e
 // roteiros são do plano completo; nos demais aparecem travados.
 
-import { AlarmClock, Bot, CalendarCheck, Check, ChevronDown, CircleCheck, Download, FolderPlus, ListChecks, ListTodo, MoreHorizontal, Plus, Search, SlidersHorizontal, Sparkles, Trash2, Users, Wand2, X, Zap } from "lucide-react";
+import { AlarmClock, CalendarCheck, Check, ChevronDown, CircleCheck, Download, FolderPlus, ListChecks, ListTodo, MoreHorizontal, Plus, Search, SlidersHorizontal, Sparkles, Trash2, Users, Wand2, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Badge, EmptyState, LockBadge, Modal, PageHeader, SelectField, TextField } from "@/components/ui/kit";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/Menu";
@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/controls";
 import { useToast } from "@/components/ui/Toast";
 import { availableIn } from "@/features/pricing/entitlements";
 import { useWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
-import { ApplyModal, AutopilotButton, AutopilotModal, autopilotOn, RunsSection } from "@/features/optimize/OptimizePanel";
+import { ApplyModal, RunsSection } from "@/features/optimize/OptimizePanel";
 import type { OptimizationAction } from "@/features/optimize/actions";
 import { applyPlaybook, createTask, createTaskGroup, deleteTask, markTasksSeen, updateTask } from "@/server/todo/actions";
 import { addDays } from "./auto";
@@ -140,7 +140,6 @@ export function TodoPage({ state }: { state: TodoState }) {
   const [play, setPlay] = useState({ id: PLAYBOOKS[0].id, start: state.today, projectId: "" });
   const [pending, start] = useTransition();
   const [applying, setApplying] = useState<{ id: string; title: string; action: OptimizationAction } | null>(null);
-  const [pilotOpen, setPilotOpen] = useState(false);
   const announced = useRef(false);
 
   // dados novos do servidor (depois de uma ação) substituem os locais
@@ -167,7 +166,6 @@ export function TodoPage({ state }: { state: TodoState }) {
   const selects = [filters.status, filters.stage, filters.priority, filters.situation, filters.assignee, filters.group].filter((v) => v !== "all").length;
   const filtered = selects > 0 || filters.q.trim() !== "" || view !== "all";
   const set = <K extends keyof TaskFilters>(k: K, v: TaskFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
-  const pilots = autopilotOn(state);
 
   function clearFilters() {
     setFilters((f) => ({ ...EMPTY_FILTERS, focus: f.focus }));
@@ -296,32 +294,23 @@ export function TodoPage({ state }: { state: TodoState }) {
           state.canEdit && (
             <>
               {/* em tela larga, o que o plano libera fica à vista; nas menores (e o que está travado), no menu ao lado do botão principal */}
-              {(state.autopilot.allowed || full) && (
+              {full && (
                 <div className="flex items-center gap-1 max-xl:hidden">
-                  {state.autopilot.allowed && <AutopilotButton state={state} onOpen={() => setPilotOpen(true)} />}
-                  {full && (
-                    <>
-                      <button type="button" onClick={() => setPlayOpen(true)} className={btn.quiet}>
-                        <Wand2 size={16} aria-hidden />
-                        Roteiros
-                      </button>
-                      <button type="button" onClick={() => setGroupOpen(true)} className={btn.quiet}>
-                        <FolderPlus size={16} aria-hidden />
-                        Novo grupo
-                      </button>
-                    </>
-                  )}
+                  <button type="button" onClick={() => setPlayOpen(true)} className={btn.quiet}>
+                    <Wand2 size={16} aria-hidden />
+                    Roteiros
+                  </button>
+                  <button type="button" onClick={() => setGroupOpen(true)} className={btn.quiet}>
+                    <FolderPlus size={16} aria-hidden />
+                    Novo grupo
+                  </button>
                 </div>
               )}
               <Menu>
-                <MenuTrigger aria-label="Mais ações" className={`${subtleIcon} max-sm:!flex-none ${state.autopilot.allowed && full ? "xl:hidden" : ""}`}>
+                <MenuTrigger aria-label="Mais ações" className={`${subtleIcon} max-sm:!flex-none ${full ? "xl:hidden" : ""}`}>
                   <MoreHorizontal size={18} aria-hidden />
                 </MenuTrigger>
                 <MenuContent align="end" className="min-w-[15rem]">
-                  <MenuItem icon={<Bot size={15} />} disabled={!state.autopilot.allowed} onSelect={() => setPilotOpen(true)} className="h-10">
-                    <span className="flex-1">Automático{pilots ? ` · ${pilots} ${pilots === 1 ? "workspace" : "workspaces"}` : ""}</span>
-                    {!state.autopilot.allowed && <LockBadge label="Avançado" />}
-                  </MenuItem>
                   <MenuItem icon={<Wand2 size={15} />} disabled={!full} onSelect={() => setPlayOpen(true)} className="h-10">
                     <span className="flex-1">Roteiros</span>
                     {!full && <LockBadge label="Avançado" />}
@@ -696,15 +685,7 @@ export function TodoPage({ state }: { state: TodoState }) {
       </Modal>
 
       <RunsSection state={state} toast={toast.show} />
-      <ApplyModal
-        task={applying}
-        onClose={() => setApplying(null)}
-        onDone={(msg) => {
-          setApplying(null);
-          toast.show(msg);
-        }}
-      />
-      {state.autopilot.allowed && <AutopilotModal open={pilotOpen} onClose={() => setPilotOpen(false)} state={state} toast={toast.show} />}
+      <ApplyModal task={applying} onClose={() => setApplying(null)} />
       {toast.node}
     </div>
   );
