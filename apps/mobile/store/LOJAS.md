@@ -234,9 +234,10 @@ store/gerar/build.sh ios-check                     # só confere que o iOS compi
 - **Enviar para as lojas:** pelas APIs da Apple e do Play, com as chaves e o script que ficam fora do git, em `~/Documents/VYZ/Publicar` (guia `PUBLICAR.md` lá). TestFlight e faixa interna do Play podem ir direto; revisão da Apple e produção do Play, só com o ok do Gustavo, a cada vez.
 - **Auditoria do iOS:** roda sozinha no `build.sh ios`. Os "Android" que sobram são mensagens internas de bibliotecas, que nunca aparecem na tela.
 
-## 9. Situação (19/11/2026)
+## 9. Situação (03/12/2026)
 
-- **Google Play:** versionCode 10 em produção.
-- **App Store:** build 10 anexado à versão 1.0.0, esperando o envio para a revisão. O envio está travado por um formulário de conformidade pendente na conta (App Store Connect); quem preenche é o Gustavo.
+- **App Store:** build 11 (app reformulado: visão de parceiro e de cliente) enviado, processado e anexado à versão 1.0.0, com as notas de revisão da seção 4. O envio para a revisão continua travado pela Apple: há dois formulários de conformidade pendentes no cadastro do app (App Store Connect), um de segurança e um sobre conteúdo gerado por IA. Quem responde é o Gustavo. Depois disso: enviar a versão para a revisão com as 6 assinaturas e os créditos prontos (seção 4).
+- **Google Play:** versionCode 10 em produção. O 11 ainda não foi gerado: o SDK do Android não está mais instalado na máquina de build (reinstalar pede o aceite das licenças do Google).
+- **Compras:** `vyz_creditos_100` e `vyz_creditos_500` estão com dados faltando na App Store (não entram na revisão enquanto isso).
 - **Preços:** os 12 valores da tabela da seção 6 aplicados nas duas lojas.
 - **Antes de cada envio:** subir o build, rodar a auditoria do iOS e conferir o plano da conta de demonstração (seção 4).
