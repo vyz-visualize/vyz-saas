@@ -1,9 +1,10 @@
 "use client";
 
-// Otimizações no A Fazer: a faixa "Aplicar" da tarefa, a confirmação (de → para), a lista
-// das mudanças aplicadas com Desfazer e o automático por projeto (Avançado).
+// Otimizações no A Fazer: a faixa com a sugestão da tarefa e o "Como fazer" (de → para,
+// passo a passo e link do gerenciador). O VYZ não altera as contas (OPTIMIZE_WRITES).
+// A lista de mudanças aplicadas e o automático ficam aqui, sem uso, caso a escrita volte.
 
-import { ArrowRight, Bot, Undo2, Zap } from "lucide-react";
+import { ArrowRight, Bot, ExternalLink, ListChecks, Undo2, Zap } from "lucide-react";
 import { useState, useTransition } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { Badge, LockBadge, Modal, SelectField, type BadgeTone } from "@/components/ui/kit";
@@ -11,8 +12,8 @@ import { btn } from "@/components/ui/styles";
 import { Switch } from "@/components/ui/controls";
 import { availableIn } from "@/features/pricing/entitlements";
 import type { TodoState } from "@/features/todo/types";
-import { applyTaskAction, saveAutopilot, undoOptimization } from "@/server/optimize/actions";
-import { AUTOPILOT_LIMITS, DEFAULT_AUTOPILOT, describeAction, type AutopilotRules, type OptimizationAction } from "./actions";
+import { saveAutopilot, undoOptimization } from "@/server/optimize/actions";
+import { AUTOPILOT_LIMITS, DEFAULT_AUTOPILOT, describeAction, MANAGER_NAME, MANAGER_URL, manualSteps, type AutopilotRules, type OptimizationAction } from "./actions";
 
 const PLATFORM_NAME: Record<string, string> = {
   meta: "Meta Ads",
@@ -22,7 +23,7 @@ const PLATFORM_NAME: Record<string, string> = {
 
 const money = (v: number, currency: string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency, maximumFractionDigits: 2 }).format(v);
 
-/** Botão pequeno "Aplicar" (a descrição da mudança fica na dica). */
+/** Botão pequeno "Como fazer" (a descrição da mudança fica na dica). */
 export function ApplyChip({ action, onClick, disabled }: { action: OptimizationAction; onClick: () => void; disabled?: boolean }) {
   return (
     <button
@@ -32,33 +33,31 @@ export function ApplyChip({ action, onClick, disabled }: { action: OptimizationA
       title={describeAction(action)}
       className="inline-flex h-7 items-center gap-1 rounded-chip bg-accent px-2.5 text-[12px] font-semibold text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50"
     >
-      <Zap size={12} aria-hidden />
-      Aplicar
+      <ListChecks size={12} aria-hidden />
+      Como fazer
     </button>
   );
 }
 
-/** Faixa da linha da tarefa: o que o VYZ pode fazer na plataforma e o botão para ver e aplicar. */
+/** Faixa da linha da tarefa: a mudança sugerida e o botão para ver o passo a passo. */
 export function ApplyStrip({ action, onClick, disabled, className = "" }: { action: OptimizationAction; onClick: () => void; disabled?: boolean; className?: string }) {
   return (
     <div className={`flex w-full max-w-xl items-center gap-2 rounded-control bg-accent-soft py-1.5 pr-1.5 pl-2.5 ${className}`}>
       <PlatformIcon id={action.platform} size={20} />
       <p className="min-w-0 flex-1 truncate text-[12.5px] text-fg" title={describeAction(action)}>
-        {describeAction(action)}
+        Sugestão: {describeAction(action)}
       </p>
       <ApplyChip action={action} onClick={onClick} disabled={disabled} />
     </div>
   );
 }
 
-/** Confirmação: mostra o que muda e onde. */
-export function ApplyModal({ task, onClose, onDone }: { task: { id: string; title: string; action: OptimizationAction } | null; onClose: () => void; onDone: (msg: string) => void }) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+/** Sugestão: mostra o que mudar, o passo a passo e o link do gerenciador. O VYZ não altera a conta. */
+export function ApplyModal({ task, onClose }: { task: { id: string; title: string; action: OptimizationAction } | null; onClose: () => void; onDone?: (msg: string) => void }) {
   const a = task?.action;
   const side = (v: OptimizationAction["from"], currency: string) => (typeof v === "number" ? money(v, currency) : v === "paused" ? "Pausada" : "Ativa");
   return (
-    <Modal open={!!task} onClose={onClose} title="Aplicar na plataforma">
+    <Modal open={!!task} onClose={onClose} title="Como fazer na plataforma">
       {a && (
         <div className="space-y-4">
           <p className="text-[14px] leading-relaxed text-fg-2">{task!.title}</p>
@@ -75,32 +74,20 @@ export function ApplyModal({ task, onClose, onDone }: { task: { id: string; titl
               <span className="rounded-chip bg-accent-soft px-2.5 py-1 font-semibold text-accent">{side(a.to, a.currency)}</span>
             </p>
           </div>
-          <p className="text-[13px] leading-relaxed text-fg-2">A mudança vai direto para a conta de anúncios. Fica registrada aqui e dá para desfazer em até 30 dias.</p>
-          {error && (
-            <p role="alert" className="rounded-control bg-error-soft px-3 py-2 text-[13px] text-error-fg">
-              {error}
-            </p>
-          )}
+          <ol className="list-decimal space-y-1.5 pl-5 text-[13.5px] leading-relaxed text-fg">
+            {manualSteps(a).map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="text-[13px] leading-relaxed text-fg-2">O VYZ não mexe na sua conta de anúncios. Quando você fizer a mudança, marque a tarefa como concluída.</p>
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={`${btn.quiet} max-sm:h-11`}>
-              Cancelar
+              Fechar
             </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  setError(null);
-                  const res = await applyTaskAction(task!.id);
-                  if (!res.ok) return setError(res.error.message);
-                  onDone("Mudança aplicada.");
-                })
-              }
-              className={`${btn.small} max-sm:h-11`}
-            >
-              <Zap size={15} aria-hidden />
-              {pending ? "Aplicando…" : "Aplicar"}
-            </button>
+            <a href={MANAGER_URL[a.platform]} target="_blank" rel="noopener noreferrer" className={`${btn.small} max-sm:h-11`}>
+              <ExternalLink size={15} aria-hidden />
+              Abrir o {MANAGER_NAME[a.platform]}
+            </a>
           </div>
         </div>
       )}

@@ -61,7 +61,6 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     permissions: [
       { scope: "ads_read", label: "Ler os relatórios de anúncios", detail: "Campanhas, conjuntos, anúncios e métricas das contas que você escolher." },
       { scope: "business_management", label: "Ver os seus Business Managers", detail: "Para listar as contas de anúncio de cada BM." },
-      { scope: "ads_management", label: "Aplicar otimizações", detail: "Pausar campanhas e mudar o orçamento diário, só quando você clica em Aplicar ou liga o automático." },
       { scope: "pages_show_list", label: "Ver as suas Páginas", detail: "Para listar as Páginas do Facebook e os Instagrams ligados a elas." },
       { scope: "read_insights", label: "Ler os números das Páginas", detail: "Seguidores, visualizações e interações das Páginas que você escolher." },
       { scope: "pages_read_engagement", label: "Ler os posts das Páginas", detail: "Posts e as interações deles, para o ranking de conteúdo." },
@@ -81,7 +80,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada conta de anúncio conta como 1 conta do plano.",
     groupLabel: "Conta de administrador (MCC)",
     permissions: [
-      { scope: "https://www.googleapis.com/auth/adwords", label: "Acessar as suas contas do Google Ads", detail: "O VYZ lê campanhas, termos de pesquisa, produtos e métricas, e só altera campanhas quando você clica em Aplicar ou liga o automático." },
+      { scope: "https://www.googleapis.com/auth/adwords", label: "Acessar as suas contas do Google Ads", detail: "O VYZ lê campanhas, termos de pesquisa, produtos e métricas. O Google só tem esta permissão para a API do Google Ads, mas o VYZ não altera nada nas suas campanhas." },
       { scope: "openid email profile", label: "Ver seu nome e e-mail", detail: "Para mostrar qual login está conectado." },
     ],
   },

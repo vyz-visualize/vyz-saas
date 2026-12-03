@@ -3,9 +3,8 @@ import "server-only";
 // Meta Ads: Facebook Login for Business (fluxo manual com config_id) + Graph
 // API. Escrito pela documentação oficial (Graph API v26.0, de 29/07/2026), mas
 // AINDA NÃO EXECUTADO contra o Meta. Falta, para ligar (INTEGRATIONS_MODE=live):
-//   - app do Meta (tipo Empresa) em modo ativo, com ads_read, ads_management (para o
-//     botão Aplicar das otimizações) e
-//     business_management aprovados na Análise do App;
+//   - app do Meta (tipo Empresa) em modo ativo, com ads_read e business_management
+//     aprovados na Análise do App (sem ads_management: o VYZ só lê);
 //   - uma configuração do Login for Business (META_LOGIN_CONFIG_ID) com essas
 //     permissões e os ativos "Contas de anúncio". Recomendado: token de usuário
 //     do sistema (não expira, uso servidor-servidor). Com token de usuário, o

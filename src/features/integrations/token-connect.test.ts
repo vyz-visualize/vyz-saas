@@ -27,7 +27,7 @@ describe("conexão por token", () => {
     expect(meta).not.toBeNull();
     const items = meta!.steps.flatMap((s) => s.items ?? []);
     for (const p of META_TOKEN_PERMISSIONS.required) expect(items).toContain(p);
-    expect(items.some((i) => i.startsWith("ads_management"))).toBe(true);
+    expect(items.some((i) => i.startsWith("ads_management"))).toBe(false);
     expect(meta!.fields.map((f) => f.name)).toEqual(["token"]);
     expect(meta!.notes.join(" ")).toMatch(/desconecte/);
   });

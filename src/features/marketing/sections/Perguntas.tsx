@@ -19,7 +19,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
     items: [
       {
         q: "Preciso passar a senha das contas de anúncio?",
-        a: "A conexão é pelo login oficial da Meta e do Google, sem passar senha, e autoriza leitura e alterações. Nada muda sem você clicar em Aplicar (pausar campanha ou ajustar orçamento diário). O automático é opcional, do plano Avançado, e vem desligado. Cada mudança fica registrada e pode ser desfeita em até 30 dias, se o valor não tiver mudado na plataforma. Você desconecta quando quiser.",
+        a: "Não. A conexão é pelo login oficial da Meta e do Google, sem passar senha. O VYZ só lê os dados e não altera nada nas campanhas: as otimizações aparecem como sugestão, com o passo a passo, e você faz no gerenciador da plataforma. Você desconecta quando quiser.",
       },
       {
         q: "O meu cliente precisa criar conta?",

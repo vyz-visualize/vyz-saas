@@ -10,7 +10,7 @@ Situação de cada uma em `docs/PLATAFORMAS.md`. Funcionam de ponta a ponta hoje
 
 | Item | O que falta |
 |---|---|
-| Meta | Análise do App (Acesso Avançado para `ads_read`, `ads_management` e `business_management`) |
+| Meta | Análise do App aprovada em 30/11/2026 para as permissões de leitura; `ads_management` saiu do app (o VYZ só sugere). Falta conferir `pages_read_user_content`, que o código usa e não está na configuração do login |
 | Google | Verificação do app no Google (escopos `adwords` e `analytics.readonly`); hoje no nível Exploração da API |
 | TikTok, LinkedIn, RD Station, HubSpot, Pipedrive, Kommo | Login pronto no código; falta o app aprovado na plataforma e as credenciais na Vercel |
 | Mercado Ads | Login pronto no código; app ainda não criado |

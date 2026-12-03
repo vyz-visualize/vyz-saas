@@ -12,6 +12,7 @@ import {
   cleanRules,
   describeAction,
   inverseAction,
+  OPTIMIZE_WRITES,
   parseAction,
   type OptimizationAction,
   type OptimizationLogDTO,
@@ -95,6 +96,7 @@ export async function applyAction(
     userId: string | null;
   },
 ): Promise<OptimizationLogDTO> {
+  if (!OPTIMIZE_WRITES) throw appError("forbidden", "O VYZ não altera as contas de anúncio. Faça a mudança no gerenciador da plataforma.");
   const { workspaceId, action, taskId, mode, userId } = input;
   let status: "applied" | "failed" = "applied";
   let error: string | null = null;
@@ -222,6 +224,7 @@ async function workspaceTier(db: DB, workspaceId: string): Promise<Tier | null> 
  * dentro dos limites. Só no plano com autoOptimize. Avisa quem é do workspace.
  */
 export async function runAutopilot(db: DB, workspaceId: string, now = new Date()): Promise<{ applied: number; skipped: number }> {
+  if (!OPTIMIZE_WRITES) return { applied: 0, skipped: 0 };
   const tier = await workspaceTier(db, workspaceId);
   if (!tier || !ENTITLEMENTS[tier].autoOptimize) return { applied: 0, skipped: 0 };
   const { data: configs } = await db.from("optimization_autopilot").select("*").eq("workspace_id", workspaceId).eq("enabled", true);
@@ -306,6 +309,7 @@ async function notifyApplied(db: DB, workspaceId: string, logs: OptimizationLogD
 
 /** Aplica a ação de uma tarefa: lê a tarefa com o cliente do usuário (RLS), aplica com o de serviço. */
 export async function applyTaskFor(userDb: DB, workspaceId: string, userId: string, taskId: string): Promise<OptimizationLogDTO> {
+  if (!OPTIMIZE_WRITES) throw appError("forbidden", "O VYZ não altera as contas de anúncio. Faça a mudança no gerenciador da plataforma.");
   if (!z.uuid().safeParse(taskId).success) throw appError("task:not_found", "Tarefa não encontrada.");
   const task = unwrap(await userDb.from("tasks").select("id, status, action").eq("workspace_id", workspaceId).eq("id", taskId).maybeSingle());
   if (!task) throw appError("task:not_found", "Tarefa não encontrada.");
@@ -323,6 +327,7 @@ export async function applyTaskFor(userDb: DB, workspaceId: string, userId: stri
 }
 
 export async function undoFor(workspaceId: string, userId: string, runId: string): Promise<OptimizationLogDTO> {
+  if (!OPTIMIZE_WRITES) throw appError("forbidden", "O VYZ não altera as contas de anúncio. Faça a mudança no gerenciador da plataforma.");
   if (!z.uuid().safeParse(runId).success) throw appError("optimization:not_found", "Mudança não encontrada.");
   const admin = createAdminSupabase({ actorId: userId });
   // só desfaz o que é de um workspace (projeto) que a pessoa acessa
@@ -335,6 +340,7 @@ export async function undoFor(workspaceId: string, userId: string, runId: string
 }
 
 export async function saveAutopilotFor(userDb: DB, workspaceId: string, userId: string, projectId: string, rules: Partial<AutopilotRules>, allowed: boolean): Promise<AutopilotRules> {
+  if (!OPTIMIZE_WRITES) throw appError("forbidden", "O VYZ não altera as contas de anúncio. Faça a mudança no gerenciador da plataforma.");
   if (!allowed) throw appError("forbidden", availableIn("avancado"));
   if (!z.uuid().safeParse(projectId).success) throw appError("validation", "Workspace não encontrado.");
   const clean = cleanRules(rules);

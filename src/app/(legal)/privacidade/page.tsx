@@ -42,7 +42,7 @@ export default function Privacidade() {
       <ul>
         <li>Exibir dashboards, métricas e análises das contas conectadas ao próprio cliente (execução de contrato).</li>
         <li>Criar e manter sua conta e prestar o Serviço contratado (execução de contrato).</li>
-        <li>Aplicar as otimizações que você pedir, como descrito no item 4 (execução de contrato).</li>
+        <li>Gerar sugestões de otimização a partir dos dados lidos, como descrito no item 4 (execução de contrato).</li>
         <li>Cobrar, emitir faturas e cumprir obrigações fiscais (obrigação legal).</li>
         <li>Proteger a conta, prevenir fraudes e abuso, e manter registros de acesso exigidos pelo Marco Civil da Internet (obrigação legal e legítimo interesse).</li>
         <li>Enviar avisos sobre a conta, o plano e o Serviço, e as notificações que você autorizou (execução de contrato e consentimento).</li>
@@ -50,10 +50,8 @@ export default function Privacidade() {
 
       <h2>4. Permissões nas contas conectadas</h2>
       <p>
-        A conexão com a Meta e o Google autoriza leitura e alterações. O {C.name} só altera campanhas (pausar uma campanha ou ajustar o orçamento diário)
-        quando você clica em <strong>Aplicar</strong>. O modo automático é opcional, do plano Avançado, e vem desligado; se você o ligar, o {C.name} aplica as
-        mudanças dentro dos limites que você definir e avisa você. As mudanças ficam registradas e podem ser desfeitas em até 30 dias, se o valor não tiver
-        mudado na plataforma depois.
+        O {C.name} usa as contas conectadas só para leitura e não altera campanhas, orçamentos ou anúncios. As otimizações aparecem como sugestão,
+        com o passo a passo, e quem decide e faz a mudança é você, no gerenciador da plataforma.
       </p>
       <p>As permissões que o app pede são:</p>
       <ul>
@@ -62,7 +60,6 @@ export default function Privacidade() {
           <ul>
             <li><code>ads_read</code>: ler as campanhas, os anúncios e as métricas das contas de anúncio que você escolher.</li>
             <li><code>business_management</code>: listar os seus Business Managers e as contas de anúncio de cada um.</li>
-            <li><code>ads_management</code>: aplicar as mudanças descritas acima (pausar campanha, ajustar o orçamento diário).</li>
             <li><code>pages_show_list</code>: listar as suas Páginas do Facebook e os perfis do Instagram ligados a elas.</li>
             <li><code>read_insights</code>: ler os números das Páginas que você escolher (seguidores, visualizações e interações).</li>
             <li><code>pages_read_engagement</code>: ler os posts dessas Páginas e as interações deles, para o ranking de conteúdo.</li>
@@ -71,7 +68,7 @@ export default function Privacidade() {
             <li><code>instagram_manage_insights</code>: ler o alcance, as visualizações e as interações do perfil, dos posts, dos reels e dos stories.</li>
           </ul>
         </li>
-        <li><strong>Google:</strong> <code>https://www.googleapis.com/auth/adwords</code> (acessar as contas do Google Ads, para leitura e alterações) e <code>openid</code>, <code>email</code> e <code>profile</code> (mostrar qual login está conectado).</li>
+        <li><strong>Google:</strong> <code>https://www.googleapis.com/auth/adwords</code> (ler as contas do Google Ads; é a única permissão que o Google oferece para essa API, mas o {C.name} não faz alterações) e <code>openid</code>, <code>email</code> e <code>profile</code> (mostrar qual login está conectado).</li>
       </ul>
 
       <h2>5. O que não fazemos</h2>

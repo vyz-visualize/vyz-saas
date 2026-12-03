@@ -1,5 +1,6 @@
 import "server-only";
 
+// DESLIGADO (OPTIMIZE_WRITES = false): o VYZ só sugere. Mantido para referência.
 // Quem aplica a mudança em cada plataforma. Antes de mudar, lê o valor atual
 // na plataforma e só segue se ele ainda é o "de" da ação (ninguém mexeu na
 // campanha depois da análise). Conexão simulada: muda só a campanha no banco.
@@ -12,7 +13,7 @@ import "server-only";
 // TikTok (Business API v1.3): campaign/status/update e campaign/update (budget).
 //   Ainda sem login do TikTok no VYZ: a conexão não existe, a ação não aparece.
 
-import type { OptimizationAction } from "@/features/optimize/actions";
+import { OPTIMIZE_WRITES, type OptimizationAction } from "@/features/optimize/actions";
 import { ADS, adsHeaders } from "@/server/integrations/providers/google";
 import { fetchJson } from "@/server/integrations/providers/http";
 import { isTokenConnection } from "@/features/integrations/token-connect";
@@ -227,6 +228,8 @@ async function applyTikTok(action: OptimizationAction, t: ExecTarget) {
 
 /** Aplica na plataforma e espelha na campanha do banco (a próxima sincronização confirma). */
 export async function execute(db: DB, action: OptimizationAction, t: ExecTarget): Promise<void> {
+  // trava final: com as escritas desligadas, nada sai daqui para as plataformas
+  if (!OPTIMIZE_WRITES) throw new ExecError("O VYZ não altera as contas de anúncio. Faça a mudança no gerenciador da plataforma.");
   if (t.isMock) await applyMock(db, action);
   else if (action.platform === "meta") await applyMeta(action, t);
   else if (action.platform === "google") await applyGoogle(action, t);

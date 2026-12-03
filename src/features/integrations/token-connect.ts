@@ -36,10 +36,9 @@ export type TokenGuide = {
   notes: string[];
 };
 
-/** Permissões do token do Meta. A de editar é opcional: só para o botão Aplicar das otimizações. */
+/** Permissões do token do Meta. Só leitura: o VYZ não altera as contas de anúncio. */
 export const META_TOKEN_PERMISSIONS = {
   required: ["ads_read", "business_management", "pages_show_list", "pages_read_engagement", "read_insights", "instagram_basic", "instagram_manage_insights"],
-  optional: ["ads_management"],
 } as const;
 
 export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
@@ -65,12 +64,12 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
       },
       {
         title: "Dê acesso às contas",
-        text: "No usuário do sistema, clique em Atribuir ativos e marque: o app do passo 1, as contas de anúncio e as Páginas do Facebook (o Instagram vem junto com a Página). Nas contas de anúncio, ver o desempenho basta; para o VYZ aplicar otimizações, dê também gerenciar campanhas.",
+        text: "No usuário do sistema, clique em Atribuir ativos e marque: o app do passo 1, as contas de anúncio e as Páginas do Facebook (o Instagram vem junto com a Página). Nas contas de anúncio, ver o desempenho basta: o VYZ só lê.",
       },
       {
         title: "Gere o token",
-        text: "Ainda no usuário do sistema, clique em Gerar novo token. Escolha o app do passo 1, em expiração escolha Nunca e marque estas permissões (ads_management só se quiser que o VYZ aplique otimizações):",
-        items: [...META_TOKEN_PERMISSIONS.required, `${META_TOKEN_PERMISSIONS.optional[0]} (opcional)`],
+        text: "Ainda no usuário do sistema, clique em Gerar novo token. Escolha o app do passo 1, em expiração escolha Nunca e marque estas permissões:",
+        items: [...META_TOKEN_PERMISSIONS.required],
       },
       {
         title: "Copie e cole aqui",
