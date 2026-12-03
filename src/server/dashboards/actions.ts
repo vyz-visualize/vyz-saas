@@ -20,20 +20,16 @@ import type { PageId } from "@/features/templates/types";
 import { normalizeScope, withScope, type MetricScope, type ScopePrefs } from "@/features/dashboards/metric-prefs";
 import { allowedPages, copyName, defaultPages, settingsToDb, type DashboardDetail } from "@/features/dashboards/model";
 import { createDashboardSchema, dashboardFieldsSchema, type CreateDashboardInput, type DashboardFields } from "@/features/dashboards/schema";
-import { canUse } from "@/features/pricing/entitlements";
 import type { Json } from "@/lib/supabase/database.types";
 import { ACTIVE_PROJECT_COOKIE } from "@/lib/supabase/cookies";
-import { isGenericAdPlatform } from "@/features/accounts/connection-modes";
-import { isCrmSyncPlatform } from "@/features/sync/crm";
-import { anyDashboardTemplate, REAL_DATA_PLATFORMS, usesAccounts } from "@/features/templates/live";
-import type { DashboardTemplate } from "@/features/templates/types";
-import type { WorkspaceSession } from "@/features/workspace/session";
+import { anyDashboardTemplate, usesAccounts } from "@/features/templates/live";
 import { dashboardTag } from "@/server/analytics/queries";
 import { authorize } from "@/server/auth/workspace";
 import { logActivity } from "@/server/history/log";
 import { appError, toActionError, unwrap, type ActionResult } from "@/server/supabase/errors";
-import { createServerSupabase, type DB } from "@/server/supabase/server";
+import { createServerSupabase } from "@/server/supabase/server";
 import { parseMetricGoals } from "@/features/dashboards/goals";
+import { brandFor, insertDashboard, pagesFor, sourcesFor, templateFor } from "./create";
 import { getDashboard } from "./queries";
 
 const Id = z.uuid();
@@ -53,68 +49,6 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   return r.data;
 }
 
-function templateFor(id: string, session: WorkspaceSession): DashboardTemplate {
-  const t = anyDashboardTemplate(id);
-  if (!t) throw appError("dashboard:template_unavailable");
-  if (!canUse(session.access.tier ?? "base", t.tier)) throw appError("plan:template");
-  return t;
-}
-
-/** Páginas pedidas que o plano libera; se nenhuma vale, explica o porquê. */
-function pagesFor(t: DashboardTemplate, session: WorkspaceSession, asked: readonly string[]) {
-  const pages = allowedPages(t, session.access.entitlements?.pages ?? "base", asked);
-  if (pages.length === 0) throw appError("dashboard:no_pages", "Escolha pelo menos uma página liberada no seu plano.");
-  if (pages.length < new Set(asked).size) throw appError("plan:page");
-  return pages;
-}
-
-/**
- * Contas de um dashboard com dados reais, conferidas no banco: do workspace, da
- * plataforma do template e ativas. As que já estavam ligadas (keep) podem ficar
- * mesmo desativadas: o histórico continua visível.
- */
-async function sourcesFor(db: DB, session: WorkspaceSession, t: DashboardTemplate, ids: readonly string[], keep: readonly string[] = []): Promise<string[]> {
-  if (!usesAccounts(t)) return [];
-  const unique = [...new Set(ids)];
-  // as contas são opcionais: sem conta, o dashboard mostra a amostra
-  if (unique.length === 0) return [];
-  const rows = unwrap(await db.from("ad_accounts").select("id, name, platform_id, is_enabled").eq("workspace_id", session.workspace.id).in("id", unique)) ?? [];
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  for (const id of unique) {
-    const a = byId.get(id);
-    if (!a || !(t.sources.includes(a.platform_id as never) || isGenericAdPlatform(a.platform_id) || isCrmSyncPlatform(a.platform_id))) throw appError("dashboard:source_platform");
-    if (!(REAL_DATA_PLATFORMS as readonly string[]).includes(a.platform_id)) throw appError("dashboard:source_platform");
-    if (!a.is_enabled && !keep.includes(id)) throw appError("dashboard:source_disabled", `Ative a conta “${a.name}” em Contas antes de usá-la num dashboard.`);
-  }
-  return unique;
-}
-
-/** Marca própria só no Personalizado; tirar a marca nunca exige plano. */
-function brandFor(session: WorkspaceSession, f: Pick<DashboardFields, "brandColor" | "hideVyz">) {
-  const wants = !!f.brandColor || f.hideVyz;
-  if (wants && !session.access.entitlements?.whiteLabel) throw appError("plan:white_label");
-  return { brand_color: f.brandColor, hide_vyz_brand: f.hideVyz };
-}
-
-async function insertDashboard(db: DB, session: WorkspaceSession, input: { templateId: string; name: string; client: string; pages: string[]; accountIds: string[]; settings: ReturnType<typeof settingsToDb> }): Promise<string> {
-  const id = unwrap(
-    await db.rpc("create_dashboard", {
-      p_workspace_id: session.workspace.id,
-      p_template_id: input.templateId,
-      p_name: input.name,
-      p_client_name: input.client,
-      p_settings: input.settings,
-      p_page_type_ids: input.pages,
-      p_ad_account_ids: input.accountIds,
-    }),
-  );
-  if (!id) throw appError("unknown");
-  // sem conta ligada, o banco poria no workspace mais antigo: vai para o workspace aberto (o RLS confere o acesso)
-  const open = (await cookies()).get(ACTIVE_PROJECT_COOKIE)?.value;
-  if (!input.accountIds.length && open && session.projects?.some((p) => p.id === open)) await db.from("dashboards").update({ project_id: open }).eq("id", id);
-  return id;
-}
-
 /** Cria o dashboard (member) e abre. Erros de plano e limite voltam com a mensagem do banco. */
 export async function createDashboard(input: CreateDashboardInput): Promise<ActionResult<{ id: string }>> {
   let id: string;
@@ -127,7 +61,9 @@ export async function createDashboard(input: CreateDashboardInput): Promise<Acti
     const accountIds = await sourcesFor(db, session, t, data.accountIds);
     const brand = brandFor(session, data);
 
-    id = await insertDashboard(db, session, { templateId: t.id, name: data.name, client: data.client, pages, accountIds, settings: settingsToDb(data, data.margin) });
+    // sem conta ligada, vai para o workspace aberto
+    const projectId = (await cookies()).get(ACTIVE_PROJECT_COOKIE)?.value ?? null;
+    id = await insertDashboard(db, session, { templateId: t.id, name: data.name, client: data.client, pages, accountIds, settings: settingsToDb(data, data.margin), projectId });
     // create_dashboard não recebe a marca: só grava quando há (Personalizado)
     if (brand.brand_color || brand.hide_vyz_brand) unwrap(await db.from("dashboards").update(brand).eq("id", id));
 

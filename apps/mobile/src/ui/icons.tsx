@@ -154,3 +154,62 @@ export const IconCoins = (p: P) => (
     <Path d="M18.1 10.4A6 6 0 1 1 10.4 18" />
   </S>
 );
+export const IconPlus = (p: P) => (
+  <S {...p}>
+    <Path d="M12 5v14M5 12h14" />
+  </S>
+);
+export const IconSearch = (p: P) => (
+  <S {...p}>
+    <Circle cx={11} cy={11} r={7} />
+    <Path d="M20 20l-3.6-3.6" />
+  </S>
+);
+export const IconUsers = (p: P) => (
+  <S {...p}>
+    <Circle cx={9} cy={8} r={3.5} />
+    <Path d="M2.5 20c1-3.6 3.5-5.4 6.5-5.4s5.5 1.8 6.5 5.4M16 4.8a3.5 3.5 0 0 1 0 6.6M18 14.9c1.8.7 3 2.4 3.6 5.1" />
+  </S>
+);
+export const IconGrid = (p: P) => (
+  <S {...p}>
+    <Path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z" />
+  </S>
+);
+export const IconLink = (p: P) => (
+  <S {...p}>
+    <Path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
+  </S>
+);
+export const IconKey = (p: P) => (
+  <S {...p}>
+    <Circle cx={8} cy={15} r={4.5} />
+    <Path d="M11.3 11.7 20 3M16 7l3 3M13.5 9.5l2 2" />
+  </S>
+);
+export const IconPhone = (p: P) => (
+  <S {...p}>
+    <Path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" />
+  </S>
+);
+export const IconLock = (p: P) => (
+  <S {...p}>
+    <Path d="M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7.5a4 4 0 0 1 8 0V11" />
+  </S>
+);
+export const IconTrendUp = (p: P) => (
+  <S {...p}>
+    <Path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+  </S>
+);
+export const IconSun = (p: P) => (
+  <S {...p}>
+    <Circle cx={12} cy={12} r={4} />
+    <Path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </S>
+);
+export const IconCalendar = (p: P) => (
+  <S {...p}>
+    <Path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4" />
+  </S>
+);

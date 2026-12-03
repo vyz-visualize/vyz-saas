@@ -1,6 +1,6 @@
 # VYZ · app (Expo)
 
-App nativo do VYZ para iOS e Android: Expo SDK 58, Expo Router, React Native. Versão atual: 1.0.0, build 10 (`app.json`).
+App nativo do VYZ para iOS e Android: Expo SDK 58, Expo Router, React Native. Versão atual: 1.0.0, build 11 (`app.json`).
 
 Arquitetura, planos na loja e checklist de envio: [docs/MOBILE.md](../../docs/MOBILE.md). Publicação nas lojas: [store/LOJAS.md](store/LOJAS.md).
 
@@ -32,7 +32,12 @@ Locais, sem EAS, pelo `store/gerar/build.sh` (`android`, `ios` ou `ios-check`). 
 
 ## Pastas
 
-- `src/app/`: telas (Expo Router): `entrar`, abas Início, Análises, VYZ e Conta, A Fazer e o dashboard.
-- `src/lib/`: sessão (Supabase, Keychain/Keystore), API do site, login, compras (RevenueCat) e push.
-- `src/ui/`: componentes.
+- `src/app/`: telas (Expo Router): `entrar`; abas por visão (parceiro: Início, Dashboards, Destaques, Clientes; cliente de um parceiro: Início, Destaques, Conta); e, por cima delas, dashboard, criar dashboard, compartilhar, cliente, A Fazer, conversa com o VYZ, conta e notificações.
+- `src/screens/`: telas que mudam com a visão (Início do parceiro e do cliente, Conta, senha nova).
+- `src/lib/`: sessão (Supabase, Keychain/Keystore), API do site e leitura com memória (`query.ts`), quem entrou e em que visão (`workspace.tsx`), login, compras (RevenueCat), push e visita do cliente.
+- `src/ui/`: componentes (kit, movimento, barra de abas, cartões).
+
+## Ver as telas sem conta
+
+O app roda na web com `npm run web`. Para olhar as telas sem tocar em dados reais, aponte `EXPO_PUBLIC_API_URL` para um servidor local que responda `/api/v1/*` com dados de exemplo e semeie uma sessão no `localStorage` (`sb-<ref>-auth-token`).
 - `store/`: textos, imagens, produtos e scripts das lojas.

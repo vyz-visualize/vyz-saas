@@ -14,6 +14,7 @@ import { api } from "./api";
 import { ENV } from "./env";
 import { identifyPurchases, resetPurchases } from "./purchases";
 import { registerPush, unregisterPush } from "./push";
+import { clearApiCache } from "./query";
 import { supabase } from "./supabase";
 
 GoogleSignin.configure({ iosClientId: ENV.googleIosClientId || undefined, webClientId: ENV.googleWebClientId || undefined });
@@ -58,7 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // outra pessoa pode entrar no mesmo aparelho: nada do que foi lido fica para ela
+      if (event === "SIGNED_OUT") clearApiCache();
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 

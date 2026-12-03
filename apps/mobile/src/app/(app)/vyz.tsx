@@ -1,19 +1,22 @@
 // VYZ: pergunte em português sobre as suas contas. Mesmo motor do site; as
 // respostas trazem o número em destaque, o comparativo entre clientes e o
-// atalho para o dashboard. Dentro de um dashboard, o botão "Perguntar ao VYZ"
-// abre aqui com o recorte dele. O campo fica logo acima da barra de abas e
-// desce para o teclado quando ele abre.
+// atalho para o dashboard. Abre em tela cheia, de baixo para cima, pelo botão
+// do meio da barra de abas, pela barra "Pergunte ao VYZ" do Início e, dentro
+// de um dashboard, pelo "Perguntar ao VYZ" (já com o recorte dele). O campo
+// fica embaixo, ao alcance do polegar, e sobe com o teclado.
 
 import type { AgentReply } from "@vyz/shared";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
+import { useApi } from "@/lib/query";
 import { useWorkspace } from "@/lib/workspace";
 import { ShareBar } from "@/ui/charts";
-import { IconSend } from "@/ui/icons";
-import { Button, Card, Notice, PillButton, tap, TextAction, useKeyboardVisible } from "@/ui/kit";
+import { IconChevronDown, IconSend } from "@/ui/icons";
+import { Button, Card, IconButton, Notice, PillButton, tap, TextAction, useKeyboardVisible } from "@/ui/kit";
 import { useLayout } from "@/ui/layout";
+import { Enter } from "@/ui/motion";
 import { radius, type as typo, useTheme } from "@/ui/theme";
 import { VyzMark } from "@/ui/Wordmark";
 
@@ -116,15 +119,9 @@ export default function Vyz() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>(FALLBACK);
+  const suggestions = useApi<{ suggestions: string[] }>("/agent").data?.suggestions ?? FALLBACK;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const seq = useRef(0);
-
-  useEffect(() => {
-    api<{ suggestions: string[] }>("/agent")
-      .then((r) => setSuggestions(r.suggestions))
-      .catch(() => {});
-  }, []);
 
   async function ask(q: string) {
     const question = q.trim();
@@ -162,9 +159,13 @@ export default function Vyz() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView ref={scroll} contentContainerStyle={[L.content, { paddingTop: L.top, paddingBottom: 20, gap: 16, flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <VyzMark size={44} />
+          <IconButton label="Fechar a conversa" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}>
+            <IconChevronDown color={t.fg} size={20} />
+          </IconButton>
+          <VyzMark size={40} />
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" style={{ color: t.fg, fontSize: 26, lineHeight: 31, fontWeight: "800", letterSpacing: -0.8 }}>
               VYZ
@@ -176,13 +177,22 @@ export default function Vyz() {
           {msgs.length > 0 && <TextAction label="Nova conversa" onPress={() => setMsgs([])} />}
         </View>
 
-        {msgs.length === 0 && (
+        {msgs.length === 0 && !busy && (
           <View style={{ gap: 12, flex: 1, justifyContent: "center", paddingVertical: 12 }}>
-            <Text style={{ color: t.fg, ...typo.title }}>Seus números, respondidos em segundos.</Text>
-            <Text style={{ color: t.fg2, fontSize: 14.5, lineHeight: 21 }}>Investimento, vendas, leads, CPA, CPL e ROAS de todos os seus dashboards, comparando clientes. Toque numa pergunta ou escreva a sua.</Text>
+            <Enter>
+              <Text style={{ color: t.fg, ...typo.display, fontSize: 28, lineHeight: 33 }}>
+                Seus números,{"\n"}
+                <Text style={{ color: t.accent }}>respondidos em segundos.</Text>
+              </Text>
+            </Enter>
+            <Enter index={1}>
+              <Text style={{ color: t.fg2, fontSize: 14.5, lineHeight: 21 }}>Investimento, vendas, leads, CPA, CPL e ROAS de todos os seus dashboards, comparando clientes. Toque numa pergunta ou escreva a sua.</Text>
+            </Enter>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-              {suggestions.map((s) => (
-                <PillButton key={s} label={s} onPress={() => ask(s)} />
+              {suggestions.map((s, i) => (
+                <Enter key={s} index={i + 2}>
+                  <PillButton label={s} onPress={() => ask(s)} />
+                </Enter>
               ))}
             </View>
           </View>
@@ -190,11 +200,13 @@ export default function Vyz() {
 
         {msgs.map((m) =>
           m.role === "user" ? (
-            <View key={m.id} style={{ alignSelf: "flex-end", maxWidth: "85%", backgroundColor: t.accent, borderRadius: radius.lg, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <Enter key={m.id} style={{ alignSelf: "flex-end", maxWidth: "85%", backgroundColor: t.accent, borderRadius: radius.lg, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10 }}>
               <Text style={{ color: t.accentFg, fontSize: 15, lineHeight: 21, fontWeight: "600" }}>{m.text}</Text>
-            </View>
+            </Enter>
           ) : m.reply ? (
-            <Reply key={m.id} m={m} onAsk={ask} />
+            <Enter key={m.id}>
+              <Reply m={m} onAsk={ask} />
+            </Enter>
           ) : (
             <Notice key={m.id} text={m.text} />
           ),
@@ -202,8 +214,8 @@ export default function Vyz() {
         {busy && <Typing />}
       </ScrollView>
 
-      {/* com o teclado fechado, o campo fica acima da barra de abas flutuante */}
-      <View style={{ backgroundColor: t.bg, paddingTop: 8, paddingBottom: keyboard ? 10 : L.tabBarSpace - 8 }}>
+      {/* com o teclado fechado, o campo fica acima do indicador de início */}
+      <View style={{ backgroundColor: t.bg, paddingTop: 8, paddingBottom: keyboard ? 10 : L.insets.bottom + 12 }}>
         <View style={[L.content, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
           <TextInput
             value={input}

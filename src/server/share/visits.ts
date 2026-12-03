@@ -6,9 +6,11 @@ import "server-only";
 // pelo hash e a gravação no banco (record_share_visit confere de novo se o link vale).
 // Do visitante fica só o tipo de aparelho: nada de IP nem navegador nesta tabela.
 
+import { after } from "next/server";
 import { z } from "zod";
 import { deviceFromUserAgent, isBotUserAgent } from "@/features/projects/client-activity";
 import { SHARE_TOKEN_RE } from "@/features/share/links";
+import { notifyClientVisit } from "@/server/push/client-visit";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import { hashShareToken } from "./token";
@@ -47,5 +49,7 @@ export async function recordVisitPing(input: unknown, ctx: { ip: string | null; 
     p_device: deviceFromUserAgent(ctx.userAgent) ?? "",
   });
   if (e) console.error("[vyz] visita do link", e.message);
+  // primeira batida da visita: avisa quem compartilhou (uma vez por dia por pessoa), depois da resposta
+  if (!e && p.seconds === 0) after(() => notifyClientVisit(link.id));
   return "ok";
 }

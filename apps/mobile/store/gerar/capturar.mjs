@@ -60,10 +60,10 @@ try {
   await type(0, EMAIL);
   await type(1, SENHA);
   await click("Entrar");
-  await until(has("RECEITA"));
+  await until(has("SUA CARTEIRA"));
   await sleep(5000);
   await shot("1-inicio");
-  await click("Análises");
+  await click("Destaques");
   await until(has("Pulso das contas"));
   await sleep(2000);
   await shot("2-analises");

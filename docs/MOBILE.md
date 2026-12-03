@@ -1,19 +1,24 @@
 # VYZ · App nativo (iOS e Android)
 
-Versão atual: **1.0.0, build 10** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
+Versão atual: **1.0.0, build 11** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
 
 ## Arquitetura
 
 ```
 /                       site, painel e a API do app (Next.js)
-  src/app/api/v1/       API do app: me, workspaces/:id (dashboards, insights, tarefas, otimizações,
-                        store-plan), dashboards/:id, agent, account (DELETE), push-tokens, store/sync
+  src/app/api/v1/       API do app: me, workspaces/:id (dashboards, dashboard-options, clients, insights,
+                        tarefas, otimizações, store-plan), dashboards/:id (+ access, visit), shared/insights,
+                        notifications, agent, account (DELETE e password), push-tokens, store/sync
   src/app/api/webhooks/revenuecat/   compras da loja: créditos e assinatura do plano
   src/server/auth/bearer.ts          "Authorization: Bearer <jwt do Supabase>" (mesmo RLS do site)
 packages/shared/        tipos da API, créditos, planos da loja, termos proibidos no iOS (site e app)
 apps/mobile/            app Expo SDK 58 (React Native, Expo Router)
-  src/app/              telas: entrar; abas Início, Análises, VYZ e Conta; A Fazer; dashboard
-  src/lib/              supabase (sessão no Keychain/Keystore), api, auth, purchases (RevenueCat), push
+  src/app/              telas (Expo Router): entrar; abas por visão; e, por cima delas, dashboard, criar
+                        dashboard, compartilhar, cliente, A Fazer, conversa com o VYZ, conta e notificações
+  src/screens/          telas que mudam com a visão: Início do parceiro e do cliente, Conta, senha nova
+  src/ui/               kit (botão, campo, folha...), movimento (motion.tsx), barra de abas, cartões
+  src/lib/              supabase (sessão no Keychain/Keystore), api, query (leitura com memória), workspace
+                        (quem entrou e em que visão), auth, purchases (RevenueCat), push, visit
   scripts/audit-bundle.mjs           auditoria de termos antes de cada envio
   store/                LOJAS.md, textos, imagens, pacotes-lojas.csv e gerar/build.sh
 ```
@@ -21,9 +26,67 @@ apps/mobile/            app Expo SDK 58 (React Native, Expo Router)
 - **Sem `ios/` e `android/` no git:** as pastas nativas são geradas pelo `expo prebuild` (ignoradas em `apps/mobile/.gitignore`). Configuração nativa vai no `app.json` e no `app.config.js`, nunca à mão.
 - **Mesmo backend:** o app fala com o mesmo Supabase (login) e com a API do site (dados já calculados no servidor). Nenhuma regra de negócio no app.
 - **Login:** e-mail e senha; Google nativo (idToken); Apple nativo no iOS (nonce SHA-256). Os tokens viram sessão via `signInWithIdToken`. Sem modo convidado.
-- **Exclusão de conta:** Conta > Excluir conta > `DELETE /api/v1/account`. A propriedade dos workspaces passa a outro membro; sem equipe, a assinatura é encerrada. Faturas ficam (fiscal), sem vínculo pessoal. O que ainda falta nesse caminho está em `docs/PENDENCIAS.md`.
+- **Exclusão de conta:** Conta (avatar do Início; no cliente, aba Conta) > Excluir conta > `DELETE /api/v1/account`. A propriedade dos workspaces passa a outro membro; sem equipe, a assinatura é encerrada. Faturas ficam (fiscal), sem vínculo pessoal. O que ainda falta nesse caminho está em `docs/PENDENCIAS.md`.
 - **Créditos:** só pela loja (RevenueCat). O webhook credita em `credit_ledger` (só cresce); o saldo (`credit_balances`) vale no app e no site. Produtos em `packages/shared/src/credits.ts`.
-- **Push:** token nativo (APNs/FCM) em `push_tokens`; o envio sai do nosso backend.
+- **Push:** token nativo (APNs/FCM) em `push_tokens`; o envio sai do nosso backend, respeitando as preferências de cada pessoa (seção Notificações).
+
+## Duas visões: parceiro e cliente
+
+O mesmo app serve dois públicos. `GET /api/v1/me` diz quem entrou e `src/lib/workspace.tsx` escolhe a visão (`mode`):
+
+| | Parceiro (quem contrata o VYZ) | Cliente do parceiro |
+|---|---|---|
+| Quando | tem organização (`me.workspaces`) | não tem organização e recebeu dashboards (`me.shared`) |
+| Abas | Início · Dashboards · [VYZ] · Destaques · Clientes | Início · Destaques · Conta |
+| Vê | a carteira inteira, A Fazer, clientes, plano | só os dashboards que recebeu e os destaques deles |
+| Conta | pelo avatar do Início (`/conta`) | aba Conta (`/perfil`), sem plano nem créditos |
+| VYZ (conversa) | botão do meio da barra, barra "Pergunte ao VYZ" do Início e dentro do dashboard | não tem nesta versão |
+
+Quem tem organização e também recebeu um dashboard de outro parceiro fica na visão de parceiro, com a seção "Compartilhados com você" no Início.
+
+Telas do parceiro:
+- **Início** (`screens/HomePartner.tsx`): barra "Pergunte ao VYZ", carteira da semana (soma do `pulse`), carrossel "Pede atenção", A Fazer, situação de uso dos clientes e dashboards recentes.
+- **Dashboards** (`(tabs)/dashboards.tsx`): gerenciar (busca, filtro por cliente, números da semana, quem tem acesso e última visita), criar (`dashboards/novo.tsx`, 4 passos: objetivo, visual, cliente e contas, nome) e compartilhar.
+- **Destaques** (`(tabs)/destaques.tsx`): central do que o VYZ encontrou, por prioridade ou por cliente, com período e o pulso das contas.
+- **Clientes** (`(tabs)/clientes.tsx` e `clientes/[id].tsx`): carteira pela situação de uso; por dentro, dashboards, pessoas com acesso e as visitas.
+- **Compartilhar** (`compartilhar.tsx`): gera o acesso do cliente (ver abaixo).
+
+Leitura com memória (`src/lib/query.ts`, `useApi`): cada tela mostra na hora o que já foi lido e atualiza por trás; `invalidateApi` relê o que mudou depois de criar, compartilhar ou tirar acesso. Sair da conta limpa tudo.
+
+Movimento (`src/ui/motion.tsx`, Reanimated): entrada em cascata (`Enter`), toque com mola (`PressScale`), número que conta (`CountUp`), anel que respira no botão do VYZ (`Breathe`). A barra de abas (`src/ui/TabBar.tsx`) é uma pílula flutuante (vidro do sistema no iOS 26+), com a marca da aba ativa deslizando e o VYZ no meio.
+
+## Acesso do cliente pelo app
+
+O parceiro compartilha um dashboard e, na mesma tela, gera o login do cliente:
+
+1. **Compartilhar** (dashboard, aba Dashboards ou cliente): nome da pessoa, e-mail e, se quiser, "Ocultar o investimento".
+2. `POST /api/v1/dashboards/:id/access` (`src/server/share/client-access.ts`) cria o compartilhamento (um `share_links` por pessoa). Com e-mail:
+   - **conta nova:** nasce com senha provisória (`Vyz-<6 letras>-<4 dígitos>`), que aparece só nessa resposta, junto com o link do navegador;
+   - **quem já tem conta:** o dashboard entra no app dela, com a senha que ela já usa;
+   - membro da própria equipe e acesso repetido são recusados.
+3. O parceiro manda tudo pelo compartilhar do celular (WhatsApp, e-mail), com o passo a passo.
+4. O cliente baixa o app, entra e, no **primeiro acesso, cria a senha dele** (`screens/NewPassword.tsx`, `POST /api/v1/account/password`). Depois vê só aquele dashboard e os destaques dele.
+
+Regras:
+- **Não ocupa usuário do plano e vale em todos os planos.** O cliente não entra em `workspace_members` e não tem política de leitura em nenhuma tabela: o servidor confere o compartilhamento (ativo, não expirado, organização com plano) e lê o dashboard com a chave de serviço, como no link público, respeitando "ocultar o investimento".
+- **Um registro, dois caminhos:** o mesmo `share_links` vale para o link do navegador e para o app. As visitas do app caem em `share_visits` (`src/lib/visit.ts`, `POST /api/v1/dashboards/:id/visit`), então a aba Acessos do site e a aba Clientes do app mostram os dois juntos. Tirar o acesso derruba o link e o app.
+- **Senha provisória:** o parceiro viu a senha, então ela tem três travas: o app obriga a troca no primeiro acesso (`me.mustSetPassword`); entrar com Google ou Apple com a provisória ainda valendo troca a senha por uma aleatória; e o cron diário vence as provisórias com mais de 7 dias (depois disso, a pessoa usa "Esqueci a senha").
+- Dashboard só com dados de exemplo (sem conta ligada) não pode ser compartilhado.
+
+## Notificações
+
+Cada pessoa escolhe o que recebe (`notificacoes.tsx`, `GET/PUT /api/v1/notifications`, tabela `notification_preferences`; sem linha, tudo ligado):
+
+| Preferência | O que controla |
+|---|---|
+| Resumo da manhã | o aviso diário com o destaque mais importante (`/api/cron/digest`) |
+| Atenção, Indo bem, Oportunidades | os tipos de destaque que podem virar o resumo |
+| Tarefas novas | aviso quando o VYZ cria tarefas no A Fazer (parceiro) |
+| Cliente abriu o dashboard | uma vez por dia por pessoa, pelo link ou pelo app (parceiro) |
+| Só em dias úteis | nada no sábado e no domingo |
+| Dashboards | silenciar um dashboard |
+
+As regras são puras (`src/features/notifications/prefs.ts`). Tocar no aviso abre a tela dele: `data.screen` = `a-fazer` ou `cliente` (com `clientId`), ou o dashboard (`dashboardId`, com campanha ou métrica). O cliente de um parceiro recebe o resumo dos dashboards compartilhados com ele.
 
 ## Planos no app
 

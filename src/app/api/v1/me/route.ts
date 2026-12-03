@@ -1,17 +1,26 @@
-// GET /api/v1/me: quem está logado e seus workspaces (com plano). Usado pelo
-// app nativo logo depois do login.
+// GET /api/v1/me: quem está logado, suas organizações (com plano e marca) e os
+// dashboards que um parceiro compartilhou com este login (visão de cliente).
+// Usado pelo app nativo logo depois do login.
 
 import { isUnlimitedMemberLimit } from "@/features/pricing/entitlements";
+import { publicAssetUrl } from "@/lib/supabase/storage";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
+import { settleTempPassword, sharedDashboardsFor } from "@/server/share/client-access";
 
 export async function GET(request: Request) {
   const session = await bearerSession(request);
   if (!session) return unauthorized();
   const { db, userId } = session;
-  const [profile, members, credits] = await Promise.all([
+  const [profile, members, credits, shared, mustSetPassword] = await Promise.all([
     db.from("profiles").select("full_name, email, avatar_url, default_workspace_id").eq("id", userId).maybeSingle(),
-    db.from("workspace_members").select("role, workspace:workspaces!inner(id, name, onboarding_step)").eq("user_id", userId),
+    db.from("workspace_members").select("role, workspace:workspaces!inner(id, name, onboarding_step, brand_color, brand_logo_path)").eq("user_id", userId),
     db.from("credit_balances").select("balance").eq("user_id", userId).maybeSingle(),
+    // falha aqui não derruba o login de quem tem organização
+    sharedDashboardsFor(userId).catch((err) => {
+      console.error("[vyz] api v1 me: compartilhados", err);
+      return [];
+    }),
+    settleTempPassword(session),
   ]);
   const ids = (members.data ?? []).map((m) => m.workspace.id);
   const access = ids.length ? await db.from("workspace_access").select("workspace_id, plan_id, has_access, provider, interval, accounts_quantity, cancel_at_period_end, current_period_end, max_members, is_trial").in("workspace_id", ids) : { data: [] };
@@ -40,8 +49,11 @@ export async function GET(request: Request) {
         maxMembers: a?.max_members ?? 1,
         // o limite que o banco aplica (max_members); sem plano, 1
         unlimitedMembers: !!a?.has_access && isUnlimitedMemberLimit(a?.max_members ?? 1),
+        brand: { color: m.workspace.brand_color ?? null, logoUrl: publicAssetUrl(m.workspace.brand_logo_path) },
       };
     }),
+    shared,
+    mustSetPassword,
   });
 }
 

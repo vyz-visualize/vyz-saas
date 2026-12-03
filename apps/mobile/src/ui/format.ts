@@ -32,6 +32,11 @@ export function formatKpi(k: Pick<ApiKpi, "value" | "format">, currency: string,
   }
 }
 
+/** ROAS e outras razões: "3,4×". */
+export function ratio(v: number | null): string {
+  return v === null ? "—" : `${nf({ maximumFractionDigits: 2 }, v)}×`;
+}
+
 export function pct(v: number, digits = 1): string {
   return nf({ style: "percent", maximumFractionDigits: digits }, v);
 }

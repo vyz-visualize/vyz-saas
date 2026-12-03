@@ -1437,14 +1437,14 @@ export type Database = {
           initiate_checkout: number | null
           conversions: number
           conversion_value: number
-          leads: number | null
-          messages: number | null
           video_views: number | null
           video_thruplays: number | null
           search_impression_share: number | null
           search_lost_is_budget: number | null
           search_lost_is_rank: number | null
           synced_at: string
+          leads: number | null
+          messages: number | null
         }
         Insert: {
           workspace_id: string
@@ -1460,14 +1460,14 @@ export type Database = {
           initiate_checkout?: number | null
           conversions?: number
           conversion_value?: number
-          leads?: number | null
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           search_impression_share?: number | null
           search_lost_is_budget?: number | null
           search_lost_is_rank?: number | null
           synced_at?: string
+          leads?: number | null
+          messages?: number | null
         }
         Update: {
           workspace_id?: string
@@ -1483,14 +1483,14 @@ export type Database = {
           initiate_checkout?: number | null
           conversions?: number
           conversion_value?: number
-          leads?: number | null
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           search_impression_share?: number | null
           search_lost_is_budget?: number | null
           search_lost_is_rank?: number | null
           synced_at?: string
+          leads?: number | null
+          messages?: number | null
         }
         Relationships: [
           {
@@ -1515,7 +1515,6 @@ export type Database = {
           link_clicks: number | null
           conversions: number
           conversion_value: number
-          messages: number | null
           video_views: number | null
           video_thruplays: number | null
           synced_at: string
@@ -1533,6 +1532,7 @@ export type Database = {
           video_p100: number | null
           video_watch_seconds: number | null
           registrations: number | null
+          messages: number | null
         }
         Insert: {
           workspace_id: string
@@ -1546,7 +1546,6 @@ export type Database = {
           link_clicks?: number | null
           conversions?: number
           conversion_value?: number
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           synced_at?: string
@@ -1564,6 +1563,7 @@ export type Database = {
           video_p100?: number | null
           video_watch_seconds?: number | null
           registrations?: number | null
+          messages?: number | null
         }
         Update: {
           workspace_id?: string
@@ -1577,7 +1577,6 @@ export type Database = {
           link_clicks?: number | null
           conversions?: number
           conversion_value?: number
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           synced_at?: string
@@ -1595,6 +1594,7 @@ export type Database = {
           video_p100?: number | null
           video_watch_seconds?: number | null
           registrations?: number | null
+          messages?: number | null
         }
         Relationships: [
           {
@@ -1618,9 +1618,9 @@ export type Database = {
           clicks: number
           conversions: number
           conversion_value: number
+          synced_at: string
           leads: number | null
           messages: number | null
-          synced_at: string
         }
         Insert: {
           workspace_id: string
@@ -1633,9 +1633,9 @@ export type Database = {
           clicks?: number
           conversions?: number
           conversion_value?: number
+          synced_at?: string
           leads?: number | null
           messages?: number | null
-          synced_at?: string
         }
         Update: {
           workspace_id?: string
@@ -1648,9 +1648,9 @@ export type Database = {
           clicks?: number
           conversions?: number
           conversion_value?: number
+          synced_at?: string
           leads?: number | null
           messages?: number | null
-          synced_at?: string
         }
         Relationships: [
           {
@@ -1678,8 +1678,6 @@ export type Database = {
           initiate_checkout: number | null
           conversions: number
           conversion_value: number
-          leads: number | null
-          messages: number | null
           video_views: number | null
           video_thruplays: number | null
           search_impression_share: number | null
@@ -1690,6 +1688,8 @@ export type Database = {
           interactions: number | null
           top_impression_pct: number | null
           absolute_top_impression_pct: number | null
+          leads: number | null
+          messages: number | null
         }
         Insert: {
           workspace_id: string
@@ -1706,8 +1706,6 @@ export type Database = {
           initiate_checkout?: number | null
           conversions?: number
           conversion_value?: number
-          leads?: number | null
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           search_impression_share?: number | null
@@ -1718,6 +1716,8 @@ export type Database = {
           interactions?: number | null
           top_impression_pct?: number | null
           absolute_top_impression_pct?: number | null
+          leads?: number | null
+          messages?: number | null
         }
         Update: {
           workspace_id?: string
@@ -1734,8 +1734,6 @@ export type Database = {
           initiate_checkout?: number | null
           conversions?: number
           conversion_value?: number
-          leads?: number | null
-          messages?: number | null
           video_views?: number | null
           video_thruplays?: number | null
           search_impression_share?: number | null
@@ -1746,6 +1744,8 @@ export type Database = {
           interactions?: number | null
           top_impression_pct?: number | null
           absolute_top_impression_pct?: number | null
+          leads?: number | null
+          messages?: number | null
         }
         Relationships: [
           {
@@ -2245,6 +2245,56 @@ export type Database = {
           created_at?: string
         }
         Relationships: []
+      }
+      notification_preferences: {
+        Row: {
+          user_id: string
+          digest: boolean
+          attention: boolean
+          wins: boolean
+          ideas: boolean
+          tasks: boolean
+          client_activity: boolean
+          weekdays_only: boolean
+          muted_dashboard_ids: string[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          digest?: boolean
+          attention?: boolean
+          wins?: boolean
+          ideas?: boolean
+          tasks?: boolean
+          client_activity?: boolean
+          weekdays_only?: boolean
+          muted_dashboard_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          digest?: boolean
+          attention?: boolean
+          wins?: boolean
+          ideas?: boolean
+          tasks?: boolean
+          client_activity?: boolean
+          weekdays_only?: boolean
+          muted_dashboard_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       oauth_states: {
         Row: {
@@ -3322,6 +3372,9 @@ export type Database = {
           created_at: string
           updated_at: string
           recipient_name: string | null
+          client_user_id: string | null
+          client_email: string | null
+          client_notified_on: string | null
         }
         Insert: {
           id?: string
@@ -3338,6 +3391,9 @@ export type Database = {
           created_at?: string
           updated_at?: string
           recipient_name?: string | null
+          client_user_id?: string | null
+          client_email?: string | null
+          client_notified_on?: string | null
         }
         Update: {
           id?: string
@@ -3354,6 +3410,9 @@ export type Database = {
           created_at?: string
           updated_at?: string
           recipient_name?: string | null
+          client_user_id?: string | null
+          client_email?: string | null
+          client_notified_on?: string | null
         }
         Relationships: [
           {
@@ -4345,6 +4404,13 @@ export type Database = {
         }
         Returns: string
       }
+      claim_share_visit_notice: {
+        Args: {
+          p_link_id: string
+          p_day: string
+        }
+        Returns: boolean
+      }
       connection_tokens_read: {
         Args: {
           p_connection_id: string
@@ -4426,8 +4492,8 @@ export type Database = {
       }
       mmm_claim_backfill: {
         Args: {
-          p_fase?: string
           p_limit?: number
+          p_fase?: string
         }
         Returns: {
             id: number
@@ -4452,15 +4518,17 @@ export type Database = {
         Returns: number
       }
       mmm_historico_investimento: {
-        Args: { p_ad_account_ids: string[] }
+        Args: {
+          p_ad_account_ids: string[]
+        }
         Returns: {
-          ad_account_id: string
-          platform_id: string
-          mes: string
-          investimento: number
-          dias_com_gasto: number
-          soma_quadrados: number
-        }[]
+            ad_account_id: string
+            platform_id: string
+            mes: string
+            investimento: number
+            dias_com_gasto: number
+            soma_quadrados: number
+          }[]
       }
       mmm_save_backfill: {
         Args: {
