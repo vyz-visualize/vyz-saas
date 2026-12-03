@@ -1,13 +1,15 @@
-// Peças das telas: botão, campo, superfície, selo, seletor, variação, cabeçalhos
-// (de tela, de navegação e de seção), linha de lista, avatar, barra de
-// progresso, aviso com "tentar de novo", estado vazio, folha que sobe e
-// esqueleto de carregamento. Alvos de toque de pelo menos 44 pt.
+// Peças das telas: botão, campo, busca, superfície, selo, seletor, chave de
+// ligar e desligar, variação, cabeçalhos (de tela, de navegação e de seção),
+// linha de lista, avatar, marca (logo ou iniciais), aviso com "tentar de
+// novo", estado vazio, folha que sobe e esqueleto de carregamento. Alvos de
+// toque de pelo menos 44 pt.
 
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconAlert, IconBack, IconCheck, IconChevron, IconEye, IconEyeOff, IconInfo, IconRefresh } from "./icons";
+import { IconAlert, IconBack, IconCheck, IconChevron, IconClose, IconEye, IconEyeOff, IconInfo, IconRefresh, IconSearch } from "./icons";
 import { CONTENT_MAX } from "./layout";
 import { elevation, HIT, radius, type as typo, useTheme, type Theme } from "./theme";
 
@@ -364,6 +366,97 @@ export function Avatar({ name, size = 44, tone = "soft", square }: { name: strin
   return (
     <View style={{ width: size, height: size, borderRadius: square ? size * 0.3 : size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
       <Text style={{ color: fg, fontSize: size * 0.38, fontWeight: "800" }}>{initialsOf(name)}</Text>
+    </View>
+  );
+}
+
+/** Marca de um cliente ou organização: a logo quando tem; senão as iniciais na cor dele. */
+export function BrandMark({ name, logoUrl, color, size = 44 }: { name: string; logoUrl?: string | null; color?: string | null; size?: number }) {
+  const t = useTheme();
+  const r = size * 0.3;
+  if (logoUrl) {
+    return (
+      <View style={{ width: size, height: size, borderRadius: r, backgroundColor: "#FFFFFF", overflow: "hidden", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.line }}>
+        <Image source={{ uri: logoUrl }} style={{ width: size, height: size }} contentFit="contain" accessibilityLabel={`Logo de ${name}`} />
+      </View>
+    );
+  }
+  const valid = !!color && /^#[0-9a-fA-F]{6}$/.test(color);
+  return (
+    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: valid ? `${color}26` : t.accentSoft, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color: valid && t.scheme === "light" ? color! : valid ? t.fg : t.accent, fontSize: size * 0.36, fontWeight: "800" }}>{initialsOf(name)}</Text>
+    </View>
+  );
+}
+
+/** Campo de busca em pílula, com o "limpar". */
+export function SearchField({ value, onChangeText, placeholder }: { value: string; onChangeText: (v: string) => void; placeholder: string }) {
+  const t = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ height: 46, borderRadius: radius.pill, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 14, paddingRight: 6, backgroundColor: t.surface, borderWidth: focused ? 1.5 : 1, borderColor: focused ? t.accent : t.line }}>
+      <IconSearch color={t.fg3} size={18} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={t.fg3}
+        selectionColor={t.accent}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        accessibilityLabel={placeholder}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={{ flex: 1, height: "100%", color: t.fg, fontSize: 15.5 }}
+      />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Limpar a busca" hitSlop={8} onPress={() => onChangeText("")} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: t.surface2 }}>
+          <IconClose color={t.fg2} size={15} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Chave de ligar e desligar (o botão desliza com mola). */
+export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  const t = useTheme();
+  const [x] = useState(() => new Animated.Value(value ? 1 : 0));
+  useEffect(() => {
+    const anim = Animated.spring(x, { toValue: value ? 1 : 0, useNativeDriver: true, damping: 18, stiffness: 260, mass: 0.7 });
+    anim.start();
+    return () => anim.stop();
+  }, [value, x]);
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+      disabled={disabled}
+      hitSlop={10}
+      onPress={() => {
+        tap();
+        onChange(!value);
+      }}
+      style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? t.accent : t.surface2, borderWidth: value ? 0 : 1, borderColor: t.line, justifyContent: "center", opacity: disabled ? 0.45 : 1 }}
+    >
+      <Animated.View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: value ? t.accentFg : t.fg3, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, value ? 20 : 19] }) }] }} />
+    </Pressable>
+  );
+}
+
+/** Linha com chave: título, explicação e o ligar/desligar. Dentro de um Card sem respiro. */
+export function ToggleRow({ label, caption, icon, value, onChange, disabled }: { label: string; caption?: string; icon?: ReactNode; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={[s.row, { minHeight: 64, opacity: disabled ? 0.55 : 1 }]}>
+      {icon ? <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center" }}>{icon}</View> : null}
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={{ color: t.fg, fontSize: 15.5, lineHeight: 21, fontWeight: "600" }}>{label}</Text>
+        {caption ? <Text style={{ color: t.fg2, fontSize: 13, lineHeight: 18 }}>{caption}</Text> : null}
+      </View>
+      <Toggle value={value} onChange={onChange} label={label} disabled={disabled} />
     </View>
   );
 }

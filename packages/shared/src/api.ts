@@ -25,11 +25,153 @@ export type MeResponse = {
     maxMembers: number;
     /** Usuários ilimitados no plano: mostrar só o uso, sem total e sem bloquear convite. */
     unlimitedMembers: boolean;
+    /** Marca da organização (cor e logo), em todos os planos. */
+    brand: { color: string | null; logoUrl: string | null };
   }[];
+  /**
+   * Dashboards que um parceiro compartilhou com este login (cliente de quem contrata o VYZ).
+   * Sem organização própria e com algum item aqui, o app abre na visão de cliente.
+   */
+  shared: SharedDashboard[];
+  /** A senha ainda é a provisória que o parceiro gerou: o app pede uma nova antes de continuar. */
+  mustSetPassword: boolean;
 };
 
-export type DashboardSummary = { id: string; name: string; clientName: string; templateId: string; period: string; updatedAt: string };
-export type DashboardsResponse = { dashboards: DashboardSummary[] };
+/** Um dashboard compartilhado com a pessoa logada (visão de cliente). */
+export type SharedDashboard = {
+  accessId: string;
+  dashboardId: string;
+  name: string;
+  clientName: string;
+  /** Nome de quem compartilhou (a organização do parceiro). */
+  sharedBy: string;
+  /** Marca de quem compartilhou. hideVyz só no Personalizado. */
+  brand: { color: string | null; logoUrl: string | null; hideVyz: boolean };
+  /** O parceiro escolheu não mostrar o investimento. */
+  hideSpend: boolean;
+};
+
+export type DashboardSummary = {
+  id: string;
+  name: string;
+  clientName: string;
+  templateId: string;
+  period: string;
+  updatedAt: string;
+  /** Cliente (workspace do painel) a que o dashboard pertence. */
+  projectId: string | null;
+  projectName: string | null;
+  /** Pessoas com acesso ativo (link ou app) e a última visita de qualquer uma delas. */
+  people: number;
+  lastVisitAt: string | null;
+};
+export type DashboardsResponse = { dashboards: DashboardSummary[]; canCreate: boolean };
+
+// ---- Criar dashboard pelo app -----------------------------------------------------------------
+
+/** GET /workspaces/:id/dashboard-options: o que a pessoa pode escolher ao criar. */
+export type DashboardOptionsResponse = {
+  /** Dashboards em uso e o limite do plano. */
+  used: number;
+  limit: number;
+  objectives: { id: string; label: string; hint: string }[];
+  /** Visuais; locked = de um plano acima. */
+  visuals: { id: string; name: string; description: string; locked: boolean }[];
+  clients: { id: string; name: string }[];
+  /** Contas ativas que podem alimentar o dashboard. */
+  accounts: { id: string; name: string; platform: string; platformLabel: string; projectId: string | null; businessName: string | null }[];
+};
+
+/** POST /workspaces/:id/dashboards. As páginas saem das contas escolhidas (o servidor monta). */
+export type CreateDashboardRequest = { name: string; objective: string; visual: string; projectId: string | null; accountIds: string[] };
+export type CreateDashboardResponse = { id: string };
+
+// ---- Clientes e acessos -----------------------------------------------------------------------
+
+/** Situação do cliente pela última visita: até 7 dias, usando; até 21, esfriando; depois, parado. */
+export type ApiClientStatus = "usando" | "esfriando" | "parado" | "nunca_abriu" | "sem_link";
+
+export const CLIENT_STATUS_LABEL: Record<ApiClientStatus, string> = { usando: "Usando", esfriando: "Esfriando", parado: "Parado", nunca_abriu: "Nunca abriu", sem_link: "Sem acesso" };
+
+/** Um cliente do parceiro (workspace do painel). */
+export type ApiClient = {
+  id: string;
+  name: string;
+  color: string | null;
+  logoUrl: string | null;
+  dashboards: number;
+  /** Pessoas com acesso ativo aos dashboards dele. */
+  people: number;
+  status: ApiClientStatus;
+  lastVisitAt: string | null;
+  visits30: number;
+};
+export type ClientsResponse = { clients: ApiClient[] };
+
+/** Uma pessoa com acesso a um dashboard: pelo link do navegador e, com login, pelo app. */
+export type ApiClientPerson = {
+  accessId: string;
+  name: string;
+  /** E-mail do login no app (null = só o link). */
+  email: string | null;
+  app: boolean;
+  dashboardId: string;
+  dashboardName: string;
+  state: "active" | "expired" | "revoked";
+  hideSpend: boolean;
+  lastVisitAt: string | null;
+  visits30: number;
+  seconds30: number;
+  status: ApiClientStatus;
+  /** Quem está logado pode tirar este acesso (quem criou ou um admin). */
+  canRevoke: boolean;
+};
+
+export type ApiClientVisit = { id: string; at: string; who: string; dashboardName: string; seconds: number; pages: string[]; device: "desktop" | "mobile" | "tablet" | null };
+
+/** GET /workspaces/:id/clients/:clientId */
+export type ClientDetailResponse = { client: ApiClient; dashboards: DashboardSummary[]; people: ApiClientPerson[]; timeline: ApiClientVisit[]; canShare: boolean };
+
+/** GET /dashboards/:id/access */
+export type DashboardAccessResponse = { people: ApiClientPerson[]; canShare: boolean };
+
+/** POST /dashboards/:id/access. Com e-mail, a pessoa ganha (ou reaproveita) um login no app. */
+export type GrantAccessRequest = { name: string; email?: string | null; hideSpend?: boolean };
+export type GrantAccessResponse = {
+  person: ApiClientPerson;
+  /** Link do navegador (aparece só aqui). */
+  url: string;
+  /**
+   * Login do app, quando foi pedido com e-mail. password vem só para conta nova (provisória:
+   * o app pede a troca no primeiro acesso); existingAccount = a pessoa já tinha conta no VYZ.
+   */
+  login: { email: string; password: string | null; existingAccount: boolean } | null;
+  /** Links do app nas lojas (null enquanto a loja não tem o link público). */
+  stores: { appStore: string | null; playStore: string | null };
+};
+
+// ---- Notificações -----------------------------------------------------------------------------
+
+/** O que a pessoa recebe por push. */
+export type NotificationPrefs = {
+  /** Resumo da manhã (o destaque mais importante do dia). */
+  digest: boolean;
+  /** Tipos de destaque que entram nas notificações. */
+  attention: boolean;
+  wins: boolean;
+  ideas: boolean;
+  /** Tarefas novas que o VYZ criou no A Fazer. */
+  tasks: boolean;
+  /** Um cliente abriu um dashboard compartilhado. */
+  clientActivity: boolean;
+  /** Nada no sábado e no domingo. */
+  weekdaysOnly: boolean;
+  /** Dashboards silenciados. */
+  mutedDashboardIds: string[];
+};
+export type NotificationPrefsResponse = { prefs: NotificationPrefs };
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { digest: true, attention: true, wins: true, ideas: true, tasks: true, clientActivity: true, weekdaysOnly: false, mutedDashboardIds: [] };
 
 export type PushTokenInput = { platform: "ios" | "android"; token: string; appVersion?: string };
 
@@ -129,12 +271,32 @@ export type ApiInsight = {
   body: string;
   metric?: string;
   campaignId?: string;
+  /** Peso para ordenar (maior = mais importante). */
+  weight?: number;
+  /** Cliente (workspace do painel) do dashboard, quando a lista é da organização. */
+  projectId?: string | null;
+  projectName?: string | null;
+};
+
+export type ApiPulse = {
+  id: string;
+  name: string;
+  platform: "meta" | "google" | "import";
+  currency: string;
+  spend: number | null;
+  value: number;
+  conversions: number;
+  roas: number | null;
+  previousSpend?: number | null;
+  previousConversions?: number;
+  projectId?: string | null;
+  projectName?: string | null;
 };
 
 export type InsightsResponse = {
   period: "7d" | "30d" | "mes";
   insights: ApiInsight[];
-  pulse: { id: string; name: string; platform: "meta" | "google"; currency: string; spend: number | null; value: number; conversions: number; roas: number | null }[];
+  pulse: ApiPulse[];
 };
 
 /** Resposta do VYZ no app. */
@@ -150,7 +312,7 @@ export type AgentReply = {
 export type DashboardDataResponse = {
   dashboard: {
     dashboard: { id: string; name: string; clientName: string; templateId: string };
-    platform: "meta" | "google";
+    platform: "meta" | "google" | "import";
     status: "ok" | "no_accounts" | "no_data";
     currency: string;
     hideSpend?: boolean;

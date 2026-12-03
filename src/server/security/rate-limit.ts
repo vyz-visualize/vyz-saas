@@ -25,6 +25,10 @@ export const RATE_RULES = {
   whatsapp_test_user: { windowSeconds: 60 * 60, max: 3 },
   /** "Pedir ao Vyz" com o Claude: cada pedido custa uma chamada à API. */
   ask_layout_user: { windowSeconds: 60 * 60, max: 40 },
+  /** Acessos de cliente gerados pelo app (cada um pode criar um login). */
+  client_access_user: { windowSeconds: 60 * 60, max: 40 },
+  /** Sinais de visita do cliente no app (ao abrir e a cada 30 s com a tela aberta). */
+  client_visit_user: { windowSeconds: 60, max: 30 },
 } as const;
 
 export type RateRule = keyof typeof RATE_RULES;

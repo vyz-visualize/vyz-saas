@@ -10,7 +10,15 @@ import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/server/env";
 import type { DB } from "@/server/supabase/server";
 
-export type BearerSession = { userId: string; email: string | null; db: DB };
+export type BearerSession = {
+  userId: string;
+  email: string | null;
+  db: DB;
+  /** A senha ainda é a provisória que o parceiro gerou para o cliente (app_metadata do token). */
+  tempPassword: boolean;
+  /** Como a pessoa entrou nesta sessão (amr do token): "password", "oauth"... */
+  signInMethod: string | null;
+};
 
 export async function bearerSession(request: Request): Promise<BearerSession | null> {
   const header = request.headers.get("authorization") ?? "";
@@ -24,7 +32,10 @@ export async function bearerSession(request: Request): Promise<BearerSession | n
   });
   const { data, error } = await db.auth.getClaims(token);
   if (error || !data?.claims?.sub) return null;
-  return { userId: data.claims.sub, email: typeof data.claims.email === "string" ? data.claims.email : null, db };
+  const claims = data.claims as { app_metadata?: { temp_password?: unknown }; amr?: unknown };
+  const amr = Array.isArray(claims.amr) ? (claims.amr[0] as { method?: unknown } | string | undefined) : undefined;
+  const method = typeof amr === "string" ? amr : typeof amr?.method === "string" ? amr.method : null;
+  return { userId: data.claims.sub, email: typeof data.claims.email === "string" ? data.claims.email : null, db, tempPassword: claims.app_metadata?.temp_password === true, signInMethod: method };
 }
 
 /** Respostas JSON da API v1 (sem cache: dado de cada usuário). */

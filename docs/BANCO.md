@@ -74,6 +74,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 | `project_identity` | `projects.color`, `projects.logo_path` | cor (`#rrggbb`) e logo de cada workspace; a logo só na pasta `<organização>/projects/<id>/` do bucket `brand-assets` |
 | `plan_projects` | `plan_entitlements.max_projects` | limite de workspaces por plano (Básico 3, Padrão 5, Avançado e Personalizado ilimitados) |
 | `share_visits` | `share_links.recipient_name`, `share_visits`; função `record_share_visit` | acessos do cliente: para quem é cada link e cada visita (aba Acessos) |
+| `client_app_access` | `share_links.client_user_id`, `client_email`, `client_notified_on`; `notification_preferences`; função `claim_share_visit_notice` | login do cliente no app (o mesmo compartilhamento vale para o link e para o app, sem ocupar usuário do plano), preferências de push por pessoa e o aviso "cliente abriu" uma vez por dia (`docs/MOBILE.md`) |
 | `annual_exact_total` | (função `fulfill_checkout`) | anual com o total exato do ano (ver "Preço anual" abaixo) |
 | `free_trial` | `billing_provider` + `trial`; `workspace_access.is_trial` e `trial_ended`; função `start_free_trial` | conta grátis com teste de 7 dias (ver "Teste grátis" abaixo) |
 

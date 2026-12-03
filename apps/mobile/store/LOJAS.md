@@ -6,7 +6,7 @@ Console, Google Cloud, Firebase, RevenueCat, Supabase e Vercel). Os textos
 estão prontos para colar, e as imagens estão nesta pasta.
 
 O app se chama **Vyzualize**. "VYZ" é só o nome do assistente dentro do app
-(a aba VYZ e as análises do VYZ).
+(o botão do meio da barra e os destaques do VYZ).
 
 Regras que valem para tudo abaixo:
 
@@ -21,7 +21,7 @@ Regras que valem para tudo abaixo:
 |---|---|
 | Nome do app | Vyzualize (embaixo do ícone também: `name` no `app.json`) |
 | Bundle ID (iOS) / Package (Android) | `app.vyz.painel` |
-| Versão | 1.0.0 (iOS build 10, Android versionCode 10, em 19/11/2026; o número fica no `app.json`) |
+| Versão | 1.0.0 (iOS build 11, Android versionCode 11, em 03/12/2026; o número fica no `app.json`) |
 | Idioma principal | Português (Brasil) |
 | Categoria | Negócios (secundária: Produtividade) |
 | Copyright | © 2026 VYZ Intelligence |
@@ -127,14 +127,16 @@ O Vyzualize é o app de acompanhamento do painel Vyzualize (vyzualize.com.br): m
 Use a conta de demonstração informada: ela já tem dois dashboards com dados (Meta Ads e Google Ads).
 
 Onde ver cada recurso:
-- Início: dashboards com o indicador principal e os destaques da semana.
+- Início: a carteira da semana, o que pede atenção, o A Fazer, a situação dos clientes e os dashboards recentes.
 - Toque num dashboard: arraste o dedo no gráfico; toque numa campanha para filtrar.
-- Aba Análises: alertas automáticos.
-- Aba VYZ (o assistente): toque numa pergunta pronta.
-- Aba Conta: plano, notificações, termos, privacidade, sair e "Excluir conta" (exclui de verdade, com confirmação).
+- Aba Dashboards: todos os dashboards, criar um novo (botão +) e compartilhar com o cliente.
+- Aba Destaques: alertas automáticos, por prioridade ou por cliente.
+- Aba Clientes: quem está abrindo os dashboards compartilhados.
+- Botão do meio da barra (o assistente VYZ): toque numa pergunta pronta.
+- Conta (toque no avatar, no canto de cima do Início): plano, notificações, termos, privacidade, sair e "Excluir conta" (exclui de verdade, com confirmação).
 
 Login: e-mail e senha, Iniciar sessão com a Apple e Google.
-Assinaturas (compra dentro do app): aba Conta, seção Plano, logo abaixo do nome. Os 3 planos aparecem com o preço da App Store, no mensal e no anual. Toque num plano e no botão Assinar ou Trocar. A conta de demonstração já tem um plano de teste; a compra no app troca esse plano pela assinatura da App Store. Restaurar compras fica no mesmo cartão.
+Assinaturas (compra dentro do app): Conta (avatar no Início), seção Plano, logo abaixo do nome. Os 3 planos aparecem com o preço da App Store, no mensal e no anual. Toque num plano e no botão Assinar ou Trocar. A conta de demonstração já tem um plano de teste; a compra no app troca esse plano pela assinatura da App Store. Restaurar compras fica no mesmo cartão.
 ```
 
 - Anexar as 6 assinaturas de plano (`vyz_<plano>_<período>_ate<n>`) e os créditos à versão, no mesmo envio (seção "Compras dentro do app e assinaturas" da versão). Sem isso o revisor não recebe os produtos e o app mostra "Não foi possível carregar os planos da loja".
@@ -206,7 +208,7 @@ Os mesmos valores do site. Na Apple, só o Brasil vende; o preço tem de ser um 
 | Google no Android | Google Cloud > Credentials: cliente OAuth do tipo Android, com o package `app.vyz.painel` e dois SHA-1: o da chave de envio (abaixo) e o da chave de assinatura do Play (Play Console > Integridade do app) | Nenhuma variável: o app já usa o cliente web que existe |
 | Compras | RevenueCat (seção 6) | `.env.production.local` do app |
 
-Depois de configurar a Vercel, fazer um redeploy. Para testar o push, no app: Conta > "Enviar notificação de teste".
+Depois de configurar a Vercel, fazer um redeploy. Para testar o push, no app: Conta > Notificações > "Enviar notificação de teste".
 
 **Chave de envio do Android** (impressões digitais públicas):
 

@@ -14,8 +14,19 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/workspace
   if (!z.uuid().safeParse(workspaceId).success) return apiError("validation", "Workspace inválido.", 400);
   const period = Period.parse(new URL(request.url).searchParams.get("periodo") ?? "7d");
   try {
-    const { insights, pulse } = await loadWorkspaceInsights(session.db, workspaceId, period);
-    return apiJson({ period, insights, pulse });
+    const [{ insights, pulse }, dashboards, projects] = await Promise.all([
+      loadWorkspaceInsights(session.db, workspaceId, period),
+      session.db.from("dashboards").select("id, project_id").eq("workspace_id", workspaceId).limit(200),
+      session.db.from("projects").select("id, name").eq("workspace_id", workspaceId).limit(500),
+    ]);
+    // cada destaque e cada pulso diz de qual cliente é (a central do app agrupa por cliente)
+    const projectOf = new Map((dashboards.data ?? []).map((d) => [d.id, d.project_id]));
+    const nameOf = new Map((projects.data ?? []).map((p) => [p.id, p.name]));
+    const client = (dashboardId: string) => {
+      const projectId = projectOf.get(dashboardId) ?? null;
+      return { projectId, projectName: projectId ? (nameOf.get(projectId) ?? null) : null };
+    };
+    return apiJson({ period, insights: insights.map((i) => ({ ...i, ...client(i.dashboardId) })), pulse: pulse.map((p) => ({ ...p, ...client(p.id) })) });
   } catch (err) {
     console.error("[vyz] api v1 insights", err);
     return apiError("unknown", "Não foi possível carregar as análises.", 500);

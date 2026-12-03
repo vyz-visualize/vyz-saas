@@ -1,15 +1,26 @@
-// Quem está logado e qual workspace está aberto, compartilhado pelas abas.
-// Trocar de workspace grava o padrão no perfil (vale também no site).
+// Quem está logado, qual organização está aberta e em que visão o app roda,
+// compartilhado por todas as telas.
+//   parceiro: quem contrata o VYZ (tem organização): tudo.
+//   cliente:  recebeu dashboards de um parceiro e não tem organização: só eles.
+// Trocar de organização grava o padrão no perfil (vale também no site).
 
-import type { MeResponse } from "@vyz/shared";
+import type { MeResponse, SharedDashboard } from "@vyz/shared";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
 
 type Ws = MeResponse["workspaces"][number];
 
+export type AppMode = "partner" | "client";
+
 type State = {
   me: MeResponse | null;
   workspace: Ws | null;
+  /** Visão do app. null enquanto não se sabe quem entrou. */
+  mode: AppMode | null;
+  /** Dashboards que um parceiro compartilhou com este login. */
+  shared: SharedDashboard[];
+  /** Pode criar, compartilhar e mexer (editor para cima, com plano ativo). */
+  canEdit: boolean;
   error: string | null;
   refresh(): Promise<void>;
   switchTo(id: string): Promise<void>;
@@ -40,7 +51,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const workspace = me?.workspaces.find((w) => w.id === me.defaultWorkspaceId) ?? me?.workspaces[0] ?? null;
-  return <Ctx value={{ me, workspace, error, refresh, switchTo }}>{children}</Ctx>;
+  const shared = me?.shared ?? [];
+  const mode: AppMode | null = !me ? null : me.workspaces.length === 0 && shared.length > 0 ? "client" : "partner";
+  const canEdit = !!workspace && workspace.role !== "viewer" && workspace.hasAccess;
+  return <Ctx value={{ me, workspace, mode, shared, canEdit, error, refresh, switchTo }}>{children}</Ctx>;
 }
 
 export function useWorkspace(): State {

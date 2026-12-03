@@ -8,9 +8,10 @@ import type { ApiInsight, ApiKpi, ApiSearchTerm, ApiSlice, DashboardDataResponse
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Pressable, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { api } from "@/lib/api";
-import { ENV } from "@/lib/env";
+import { useClientVisit } from "@/lib/visit";
+import { useWorkspace } from "@/lib/workspace";
 import { IconBack, IconClose, IconShare, IconSpark } from "@/ui/icons";
 import { InsightCard } from "@/ui/insight";
 import { AreaChart, ShareBar, Sparkline } from "@/ui/charts";
@@ -28,7 +29,7 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "mes", label: "Este mês" },
 ];
 
-const PLATFORM: Record<Data["platform"], string> = { meta: "Meta Ads", google: "Google Ads" };
+const PLATFORM: Record<Data["platform"], string> = { meta: "Meta Ads", google: "Google Ads", import: "Dados importados" };
 
 function Hero({ data, kpi }: { data: Data; kpi: ApiKpi }) {
   const t = useTheme();
@@ -429,6 +430,10 @@ export default function DashboardScreen() {
   const tile = Math.floor((contentWidth - 10 * (statColumns - 1)) / statColumns);
   const params = useLocalSearchParams<{ id: string; campanha?: string; metrica?: string }>();
   const id = params.id;
+  // quem recebeu este dashboard de um parceiro: sem compartilhar, sem VYZ, e a visita conta
+  const { mode, shared } = useWorkspace();
+  const guest = mode === "client" || shared.some((s) => s.dashboardId === id);
+  useClientVisit(id, guest);
   const [period, setPeriod] = useState<Period>("30d");
   const [campaign, setCampaign] = useState<string | null>(params.campanha ?? null);
   // dashboards com Meta e Google: "Tudo · Meta · Google" (as opções ficam as da primeira leitura completa)
@@ -481,12 +486,12 @@ export default function DashboardScreen() {
     setCampaign((cur) => (cur === cid ? null : cid));
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
+  // compartilhar com o cliente: nome, e-mail e o login do app saem na hora
   const share = () => {
     if (!data) return;
-    void Share.share({ message: `${data.dashboard.name}: ${ENV.apiUrl}/painel/dashboards/${data.dashboard.id}`, url: `${ENV.apiUrl}/painel/dashboards/${data.dashboard.id}` });
+    router.push({ pathname: "/compartilhar", params: { id: data.dashboard.id, nome: data.dashboard.name } });
   };
-  const askVyz = () =>
-    router.navigate({ pathname: "/vyz", params: { dashboardId: id, search, nome: campaignName ?? data?.dashboard.name ?? "", q: "Quanto investi esse mês?" } });
+  const askVyz = () => router.push({ pathname: "/vyz", params: { dashboardId: id, search, nome: campaignName ?? data?.dashboard.name ?? "", q: "Quanto investi esse mês?" } });
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -501,9 +506,11 @@ export default function DashboardScreen() {
           caption={data ? [data.dashboard.clientName, available.length > 1 && platform === "all" ? "Meta Ads + Google Ads" : PLATFORM[data.platform]].filter(Boolean).join(" · ") : " "}
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
           right={
-            <IconButton label="Compartilhar" onPress={share}>
-              <IconShare color={t.fg} size={19} />
-            </IconButton>
+            guest ? undefined : (
+              <IconButton label="Compartilhar com o cliente" onPress={share}>
+                <IconShare color={t.fg} size={19} />
+              </IconButton>
+            )
           }
         />
 
@@ -537,7 +544,7 @@ export default function DashboardScreen() {
         <Notice text={error} onRetry={error ? () => void load() : undefined} />
 
         {!data && loading ? <Loading tile={tile} columns={statColumns} /> : null}
-        {data?.status === "no_accounts" && <Notice tone="info" text="Nenhuma conta ativa neste dashboard. Ligue uma conta no painel para ver os números." />}
+        {data?.status === "no_accounts" && <Notice tone="info" text={guest ? "Os números deste dashboard ainda não estão disponíveis." : "Nenhuma conta ativa neste dashboard. Ligue uma conta no painel para ver os números."} />}
         {data?.status === "no_data" && <Notice tone="info" text="Os dados deste período ainda estão chegando." />}
 
         {data && hero && (
@@ -548,6 +555,7 @@ export default function DashboardScreen() {
                 <KpiTile key={k.id} kpi={k} currency={data.currency} width={tile} active={k.id === hero.id} onPress={() => setMetric(k.id)} />
               ))}
             </View>
+            {guest ? null : (
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -562,6 +570,7 @@ export default function DashboardScreen() {
                 <Text style={{ color: t.fg2, fontSize: 12.5 }}>Sobre {campaignName ? "esta campanha" : "este dashboard"}, em português</Text>
               </View>
             </Pressable>
+            )}
             <Insights
               list={campaign ? [] : insights}
               onCampaign={toggleCampaign}
