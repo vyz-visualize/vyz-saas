@@ -273,6 +273,7 @@ Link com investimento oculto: `redactSpend` (`features/analytics/aggregate.ts`) 
 - Itens: plano (anual pelo total exato, `PLAN_YEAR`) ou plano de LP (hospedagem) + itens únicos (criação de LP, dashboard sob medida, dashboard adicional). Tudo recalculado no servidor (`features/checkout/order.ts`) e conferido de novo no banco (`fulfill_checkout`).
 - Enquanto `BILLING_LIVE = false` (`lib/flags.ts`), o site avisa "Simulação · não é cobrança".
 - App: assinaturas e créditos pela loja (RevenueCat), mesma regra de plano do site (docs/MOBILE.md).
+- Conta grátis: no `/entrar`, "Não quer comprar agora? Acesse a plataforma" leva a `/criar-conta` (e-mail e senha, Google ou Apple). A conta nasce com 7 dias de teste: recursos do Básico, só Meta Ads e 1 conta de anúncio, sem cartão (`features/workspace/trial.ts`, `server/auth/free-account.ts`, função `start_free_trial` em `docs/BANCO.md`). O resto aparece travado com o caminho para assinar (vitrine da Início, botões de conectar, página Plano). No fim do prazo o painel fica bloqueado com os dados guardados; assinar no site ou na loja substitui o teste.
 
 ## 9. Variáveis de ambiente
 

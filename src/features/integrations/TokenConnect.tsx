@@ -13,13 +13,17 @@ import { connectWithToken } from "@/server/integrations/actions";
 import { PROVIDERS, type ProviderId } from "./providers";
 import { PLAIN_FIELDS, tokenGuide, type TokenGuide } from "./token-connect";
 import { btnSmallGhost } from "./ui";
+import { trialLocksProvider } from "@/features/workspace/trial";
+import { useOptionalWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
 
 type Result = { accounts: number; enabled: number };
 
-export function TokenConnectButton({ provider, canManage = true, label = "Usar token", className = "" }: { provider: ProviderId; canManage?: boolean; label?: string; className?: string }) {
+export function TokenConnectButton({ provider, canManage = true, locked = false, label = "Usar token", className = "" }: { provider: ProviderId; canManage?: boolean; /** Teste grátis: plataforma travada, sem o token. */ locked?: boolean; label?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const guide = tokenGuide(provider);
-  if (!guide || !canManage) return null;
+  const session = useOptionalWorkspaceSession();
+  const trialLocked = locked || trialLocksProvider(session?.access, provider);
+  if (!guide || !canManage || trialLocked) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${btnSmallGhost} ${className}`} aria-label={`Conectar ${PROVIDERS[provider].name} com token`}>

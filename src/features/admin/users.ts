@@ -11,7 +11,8 @@ export const GRANT_MONTHS = [1, 3, 6, 12, 0] as const;
 /** Projetos (contas) de cada plano; o banco aceita de 1 a 30. */
 export const projectsOf = (tier: GrantTier) => (tier === "personalizado" ? UNLIMITED_PROJECTS : PLAN_PROJECTS[tier]);
 
-export type UserStatus = "ativo" | "teste" | "inativado" | "sem_plano" | "parou_no_pagamento";
+/** "gratis" = conta criada sem comprar, no teste de 7 dias (provider "trial"). */
+export type UserStatus = "ativo" | "gratis" | "teste" | "inativado" | "sem_plano" | "parou_no_pagamento";
 
 export type AdminUserRow = {
   id: string;
@@ -31,12 +32,13 @@ export type AdminUserRow = {
 export function statusOf(u: Pick<AdminUserRow, "banned" | "plan" | "openCheckout">): UserStatus {
   if (u.banned) return "inativado";
   if (u.plan?.test && ["active", "trialing", "past_due"].includes(u.plan.status)) return "teste";
+  if (u.plan?.provider === "trial" && u.plan.status === "trialing") return "gratis";
   if (u.plan && ["active", "trialing", "past_due"].includes(u.plan.status)) return "ativo";
   if (u.openCheckout) return "parou_no_pagamento";
   return "sem_plano";
 }
 
-export const STATUS_LABEL: Record<UserStatus, string> = { ativo: "Com plano", teste: "Teste", inativado: "Inativado", sem_plano: "Sem plano", parou_no_pagamento: "Parou no pagamento" };
+export const STATUS_LABEL: Record<UserStatus, string> = { ativo: "Com plano", gratis: "Teste grátis", teste: "Teste", inativado: "Inativado", sem_plano: "Sem plano", parou_no_pagamento: "Parou no pagamento" };
 
 /** Fim do período da cortesia (meses = 0: 100 anos, na prática sem prazo). */
 export function grantPeriodEnd(months: number, now = new Date()): Date {

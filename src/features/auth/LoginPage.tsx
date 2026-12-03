@@ -14,6 +14,7 @@ import { AuthCard, authLink } from "./AuthShell";
 import { AuthInput, FormAlert, PasswordInput, useFocusFirstInvalid } from "./fields";
 import { APPLE_PENDING, GOOGLE_PENDING, type GoogleStatus } from "./google";
 import { GoogleMark } from "./GoogleMark";
+import { TRIAL_COPY } from "@/features/workspace/trial";
 import type { Notice } from "./messages";
 
 
@@ -39,7 +40,14 @@ export function LoginPage({ next, google, apple = "unknown", notice = null }: { 
       title="Entrar no VYZ"
       footer={
         <>
-          <p>
+          <p data-free-access>
+            Não quer comprar agora?{" "}
+            <Link href="/criar-conta" className={authLink}>
+              Acesse a plataforma
+            </Link>
+            <span className="block text-[12.5px]">{TRIAL_COPY.offer}, sem cartão.</span>
+          </p>
+          <p className="pt-2">
             Ainda não tem conta?{" "}
             <Link href="/assinar" className={authLink}>
               Assine

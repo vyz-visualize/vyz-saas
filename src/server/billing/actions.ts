@@ -231,6 +231,7 @@ export async function changePlan(input: PlanChangeInput): Promise<ActionResult<{
     const parsed = planChangeSchema.safeParse(input);
     if (!parsed.success) throw appError("validation", "Confira o plano, o período e as contas.");
     const session = await authorize("owner");
+    if (session.access.trial) throw appError("plan:trial");
     const result = await changeSubscriptionPlan({ workspaceId: session.workspace.id, actorId: session.user.id, next: planSelection(parsed.data.tier, parsed.data.period) });
     const chargedCents = result.quote?.prorationCents ?? 0;
     const creditCents = result.quote?.creditCents ?? 0;
@@ -255,6 +256,7 @@ export async function changePlan(input: PlanChangeInput): Promise<ActionResult<{
 async function setCancel(cancel: boolean): Promise<ActionResult<{ periodEnd: string }>> {
   try {
     const session = await authorize("owner");
+    if (session.access.trial) throw appError("plan:trial");
     const result = await setSubscriptionCancel({ workspaceId: session.workspace.id, actorId: session.user.id, cancel });
     if (result.changed) {
       await logActivity({

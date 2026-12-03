@@ -102,6 +102,8 @@ export type ConnectState = {
   canSync: boolean;
   /** INTEGRATIONS_MODE=mock: login e dados simulados. */
   mock: boolean;
+  /** Teste grátis: só o Meta Ads conecta (as outras aparecem travadas, com o caminho para assinar). */
+  trial?: boolean;
 };
 
 export type SyncOutcome = { adAccountId: string; ok: boolean; rowsWritten: number; error?: string };

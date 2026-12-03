@@ -25,4 +25,4 @@ export function productEntryUrl(product: Product, slug: string, query = ""): str
 }
 
 /** Caminhos que, no subdomínio, não são o slug do cliente. */
-export const HOST_RESERVED = new Set(["painel", "comecar", "entrar", "assinar", "auth", "api", "integracoes", "convite", "p", "r", "recuperar-senha", "redefinir-senha", "termos", "privacidade", "_next"]);
+export const HOST_RESERVED = new Set(["painel", "comecar", "entrar", "criar-conta", "assinar", "auth", "api", "integracoes", "convite", "p", "r", "recuperar-senha", "redefinir-senha", "termos", "privacidade", "_next"]);

@@ -4305,6 +4305,8 @@ export type Database = {
           max_members: number | null
           provider: Database["public"]["Enums"]["billing_provider"] | null
           product: Database["public"]["Enums"]["product_line"] | null
+          is_trial: boolean | null
+          trial_ended: boolean | null
         }
         Relationships: []
       }
@@ -4543,6 +4545,13 @@ export type Database = {
         }
         Returns: number
       }
+      start_free_trial: {
+        Args: {
+          p_user_id: string
+          p_company_name: string
+        }
+        Returns: string
+      }
       sync_store_subscription: {
         Args: {
           p_user_id: string
@@ -4567,7 +4576,7 @@ export type Database = {
     }
     Enums: {
       billing_interval: "month" | "year"
-      billing_provider: "mock" | "stripe" | "app_store" | "play_store"
+      billing_provider: "mock" | "stripe" | "app_store" | "play_store" | "trial"
       checkout_status: "open" | "completed" | "expired" | "canceled"
       connection_status: "active" | "expired" | "revoked" | "error"
       integration_provider: "meta" | "google" | "ga4" | "tiktok" | "linkedin" | "mercado" | "rdstation" | "hubspot" | "pipedrive" | "kommo"
@@ -4601,7 +4610,7 @@ export const Constants = {
   public: {
     Enums: {
       billing_interval: ["month", "year"],
-      billing_provider: ["mock", "stripe", "app_store", "play_store"],
+      billing_provider: ["mock", "stripe", "app_store", "play_store", "trial"],
       checkout_status: ["open", "completed", "expired", "canceled"],
       connection_status: ["active", "expired", "revoked", "error"],
       integration_provider: ["meta", "google", "ga4", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo"],

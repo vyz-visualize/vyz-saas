@@ -53,7 +53,8 @@ export async function loadUsers(): Promise<Source<UsersBlock>> {
       if (data.users.length < 1000) break;
     }
     const [{ count }, tests] = await Promise.all([
-      db.from("workspace_access").select("workspace_id", { count: "exact", head: true }).eq("has_access", true),
+      // o teste grátis não é cliente pagante: fica fora da contagem de assinaturas ativas
+      db.from("workspace_access").select("workspace_id", { count: "exact", head: true }).eq("has_access", true).eq("is_trial", false),
       // organizações de teste (checkout simulado) não entram nas métricas
       db.from("subscriptions").select("workspace_id").eq("provider", "mock").eq("metadata->>teste", "true").in("status", ["active", "trialing", "past_due"]),
     ]);

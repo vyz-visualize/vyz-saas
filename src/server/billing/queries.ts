@@ -39,7 +39,7 @@ export type CheckoutViewer = {
   user: { id: string; email: string; fullName: string; phone: string | null } | null;
   /** Workspace do usuário (dono) que já tem assinatura ativa: a troca é em /painel/plano. */
   subscribed: { workspaceId: string; workspaceName: string } | null;
-  /** Workspace do usuário (dono) sem assinatura: o pedido assina por ele. */
+  /** Workspace do usuário (dono) sem assinatura (ou no teste grátis): o pedido assina por ele. */
   target: { workspaceId: string; workspaceName: string } | null;
   /** Participa de workspaces de outras pessoas, mas não é dono de nenhum. */
   memberElsewhere: boolean;
@@ -79,7 +79,7 @@ export const getCheckoutViewer = cache(async (product: Product = "dash"): Promis
     owned.length > 0
       ? supabase
           .from("workspace_access")
-          .select("workspace_id, has_access")
+          .select("workspace_id, has_access, is_trial")
           .in(
             "workspace_id",
             owned.map((w) => w.id),
@@ -91,7 +91,8 @@ export const getCheckoutViewer = cache(async (product: Product = "dash"): Promis
   // o workspace aberto (cookie ou padrão do perfil) decide primeiro
   const preferred = (await cookies()).get(ACTIVE_WORKSPACE_COOKIE)?.value ?? viewer.profile?.default_workspace_id;
   const first = owned.find((w) => w.id === preferred) ?? owned[0];
-  const active = new Set((access?.data ?? []).filter((a) => a.has_access).map((a) => a.workspace_id));
+  // o teste grátis não é assinatura: o pedido assina o workspace do teste (e o substitui)
+  const active = new Set((access?.data ?? []).filter((a) => a.has_access && !a.is_trial).map((a) => a.workspace_id));
   const ref = first ? { workspaceId: first.id, workspaceName: first.name } : null;
 
   return {

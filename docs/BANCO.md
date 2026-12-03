@@ -75,10 +75,20 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 | `plan_projects` | `plan_entitlements.max_projects` | limite de workspaces por plano (Básico 3, Padrão 5, Avançado e Personalizado ilimitados) |
 | `share_visits` | `share_links.recipient_name`, `share_visits`; função `record_share_visit` | acessos do cliente: para quem é cada link e cada visita (aba Acessos) |
 | `annual_exact_total` | (função `fulfill_checkout`) | anual com o total exato do ano (ver "Preço anual" abaixo) |
+| `free_trial` | `billing_provider` + `trial`; `workspace_access.is_trial` e `trial_ended`; função `start_free_trial` | conta grátis com teste de 7 dias (ver "Teste grátis" abaixo) |
 
 ### Fluxo de compra
 
 `/assinar` grava `checkout_sessions` (o plano escolhido e o orçamento calculado no servidor) e `checkout_items`. Com o pagamento confirmado (volta do Checkout da Stripe ou webhook, `docs/LANCAMENTO.md`; simulado no desenvolvimento e para a equipe), o servidor chama `public.fulfill_checkout(...)`, que numa transação cria o workspace e o dono, o cliente, a assinatura com os itens, a fatura paga, a transação, os pedidos de serviço e as plataformas sugeridas. Chamar de novo com o mesmo checkout devolve o mesmo workspace (idempotente).
+
+### Teste grátis
+
+`/criar-conta` (só pelo "Não quer comprar agora?" do `/entrar`) cria a conta e chama `public.start_free_trial(user, empresa)`, só com a chave de serviço. Ela cria a organização, o dono e uma assinatura de teste: `provider = 'trial'`, `status = 'trialing'`, plano `base`, `accounts_quantity = 1`, 7 dias com `cancel_at_period_end`. Um teste por pessoa; quem já é dono de uma organização de dashboards não abre outro.
+
+- Como é uma assinatura de verdade, todas as travas que leem a assinatura valem sozinhas. No fim do prazo, o `close_ended_subscriptions` (a cada 15 min) encerra o teste e o painel fica bloqueado, com os dados guardados.
+- No teste, `enforce_ad_account_rules` só liga contas do Meta Ads e uma conta na organização inteira (`plan:trial_platform`, `limit:trial_accounts`).
+- `workspace_access.is_trial` diz que o teste está valendo; `trial_ended`, que o último plano foi o teste e já acabou.
+- Comprar substitui o teste: `fulfill_checkout` não conta o teste como assinatura ativa e o cancela, e `sync_store_subscription` faz o mesmo na compra pelo app.
 
 ### Plano e limites
 

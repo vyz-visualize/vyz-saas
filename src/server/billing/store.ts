@@ -52,10 +52,11 @@ export function storeStateFrom(subscriptions: z.infer<typeof Subscriber>["subscr
 
 /**
  * Provedores de assinatura que uma compra na loja pode assumir no mesmo workspace:
- * a própria loja (troca de plano) e o pagamento simulado do site (contas de teste,
- * como a da revisão das lojas). Plano pago no cartão (stripe) nunca: cobraria duas vezes.
+ * a própria loja (troca de plano), o pagamento simulado do site (contas de teste,
+ * como a da revisão das lojas) e o teste grátis (sync_store_subscription encerra o teste).
+ * Plano pago no cartão (stripe) nunca: cobraria duas vezes.
  */
-export const STORE_REPLACEABLE: ReadonlySet<string> = new Set(["app_store", "play_store", "mock"]);
+export const STORE_REPLACEABLE: ReadonlySet<string> = new Set(["app_store", "play_store", "mock", "trial"]);
 
 type Admin = ReturnType<typeof createAdminSupabase>;
 

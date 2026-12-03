@@ -27,6 +27,10 @@ export type WorkspaceAccess = {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   entitlements: Entitlements | null;
+  /** Teste grátis valendo (conta criada sem comprar): Básico, só Meta Ads e 1 conta, até currentPeriodEnd. */
+  trial?: boolean;
+  /** O último plano da organização foi o teste grátis, já encerrado (sem assinatura depois). */
+  trialEnded?: boolean;
 };
 
 export type WorkspaceUsage = {

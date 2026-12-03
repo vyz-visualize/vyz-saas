@@ -97,7 +97,8 @@ export function PlanCard({ workspace, onChanged }: { workspace: Workspace; onCha
       <View style={{ gap: 4 }}>
         <Text style={{ color: t.fg2, ...typo.overline }}>Plano atual</Text>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <Text style={{ color: t.fg, ...typo.title }}>{current ? TIER_LABEL[current.tier] : "Sem plano"}</Text>
+          <Text style={{ color: t.fg, ...typo.title }}>{current ? TIER_LABEL[current.tier] : workspace.trial ? "Teste grátis" : "Sem plano"}</Text>
+          {!current && workspace.trial && workspace.periodEnd ? <Chip label={`Até ${new Date(workspace.periodEnd).toLocaleDateString("pt-BR")}`} tone="accent" /> : null}
           {current ? <Chip label={PERIOD_LABEL[current.period]} tone="accent" /> : null}
           {ending ? <Chip label={ending} tone="warn" /> : null}
         </View>

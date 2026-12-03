@@ -4,12 +4,13 @@
 // ao login e volta para este mesmo passo, já com "Conectado ✓". Só segue com
 // alguma plataforma conectada; sem nenhuma, a saída é "Pular por agora".
 
-import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, PlugZap, X } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, Lock, PlugZap, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PendingChip } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { MOCK_NOTICE } from "@/features/integrations/mock-data";
 import { CORE_PROVIDER_IDS, loginThe, PROVIDERS, type ProviderId } from "@/features/integrations/providers";
+import { TRIAL_COPY, trialLocksProvider } from "@/features/workspace/trial";
 import { cleanReturnUrl, EXTRA_PLATFORMS } from "./steps";
 import type { ConnectResult } from "@/features/integrations/results";
 import type { ConnectState } from "@/features/integrations/types";
@@ -37,9 +38,17 @@ function ResultBanner({ result, onClose }: { result: ConnectResult; onClose: () 
 }
 
 /** O link de login da plataforma (a rota de início confere papel e plano). */
-function ConnectLink({ href, provider, connected, canManage }: { href: string; provider: ProviderId; connected: boolean; canManage: boolean }) {
+function ConnectLink({ href, provider, connected, canManage, locked = false }: { href: string; provider: ProviderId; connected: boolean; canManage: boolean; locked?: boolean }) {
   const [leaving, setLeaving] = useState(false);
   const name = PROVIDERS[provider].name;
+  // teste grátis: só o Meta Ads conecta; as outras abrem quando a organização assina
+  if (locked) {
+    return (
+      <span className={`${btn.small} cursor-not-allowed opacity-50`} aria-disabled="true" aria-label={`Conectar ${name}: ${TRIAL_COPY.platform}`} title={TRIAL_COPY.platform}>
+        <Lock size={15} aria-hidden /> {TRIAL_COPY.locked}
+      </span>
+    );
+  }
   if (!canManage) {
     return (
       <span className={`${btn.small} cursor-not-allowed opacity-50`} aria-disabled="true" title="Só administradores da organização conectam contas.">
@@ -88,7 +97,7 @@ function MorePlatforms({ state, api, open, onToggle }: { state: ConnectState; ap
                       <CircleCheck size={12} aria-hidden /> Conectado ✓
                     </span>
                   ) : x.provider && ready ? (
-                    <ConnectLink href={api.connectHref(x.provider)} provider={x.provider} connected={false} canManage={state.canManage} />
+                    <ConnectLink href={api.connectHref(x.provider)} provider={x.provider} connected={false} canManage={state.canManage} locked={trialLocksProvider(state, x.provider)} />
                   ) : x.later ? (
                     <span className="text-[12.5px] text-fg-2">{x.later}</span>
                   ) : (
@@ -116,7 +125,7 @@ export function ConnectStep({ state, result, api, nav, showTestBadges }: { state
   const [more, setMore] = useState(() => EXTRA_PLATFORMS.some((x) => x.provider && state.platforms[x.provider]?.connected));
   // acabou de voltar do login de uma das duas: o check se desenha com confete, e o agente comemora
   const fresh = result?.kind === "connected" && result.provider && (CORE_PROVIDER_IDS as readonly string[]).includes(result.provider) && state.platforms[result.provider].connected ? result.provider : null;
-  const missing = CORE_PROVIDER_IDS.find((p) => !state.platforms[p].connected);
+  const missing = CORE_PROVIDER_IDS.find((p) => !state.platforms[p].connected && !trialLocksProvider(state, p));
   const speech = fresh
     ? missing
       ? `Quer conectar o ${PROVIDERS[missing].name} também? Se não, é só continuar.`
@@ -168,6 +177,8 @@ export function ConnectStep({ state, result, api, nav, showTestBadges }: { state
                           </>
                         )}
                       </>
+                    ) : trialLocksProvider(state, p) ? (
+                      TRIAL_COPY.platform
                     ) : (
                       `Entre com ${loginThe(p)}.`
                     )}
@@ -175,7 +186,7 @@ export function ConnectStep({ state, result, api, nav, showTestBadges }: { state
                 </div>
                 {!s.connected && (
                   <div className="shrink-0">
-                    <ConnectLink href={api.connectHref(p)} provider={p} connected={false} canManage={state.canManage} />
+                    <ConnectLink href={api.connectHref(p)} provider={p} connected={false} canManage={state.canManage} locked={trialLocksProvider(state, p)} />
                   </div>
                 )}
               </li>

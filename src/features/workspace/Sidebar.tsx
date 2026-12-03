@@ -31,6 +31,7 @@ import { switchWorkspace } from "@/server/workspace/actions";
 import { planBadge } from "./home-steps";
 import { activeHref, isOrgPage, projectFromPath, projectHref, rememberProject, useNavGroups, useOpenProject, usePanelPath, type NavGroup } from "./nav";
 import { hasRole, ROLE_LABEL } from "./session";
+import { trialEndLabel } from "./trial";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { fold } from "@/lib/text";
 
@@ -61,7 +62,8 @@ export { initials };
 
 export function planLine(session: Pick<ReturnType<typeof useWorkspaceSession>, "access" | "usage">, product: Product) {
   const { access, usage } = session;
-  if (!access.hasAccess || !access.tier) return "Sem plano ativo";
+  if (!access.hasAccess || !access.tier) return access.trialEnded ? "Teste grátis encerrado" : "Sem plano ativo";
+  if (access.trial) return `Teste grátis ${trialEndLabel(access)}`;
   if (product === "lp") return `${TIER_LABEL[access.tier]} · Landing pages`;
   return planBadge(access.tier, usage.projects, access.accountsQuantity);
 }
@@ -315,6 +317,19 @@ function UsageCard() {
   if (workspace.product !== "dash" || !access.hasAccess || !access.tier) return null;
   const limit = Math.max(1, access.accountsQuantity);
   const ratio = Math.min(1, usage.projects / limit);
+  // teste grátis: o prazo e o caminho para assinar, no lugar do uso
+  if (access.trial) {
+    return (
+      <Link href="/painel/plano" className={`group mb-2 block rounded-[14px] bg-[var(--frame-hover)] p-3 transition-colors hover:bg-[var(--frame-hover-2)] sb-closed:hidden [@media(max-height:820px)]:hidden ${frameFocus}`}>
+        <span className="flex items-center justify-between gap-2 text-[12.5px]">
+          <span className="font-semibold text-[var(--frame-fg)]">Teste grátis</span>
+          <ArrowUpRight size={14} aria-hidden className="text-[var(--frame-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        </span>
+        <span className="mt-1.5 block text-[12px] text-[var(--frame-muted)] tnum">{`1 conta do Meta Ads, ${trialEndLabel(access)}`}</span>
+        <span className="mt-2 block text-[12px] font-semibold text-[var(--frame-accent)]">Assinar e liberar tudo</span>
+      </Link>
+    );
+  }
   // workspaces ilimitados: só o uso, sem total nem barra
   const hidden = unlimitedProjects(access.tier);
   return (
