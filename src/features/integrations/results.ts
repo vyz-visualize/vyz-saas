@@ -18,6 +18,7 @@ export const CONNECT_ERRORS = {
   sessao: "Entre na sua conta para conectar.",
   permissao: "Só administradores da organização conectam contas.",
   plano_inativo: "A assinatura desta organização não está ativa.",
+  teste_gratis: "No teste grátis só o Meta Ads conecta. Assine para liberar as outras plataformas.",
   muitas_tentativas: "Muitas tentativas de conexão em pouco tempo. Espere alguns minutos e tente de novo.",
   workspace_trocado: "Você trocou de organização no meio da conexão. Abra a organização certa e conecte de novo.",
   permissoes_negadas: "Faltou autorizar o acesso aos anúncios. Conecte de novo e mantenha todas as permissões marcadas.",

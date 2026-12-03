@@ -130,6 +130,7 @@ export const config = {
     "/integracoes/:path*",
     "/convite/:path*",
     "/entrar",
+    "/criar-conta",
     "/recuperar-senha",
     "/redefinir-senha",
     "/auth/:path*",

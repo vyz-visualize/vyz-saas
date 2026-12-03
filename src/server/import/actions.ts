@@ -69,6 +69,7 @@ export async function importSpreadsheet(input: ImportSpreadsheetInput): Promise<
     if (csv && sheetLink) throw appError("validation", "Envie o arquivo ou o link, não os dois.");
 
     const session = await authorize("admin");
+    if (session.access.trial) throw appError("plan:trial_platform");
     if (!canUse(session.access.tier ?? "base", PLATFORMS[platformId].tier)) throw appError("plan:platform");
     const workspaceId = session.workspace.id;
     const db = createAdminSupabase();

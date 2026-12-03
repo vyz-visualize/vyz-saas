@@ -23,7 +23,7 @@ export const CRAWLABLE_BEFORE_LAUNCH = ["/$", ...LEGAL_PATHS, "/_next/static/", 
 export const REVIEW_CRAWLERS = ["facebookexternalhit", "Facebot", "Googlebot"];
 
 /** O que nunca é indexado, mesmo com o site aberto: painel, checkout, links de cliente e API. */
-export const PRIVATE_PATHS = ["/painel", "/assinar", "/comecar", "/integracoes", "/convite", "/entrar", "/r/", "/api/"];
+export const PRIVATE_PATHS = ["/painel", "/assinar", "/comecar", "/integracoes", "/convite", "/entrar", "/criar-conta", "/r/", "/api/"];
 
 export function robotsFor(indexable: boolean, origin = SITE_ORIGIN): MetadataRoute.Robots {
   if (!indexable) {

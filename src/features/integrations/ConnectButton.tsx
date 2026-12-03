@@ -9,6 +9,8 @@ import { btn } from "@/components/ui/styles";
 import { useLeaving } from "./leaving";
 import { connectHref, PROVIDERS, type ProviderId } from "./providers";
 import { btnSmallOutline } from "./ui";
+import { TRIAL_COPY, trialLocksProvider } from "@/features/workspace/trial";
+import { useOptionalWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
 
 type ConnectButtonProps = {
   provider: ProviderId;
@@ -26,17 +28,30 @@ type ConnectButtonProps = {
   compact?: boolean;
   /** Login com credencial no servidor (ConnectState.loginReady). Sem ela, o botão não aparece: a plataforma conecta por token. */
   available?: boolean;
+  /** Teste grátis: só o Meta Ads conecta. Travado, o botão mostra o motivo e não sai da página. */
+  locked?: boolean;
   className?: string;
 };
 
-export function ConnectButton({ provider, next = "/painel/contas", connected = false, canManage = true, variant = "primary", label, compact = false, available = true, className = "" }: ConnectButtonProps) {
+export function ConnectButton({ provider, next = "/painel/contas", connected = false, canManage = true, variant = "primary", label, compact = false, available = true, locked = false, className = "" }: ConnectButtonProps) {
   const { leaving, leave } = useLeaving<ProviderId>();
+  // no painel, o teste grátis trava sozinho as plataformas que não são o Meta Ads
+  const session = useOptionalWorkspaceSession();
+  const trialLocked = locked || trialLocksProvider(session?.access, provider);
   if (!available) return null;
   const opening = leaving !== null;
   const name = PROVIDERS[provider].name;
   const full = connected ? `Reconectar ${name}` : `Conectar ${name}`;
   const text = label ?? (connected ? "Reconectar" : compact ? "Conectar" : full);
   const look = `${variant === "primary" ? btn.small : btnSmallOutline} ${className}`;
+
+  if (trialLocked) {
+    return (
+      <span className={`${btnSmallOutline} cursor-not-allowed opacity-60 ${className}`} aria-disabled="true" aria-label={`${full}: ${TRIAL_COPY.platform}`} title={TRIAL_COPY.platform}>
+        <Lock size={15} aria-hidden /> {TRIAL_COPY.locked}
+      </span>
+    );
+  }
 
   if (!canManage) {
     return (

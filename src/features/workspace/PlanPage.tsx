@@ -479,15 +479,23 @@ export function PlanPage({
   const session = useWorkspaceSession();
   const { access, role } = session;
   const toast = useToast();
-  const sub = overview?.subscription ?? null;
-  const tier: Tier | null = access.hasAccess ? access.tier : null;
+  // teste grátis: não é assinatura (nada a trocar nem cancelar); o caminho é assinar pelo checkout
+  const trial = !!access.trial;
+  const sub = trial ? null : (overview?.subscription ?? null);
+  const tier: Tier | null = access.hasAccess && !trial ? access.tier : null;
   const ent = access.entitlements ?? ENTITLEMENTS[tier ?? "base"];
   const canManage = !!overview?.canManage;
   const custom = tier === "personalizado";
   const lp = session.workspace.product === "lp";
   const [tab, setTab] = useState<"plano" | "cobranca" | "limites">("plano");
+  // plano sugerido no botão de assinar: o pedido do "Liberar no …"; no teste grátis, o Básico (o plano do teste)
+  const suggested: PlanId = unlock ?? (trial || access.trialEnded ? "base" : "pro");
 
-  const subtitle = sub
+  const subtitle = trial
+    ? `Termina em ${formatDate(access.currentPeriodEnd)}. No teste: 1 conta do Meta Ads com os recursos do Básico.`
+    : access.trialEnded && !tier
+      ? "O teste grátis terminou. Os dados continuam guardados: assine para voltar a ver os dashboards."
+      : sub
     ? `${SUBSCRIPTION_STATUS_LABEL[sub.status]} · ${INTERVAL_LABEL[sub.interval]} · ${brl(sub.recurringCents)} por ${sub.interval === "year" ? "ano" : "mês"}`
     : tier
       ? lp
@@ -508,7 +516,7 @@ export function PlanPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={tier ? `Plano ${TIER_LABEL[tier]}${lp ? " · Landing pages" : ""}` : "Sem plano ativo"}
+        title={trial ? "Teste grátis" : tier ? `Plano ${TIER_LABEL[tier]}${lp ? " · Landing pages" : ""}` : "Sem plano ativo"}
         text={subtitle}
         actions={
           overview?.provider === "mock" ? (
@@ -517,7 +525,7 @@ export function PlanPage({
         }
       />
 
-      {inactive && !tier && (
+      {inactive && !tier && !trial && (
         <p role="status" className="rounded-card bg-error-soft px-4 py-3 text-[14px]">
           Para abrir essa página a organização precisa de uma assinatura ativa. Os dados continuam guardados.
         </p>
@@ -528,11 +536,21 @@ export function PlanPage({
       {tab === "plano" && (
         <div className="space-y-4" role="tabpanel" aria-label="Plano">
           {!tier && (
-            <Section id="h-assinar" title="Assinar" text={role === "owner" ? "Assine um dos planos. O pagamento libera o painel na hora." : "Peça ao dono da organização para assinar um plano."}>
+            <Section
+              id={trial ? "h-trocar" : "h-assinar"}
+              title="Assinar"
+              text={
+                role !== "owner"
+                  ? "Peça ao dono da organização para assinar um plano."
+                  : trial
+                    ? "Assine para liberar todas as plataformas, mais contas e o resto do plano. O que você montou no teste continua."
+                    : "Assine um dos planos. O pagamento libera o painel na hora."
+              }
+            >
               {role === "owner" && (
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <Link href={lp ? "/assinar?produto=lp&plano=pro&periodo=mensal" : "/assinar?plano=pro&periodo=anual&meta=1&google=0"} className={`${btn.small} max-sm:h-11`}>
-                    Assinar o {TIER_LABEL.pro}
+                  <Link href={lp ? "/assinar?produto=lp&plano=pro&periodo=mensal" : `/assinar?plano=${suggested}&periodo=anual&meta=1&google=0`} className={`${btn.small} max-sm:h-11`}>
+                    Assinar o {TIER_LABEL[lp ? "pro" : suggested]}
                   </Link>
                   <Link href={`/?produto=${lp ? "lp" : "dash"}&plano=pro&periodo=${lp ? "mensal" : "anual"}#planos`} className={`${btn.subtle} max-sm:h-11`}>
                     Ver os planos

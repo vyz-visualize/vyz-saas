@@ -46,6 +46,7 @@ export function authEventLabel(event: string, method: string | null, metadata: R
 
 const ACTIVITY_LABEL: Record<string, string> = {
   "billing.checkout_completed": "Assinatura paga",
+  "billing.trial_started": "Teste grátis de 7 dias começou",
   "onboarding.started": "Começou o primeiro acesso",
   "onboarding.business_chosen": "Primeiro workspace e segmento escolhidos",
   "onboarding.connected": "Primeiro acesso: contas conectadas",

@@ -310,6 +310,16 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
 
       {banner && <ResultBanner result={banner} onClose={() => setBanner(null)} />}
 
+      {state.trial && (
+        <p role="status" data-trial-note className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card bg-accent-soft px-4 py-3 text-[14px]">
+          <ShieldCheck size={16} aria-hidden className="shrink-0 text-accent" />
+          <span className="min-w-0 flex-1">Teste grátis: conecte o Meta Ads e escolha 1 conta de anúncio. As outras plataformas e mais contas abrem quando você assinar.</span>
+          <Link href="/painel/plano" className="shrink-0 font-semibold underline-offset-2 hover:underline">
+            Assinar
+          </Link>
+        </p>
+      )}
+
       <section aria-label="Resumo das conexões" className="grid gap-px overflow-hidden rounded-card border border-line bg-line shadow-card @3xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="bg-card p-4 sm:p-5">
           {/* o plano conta workspaces; as contas têm limite dentro de cada workspace (o mesmo que o banco aplica) */}

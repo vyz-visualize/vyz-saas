@@ -146,6 +146,8 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
       currentPeriodEnd: a?.current_period_end ?? null,
       cancelAtPeriodEnd: !!a?.cancel_at_period_end,
       entitlements: toEntitlements(a ?? null),
+      trial: !!a?.is_trial,
+      trialEnded: !!a?.trial_ended,
     },
     usage: {
       dashboards: u?.dashboards ?? 0,

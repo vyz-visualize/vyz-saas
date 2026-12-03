@@ -10,7 +10,7 @@ import { SectionHeader } from "@/components/ui/kit";
 import { Paywall } from "@/components/ui/Paywall";
 import { ENTITLEMENTS, canUse, membersLabel, type Tier } from "@/features/pricing/entitlements";
 import { brl } from "@/lib/format";
-import { lpMonthly, startingPrice, type Product } from "@/features/pricing/pricing";
+import { lpMonthly, PLAN_PROJECTS, startingPrice, type Product } from "@/features/pricing/pricing";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { SHOW_LANDING_PAGES } from "@/lib/flags";
 
@@ -49,6 +49,13 @@ function Preview({ bars = [40, 65, 52, 80, 70, 92], chips = 0, rows = 0 }: { bar
 
 const FEATURES: Record<Product, Feature[]> = {
   dash: [
+    // só aparece sem plano pago (teste grátis ou sem plano): o Básico já tem tudo isso
+    {
+      required: "base",
+      feature: "Todas as plataformas e mais contas",
+      text: `Google Ads, GA4 e as outras plataformas no mesmo painel, com até ${PLAN_PROJECTS.base} workspaces. No teste grátis, só 1 conta do Meta Ads.`,
+      preview: <Preview chips={5} bars={[35, 60, 48, 75, 66, 88]} />,
+    },
     {
       required: "pro",
       feature: `${ENTITLEMENTS.pro.dashboardTemplates} templates, ${ENTITLEMENTS.pro.maxDashboards} dashboards e ${membersLabel("pro")}`,
@@ -66,7 +73,8 @@ const FEATURES: Record<Product, Feature[]> = {
 
 export function Upsell() {
   const { workspace, access, role } = useWorkspaceSession();
-  const current = access.hasAccess ? access.tier : null;
+  // o teste grátis conta como sem plano: tudo que é do Básico para cima aparece para liberar
+  const current = access.hasAccess && !access.trial ? access.tier : null;
   const locked = FEATURES[workspace.product].filter((f) => !current || !canUse(current, f.required));
   const other: Product = workspace.product === "dash" ? "lp" : "dash";
 

@@ -23,6 +23,7 @@ import { getProvider, ProviderError } from "./providers";
 import type { DiscoveredAccount, OAuthTokens, ProviderProfile } from "./providers/types";
 import { syncAdAccounts } from "@/server/sync/run";
 import { nullable } from "./tokens";
+import { trialLocksProvider } from "@/features/workspace/trial";
 
 /** URL de retorno cadastrada no provedor: a mesma no início e na troca do código. */
 export const callbackUri = (origin: string, provider: ProviderId) => `${origin}/api/integrations/${provider}/callback`;
@@ -67,7 +68,10 @@ export async function startConnection(provider: ProviderId, rawNext: string | nu
 
   let workspaceId: string;
   try {
-    workspaceId = (await authorize("admin")).workspace.id;
+    const session = await authorize("admin");
+    // teste grátis: só o Meta Ads conecta (o banco também trava ao ligar a conta)
+    if (trialLocksProvider(session.access, provider)) return fail("teste_gratis");
+    workspaceId = session.workspace.id;
   } catch (err) {
     return fail(authErrorCode(err));
   }

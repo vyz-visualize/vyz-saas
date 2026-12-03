@@ -152,6 +152,8 @@ export async function grantPlan(userId: string, tier: GrantTier, months: number,
           accounts_quantity: projectsOf(tier),
           current_period_end: end,
           cancel_at_period_end: false,
+          // cortesia por cima do teste grátis: deixa de ser teste (sem a trava de só Meta Ads e 1 conta)
+          ...(sub.provider === "trial" ? { provider: "mock" as const, trial_end: null } : {}),
           metadata: { ...((sub.metadata ?? {}) as Record<string, Json>), ...stamp },
         })
         .eq("id", sub.id);

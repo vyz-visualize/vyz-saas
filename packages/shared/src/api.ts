@@ -13,6 +13,8 @@ export type MeResponse = {
     onboardingDone: boolean;
     plan: string | null;
     hasAccess: boolean;
+    /** Teste grátis de 7 dias (conta criada no site sem comprar): acesso até periodEnd, sem plano (plan null). */
+    trial?: boolean;
     /** Onde o plano foi contratado: no site muda no site; na loja muda no app. */
     planSource: "site" | "app_store" | "play_store" | null;
     period: "mensal" | "anual" | null;

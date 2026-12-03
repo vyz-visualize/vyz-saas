@@ -126,7 +126,9 @@ async function alreadySubscribed(db: DB, userId: string, workspaceId: string | n
     .from("subscriptions")
     .select("id", { count: "exact", head: true })
     .in("workspace_id", ids)
-    .in("status", [...ACTIVE_STATUSES]);
+    .in("status", [...ACTIVE_STATUSES])
+    // o teste grátis não barra a compra: a assinatura paga substitui (fulfill_checkout)
+    .neq("provider", "trial");
   if (error) throw fromPostgrest(error);
   return (count ?? 0) > 0;
 }

@@ -166,5 +166,6 @@ export async function getConnectState(): Promise<ConnectState> {
     canManage: hasRole(session.role, "admin"),
     canSync: hasRole(session.role, "member"),
     mock: isMockIntegrations(),
+    trial: !!session.access.trial,
   };
 }

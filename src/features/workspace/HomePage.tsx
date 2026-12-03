@@ -20,6 +20,7 @@ import { WorkspaceAvatar } from "@/features/projects/WorkspaceAvatar";
 import type { HomeConnection, HomeData } from "./dto";
 import { projectHref } from "./nav";
 import { homeCta, homeSteps, nextStep, planBadge } from "./home-steps";
+import { trialEndLabel } from "./trial";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { plural } from "@/lib/format";
 
@@ -244,7 +245,7 @@ export function HomePage({ data, projects = [] }: { data: HomeData; projects?: P
           <rect x="0" y="108" width="480" height="24" fill="currentColor" />
         </svg>
         <p className="truncate text-[12.5px] font-medium text-offwhite/70">
-          {workspace.name} · {planBadge(tier, usage.projects, access.accountsQuantity)}
+          {workspace.name} · {access.trial ? `Teste grátis ${trialEndLabel(access)}` : planBadge(tier, usage.projects, access.accountsQuantity)}
         </p>
         <h1 className="mt-2 text-[28px] leading-[1.05] font-bold tracking-[-0.03em] text-balance sm:text-[38px]">
           {greeting(hydrated)}

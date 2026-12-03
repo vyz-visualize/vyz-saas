@@ -30,6 +30,7 @@ import { connectClock, saveConnection } from "./flow";
 import { providerForConnection } from "./providers";
 import { checkToken } from "./token-flow";
 import { readConnectionTokens } from "./tokens";
+import { trialLocksProvider } from "@/features/workspace/trial";
 
 const Id = z.uuid();
 const Platform = z.enum(PLATFORM_ORDER as [PlatformId, ...PlatformId[]]);
@@ -176,6 +177,7 @@ export async function connectWithToken(provider: string, fields: Record<string, 
     const parsed = TokenFields.safeParse(fields);
     if (!parsed.success) throw appError("validation", "Confira o que foi colado.");
     const session = await authorize("admin");
+    if (trialLocksProvider(session.access, provider)) throw appError("plan:trial_platform");
     if (!(await hitRateLimit("oauth_start_user", session.user.id))) throw appError("rate_limited", "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.");
     const workspaceId = session.workspace.id;
     const ctx = await requestContext();
@@ -248,6 +250,7 @@ export async function addManualAccount(input: ManualAccountInput): Promise<Actio
     if (!isManualPlatform(platformId)) throw appError("validation");
 
     const session = await authorize("admin");
+    if (session.access.trial) throw appError("plan:trial_platform");
     if (!canUse(session.access.tier ?? "base", PLATFORMS[platformId].tier)) throw appError("plan:platform");
     const check = buildManualAccount({ platformId, name, values });
     if (!check.ok) throw appError("validation", undefined, check.errors);
