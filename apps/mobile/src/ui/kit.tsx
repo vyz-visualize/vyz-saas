@@ -586,10 +586,11 @@ export function Sheet({ open, onClose, title, caption, children }: { open: boole
   }, [open, y]);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Fechar" onPress={onClose} style={{ flex: 1, backgroundColor: t.scrim, justifyContent: "flex-end" }}>
-        <Animated.View style={{ transform: [{ translateY: y }], width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}>
-          {/* o toque dentro da folha não fecha */}
-          <Pressable onPress={() => {}} accessible={false} style={{ backgroundColor: t.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: t.line, maxHeight: height * 0.88, ...elevation(t, 3) }}>
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        {/* o fundo é irmão da folha, não o pai: como pai, ele virava um botão só ("Fechar") e escondia do leitor de tela tudo o que a folha tem */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} />
+        <Animated.View onAccessibilityEscape={onClose} style={{ transform: [{ translateY: y }], width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}>
+          <View style={{ backgroundColor: t.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: t.line, maxHeight: height * 0.88, ...elevation(t, 3) }}>
             <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: t.line, marginTop: 10 }} />
             <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 12) + 16, gap: 10 }}>
               {title ? (
@@ -602,9 +603,9 @@ export function Sheet({ open, onClose, title, caption, children }: { open: boole
               ) : null}
               {children}
             </ScrollView>
-          </Pressable>
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
