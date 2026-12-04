@@ -26,6 +26,10 @@ const Z = [
 const WIDTH = 34;
 const STEP = 12;
 
+/** Largura do wordmark na abertura. É o `imageWidth` do expo-splash-screen no app.json: a tela nativa e a
+ * do app desenham o mesmo logo no mesmo lugar, então muda nos dois juntos. */
+export const SPLASH_WIDTH = 132;
+
 const shift = (points: string, dx: number) =>
   points
     .split(" ")

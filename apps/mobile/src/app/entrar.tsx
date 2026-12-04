@@ -13,6 +13,7 @@ import { Button, Field, Notice, TextAction } from "@/ui/kit";
 import { Enter } from "@/ui/motion";
 import { useLayout } from "@/ui/layout";
 import { elevation, radius, type, useTheme } from "@/ui/theme";
+import { hideSplash } from "@/lib/splash";
 import { Wordmark } from "@/ui/Wordmark";
 
 /** Mesma altura do botão do Google (Button size "lg"); a Apple pede no mínimo 44. */
@@ -35,7 +36,7 @@ export default function Entrar() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardAvoidingView onLayout={hideSplash} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: gutter, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"

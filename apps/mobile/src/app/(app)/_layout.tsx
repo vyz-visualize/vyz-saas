@@ -5,18 +5,20 @@
 // VYZ, a conta e as notificações.
 // Tocar numa notificação abre a tela dela (dashboard, cliente ou A Fazer).
 
+import { Image } from "expo-image";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { useAuth } from "@/lib/auth";
 import { onPushOpen } from "@/lib/push";
+import { hideSplash } from "@/lib/splash";
 import { useWorkspace, WorkspaceProvider } from "@/lib/workspace";
 import { NewPassword } from "@/screens/NewPassword";
 import { Button, Notice } from "@/ui/kit";
 import { useLayout } from "@/ui/layout";
-import { Breathe, Fade } from "@/ui/motion";
+import { Fade, Pulse } from "@/ui/motion";
 import { useTheme } from "@/ui/theme";
-import { VyzMark } from "@/ui/Wordmark";
+import { SPLASH_WIDTH } from "@/ui/Wordmark";
 
 /** Para onde a notificação tocada leva. */
 function openPush(data: Record<string, unknown>) {
@@ -31,13 +33,16 @@ function openPush(data: Record<string, unknown>) {
   router.push("/destaques");
 }
 
-/** Enquanto não se sabe quem entrou: a marca respirando (ou o erro, com tentar de novo e sair). */
+/** Enquanto não se sabe quem entrou: o logo da abertura, pulsando (ou o erro, com tentar de novo e sair). */
 function Opening() {
   const t = useTheme();
   const L = useLayout();
   const auth = useAuth();
   const { error, refresh } = useWorkspace();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (error) hideSplash();
+  }, [error]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, alignItems: "center", justifyContent: "center", padding: L.gutter }}>
       {error ? (
@@ -55,11 +60,11 @@ function Opening() {
           <Button tone="ghost" label="Sair" onPress={() => void auth.signOut()} />
         </Fade>
       ) : (
-        <View style={{ width: 72, height: 72, alignItems: "center", justifyContent: "center" }}>
-          <Breathe color={t.accent} size={72} />
-          <VyzMark size={64} />
-          <ActivityIndicator color={t.accent} style={{ position: "absolute", bottom: -44 }} />
-        </View>
+        // a mesma imagem da abertura nativa, no mesmo lugar e tamanho: a pessoa vê um logo só, que passa a pulsar enquanto
+        // carrega. A abertura nativa só sai depois que esta imagem aparece.
+        <Pulse>
+          <Image source={require("@/assets/images/splash-icon.png")} style={{ width: SPLASH_WIDTH, height: SPLASH_WIDTH }} contentFit="contain" onDisplay={hideSplash} accessibilityLabel="VYZ" />
+        </Pulse>
       )}
     </View>
   );
@@ -75,6 +80,9 @@ function Screens() {
     if (!ready) return;
     return onPushOpen(openPush);
   }, [ready]);
+  useEffect(() => {
+    if (me) hideSplash();
+  }, [me]);
   if (!me) return <Opening />;
   if (me.mustSetPassword && !passwordSet) return <NewPassword onDone={() => setPasswordSet(true)} />;
   return (

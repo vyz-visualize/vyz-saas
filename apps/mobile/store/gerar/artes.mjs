@@ -19,6 +19,19 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const FONT = "-apple-system,'SF Pro Display','Helvetica Neue',Arial,sans-serif";
 const V = `<polygon points="22,22 43.28,22 48.71,45.52 29.53,45.52"/><polygon points="78,22 56.72,22 51.29,45.52 70.47,45.52"/><polygon points="31.5,51.68 68.5,51.68 60.08,78 39.92,78"/>`;
 
+// o wordmark VYZ, na malha do app (src/ui/Wordmark.tsx): V, Y e Z de 10 × 10 com 2 de vão
+const WORDMARK = (() => {
+  const TOP = 4.2, BOTTOM = 5.3;
+  const vOut = (y) => 0.32 * y, vIn = (y) => 3.8 + (1.2 / 5.2) * y;
+  const zL = (y) => 4.8 - 1.5 * (y - 3.4), zR = (y) => 10 - 1.5 * (y - 3.4);
+  const letters = [
+    [`0,0 3.8,0 ${vIn(TOP)},${TOP} ${vOut(TOP)},${TOP}`, `10,0 6.2,0 ${10 - vIn(TOP)},${TOP} ${10 - vOut(TOP)},${TOP}`, `${vOut(BOTTOM)},${BOTTOM} ${10 - vOut(BOTTOM)},${BOTTOM} 6.8,10 3.2,10`],
+    ["0,0 3.8,0 5,3.4 6.2,0 10,0 6.8,5.6 6.8,10 3.2,10 3.2,5.6"],
+    [`0,0 10,0 10,3.4 ${zR(TOP)},${TOP} ${zL(TOP)},${TOP} 4.8,3.4 0,3.4`, `${zL(BOTTOM)},${BOTTOM} ${zR(BOTTOM)},${BOTTOM} 5.2,6.6 10,6.6 10,10 0,10 0,6.6`],
+  ];
+  return letters.map((polys, i) => `<g transform='translate(${i * 12} 0)'>${polys.map((p) => `<polygon points='${p}'/>`).join("")}</g>`).join("");
+})();
+
 function render(name, w, h, body, out) {
   const html = join(TMP, `${name}.html`);
   writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:transparent}*{box-sizing:border-box}</style></head><body>${body}</body></html>`);
@@ -45,7 +58,10 @@ function icones() {
   render("fg", 512, 512, mark(512, "-20 -20 140 140", "#E8ECE1"), join(img, "android-icon-foreground.png"));
   render("mono", 512, 512, mark(512, "-20 -20 140 140", "#FFFFFF"), join(img, "android-icon-monochrome.png"));
   render("bg", 512, 512, `<svg width=512 height=512><rect width=512 height=512 fill='#4B5320'/></svg>`, join(img, "android-icon-background.png"));
-  render("splash", 512, 512, `<svg width=512 height=512 viewBox='0 0 100 100'><rect width=100 height=100 rx=22 fill='#4B5320'/><g fill='#E8ECE1'>${V}</g></svg>`, join(img, "splash-icon.png"));
+  // abertura: o wordmark VYZ (mesma malha de src/ui/Wordmark.tsx, 34 × 10) na cor de destaque, sem caixa,
+  // ocupando a largura da arte. A tela "Opening" do app desenha o mesmo wordmark no mesmo lugar e tamanho
+  // (SPLASH_WIDTH = imageWidth do app.json), então a pessoa vê um logo só do toque no ícone até o Início.
+  render("splash", 1024, 1024, `<svg width=1024 height=1024 viewBox='0 -12 34 34'><g fill='#B5C477'>${WORDMARK}</g></svg>`, join(img, "splash-icon.png"));
   copyFileSync(join(img, "icon.png"), join(g, "icone-1024.png"));
   const play = render("play", 512, 512, `<svg width=512 height=512 viewBox='0 0 100 100'><rect width=100 height=100 fill='#4B5320'/><g fill='#E8ECE1'>${V}</g></svg>`, join(TMP, "play.png"));
   copyFileSync(play, join(g, "icone-play-512.png"));
