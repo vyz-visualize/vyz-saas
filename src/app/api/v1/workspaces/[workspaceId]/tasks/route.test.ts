@@ -23,7 +23,16 @@ vi.mock("@/server/todo/queries", () => ({
   todoLevel: () => "basic",
   listTasks: async () => [
     { id: "a", title: "Baixa", status: "planejado", priority: "baixa", dueDate: "2020-01-01", createdAt: "2026-11-01T00:00:00Z", assignees: [] },
-    { id: "b", title: "Alta", status: "em_andamento", priority: "alta", dueDate: "2999-01-01", createdAt: "2026-11-01T00:00:00Z", assignees: [] },
+    {
+      id: "b",
+      title: "Alta",
+      status: "em_andamento",
+      priority: "alta",
+      dueDate: "2999-01-01",
+      createdAt: "2026-11-01T00:00:00Z",
+      assignees: [],
+      action: { kind: "pause", platform: "meta", campaignId: "c1", campaignName: "Remarketing", currency: "BRL", from: "active", to: "paused" },
+    },
   ],
 }));
 vi.mock("@/server/todo/mutations", () => ({ updateTaskRow: update }));
@@ -65,6 +74,17 @@ describe("GET /api/v1/workspaces/:id/tasks", () => {
     expect(body.tasks[1].situation).toBe("atrasado");
     expect(body.level).toBe("basic");
     expect(generate).toHaveBeenCalledOnce();
+  });
+
+  it("mudança de campanha vai como sugestão com passo a passo, nunca como botão de aplicar", async () => {
+    const body = await (await get()).json();
+    const [withAction, plain] = body.tasks;
+    expect(withAction.suggestion).toMatchObject({ kind: "pause", platform: "meta", text: "Pausar a campanha Remarketing", from: "Ativa", to: "Pausada", managerName: "Gerenciador de Anúncios do Meta" });
+    expect(withAction.suggestion.steps.length).toBeGreaterThan(2);
+    expect(withAction.suggestion.managerUrl).toMatch(/^https:\/\//);
+    expect(withAction.actionText).toBeNull();
+    expect(plain.suggestion).toBeNull();
+    expect(body.runs).toEqual([]);
   });
 
   it("sem plano ativo não gera", async () => {

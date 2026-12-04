@@ -5,7 +5,9 @@
 //   - pause:  pausar a campanha;
 //   - budget: mudar o orçamento diário da campanha.
 // O VYZ NÃO altera nada nas contas de anúncio (OPTIMIZE_WRITES = false): mostra o
-// "de → para" e o passo a passo, e a pessoa faz no gerenciador da plataforma.
+// "de → para" e o passo a passo, e a pessoa faz no gerenciador da plataforma. A
+// sugestão é uma tarefa do A Fazer: quem recebe decide se faz, marca como feita
+// ou ignora.
 // O código de aplicar e do automático continua aqui, desligado, caso um dia volte.
 
 /** O VYZ escreve nas contas de anúncio? Desligado: só sugere. */
@@ -131,6 +133,34 @@ export function manualSteps(a: OptimizationAction): string[] {
         ? "Clique no valor da coluna Orçamento e edite o orçamento diário."
         : "Clique em Editar na campanha e vá em Orçamento (se estiver nos grupos de anúncios, ajuste em cada grupo).";
   return [open, find, budgetWhere, `Troque o orçamento diário para ${to} e salve.`];
+}
+
+/** Um lado do "de → para": o valor do orçamento ou o status da campanha. */
+export const sideText = (v: OptimizationAction["from"], currency: string) => (typeof v === "number" ? money(v, currency) : v === "paused" ? "Pausada" : "Ativa");
+
+/** A sugestão pronta para mostrar (site e app): o que mudar, de → para, passo a passo e o gerenciador. */
+export type ActionSuggestion = {
+  kind: OptimizationKind;
+  platform: WritePlatform;
+  text: string;
+  from: string;
+  to: string;
+  steps: string[];
+  managerName: string;
+  managerUrl: string;
+};
+
+export function suggestionOf(a: OptimizationAction): ActionSuggestion {
+  return {
+    kind: a.kind,
+    platform: a.platform,
+    text: describeAction(a),
+    from: sideText(a.from, a.currency),
+    to: sideText(a.to, a.currency),
+    steps: manualSteps(a),
+    managerName: MANAGER_NAME[a.platform],
+    managerUrl: MANAGER_URL[a.platform],
+  };
 }
 
 // ---- automático (Avançado) ----------------------------------------------------------

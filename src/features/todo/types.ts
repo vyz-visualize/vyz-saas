@@ -44,7 +44,7 @@ export type TaskDTO = {
   isNew: boolean;
   createdAt: string;
   completedAt: string | null;
-  /** Mudança que o VYZ pode aplicar na plataforma (botão Aplicar). */
+  /** Mudança de campanha que o VYZ sugere (o "Como fazer"). Quem faz é a pessoa, na plataforma. */
   action: OptimizationAction | null;
 };
 
@@ -62,7 +62,7 @@ export type TodoState = {
   timeZone: string;
   /** Tarefas criadas pelo VYZ nesta abertura (para o aviso). */
   justCreated: number;
-  /** Últimas mudanças aplicadas nas plataformas (com Desfazer). */
+  /** Legado: mudanças aplicadas nas plataformas. O VYZ não aplica mais (OPTIMIZE_WRITES). */
   runs: OptimizationLogDTO[];
   /** Automático por projeto: só no Avançado e Personalizado; editar só admin. */
   autopilot: { allowed: boolean; canEdit: boolean; projects: Record<string, AutopilotRules> };

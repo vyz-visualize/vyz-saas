@@ -127,6 +127,9 @@ export function HomePartner() {
   const attention = insights.filter((i) => i.tone === "bad").slice(0, 6);
   const carousel = attention.length > 0 ? attention : insights.slice(0, 6);
   const pulseOf = (id: string) => ins.data?.pulse.find((p) => p.id === id);
+  // a carteira soma todos os dashboards; se algum dia não couberem todos, o rodapé diz quantos entraram
+  const coverage = ins.data?.coverage;
+  const partial = coverage && coverage.dashboards < coverage.total ? coverage : null;
   const todo = tasks.data ? { open: tasks.data.tasks.length, late: tasks.data.tasks.filter((x) => x.situation === "atrasado").length, fresh: tasks.data.tasks.filter((x) => x.isNew).length } : null;
   const list = clients.data?.clients ?? [];
   const failed = dash.error ?? meError;
@@ -197,7 +200,14 @@ export function HomePartner() {
                 title="Sua carteira · últimos 7 dias"
                 pulse={ins.data?.pulse}
                 loading={ins.loading || dash.loading}
-                footer={dash.data ? `${plural(items.length, "dashboard", "dashboards")}${list.length ? ` · ${plural(list.length, "cliente", "clientes")}` : ""}` : undefined}
+                footer={
+                  !dash.data
+                    ? undefined
+                    : partial
+                      ? // a soma não cobre tudo: diz quantos entraram
+                        `Soma dos ${partial.dashboards} dashboards mais recentes, de ${partial.total}`
+                      : `${plural(items.length, "dashboard", "dashboards")}${list.length ? ` · ${plural(list.length, "cliente", "clientes")}` : ""}`
+                }
               />
             </Enter>
 

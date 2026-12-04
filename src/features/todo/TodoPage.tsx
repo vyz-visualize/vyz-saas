@@ -5,11 +5,12 @@
 // vem agrupada pelo prazo (atrasadas, hoje, próximos 7 dias…) ou por mês, com status, etapa,
 // prioridade e prazo editáveis na linha (TaskRow), busca, filtros, modo foco e exportação
 // em CSV. O VYZ cria tarefas a partir das análises (selo "Novo" até alguém abrir). Tarefa
-// com mudança proposta ganha "Aplicar" (vai direto para a plataforma, com registro e
-// Desfazer); no Avançado há o automático por projeto. Responsáveis, cronograma, grupos e
-// roteiros são do plano completo; nos demais aparecem travados.
+// com mudança de campanha sugerida ganha "Como fazer" (o de → para e o passo a passo): o VYZ
+// não altera a conta, a pessoa faz na plataforma e diz se vai fazer, se já fez ou se ignora.
+// Responsáveis, cronograma, grupos e roteiros são do plano completo; nos demais aparecem
+// travados.
 
-import { AlarmClock, CalendarCheck, Check, ChevronDown, CircleCheck, Download, FolderPlus, ListChecks, ListTodo, MoreHorizontal, Plus, Search, SlidersHorizontal, Sparkles, Trash2, Users, Wand2, X, Zap } from "lucide-react";
+import { AlarmClock, CalendarCheck, Check, ChevronDown, CircleCheck, Download, FolderPlus, ListChecks, ListTodo, MoreHorizontal, Plus, Search, SlidersHorizontal, Sparkles, Trash2, Users, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Badge, EmptyState, LockBadge, Modal, PageHeader, SelectField, TextField } from "@/components/ui/kit";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/Menu";
@@ -21,7 +22,7 @@ import { Switch } from "@/components/ui/controls";
 import { useToast } from "@/components/ui/Toast";
 import { availableIn } from "@/features/pricing/entitlements";
 import { useWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
-import { ApplyModal, RunsSection } from "@/features/optimize/OptimizePanel";
+import { ApplyModal, RunsSection, type SuggestionAnswer } from "@/features/optimize/OptimizePanel";
 import type { OptimizationAction } from "@/features/optimize/actions";
 import { applyPlaybook, createTask, createTaskGroup, deleteTask, markTasksSeen, updateTask } from "@/server/todo/actions";
 import { addDays } from "./auto";
@@ -106,7 +107,7 @@ function ViewTile({ label, n, hint, icon, active, tone = "", onClick }: { label:
 /** Estado vazio que orienta: como as tarefas chegam e o que dá para fazer com elas. */
 const HOW = [
   { icon: Sparkles, title: "O VYZ avisa", text: "Quando um número foge do normal num dashboard, a tarefa aparece aqui." },
-  { icon: Zap, title: "Aplique num toque", text: "Pausar campanha ou ajustar o orçamento direto daqui, com Desfazer." },
+  { icon: ListChecks, title: "Você decide", text: "Cada sugestão vem com o passo a passo. Você faz na plataforma e marca como feita, ou ignora." },
   { icon: CircleCheck, title: "Fecha sozinho", text: "Quando a métrica volta ao normal, o VYZ conclui a tarefa." },
 ];
 
@@ -139,7 +140,7 @@ export function TodoPage({ state }: { state: TodoState }) {
   const [playOpen, setPlayOpen] = useState(false);
   const [play, setPlay] = useState({ id: PLAYBOOKS[0].id, start: state.today, projectId: "" });
   const [pending, start] = useTransition();
-  const [applying, setApplying] = useState<{ id: string; title: string; action: OptimizationAction } | null>(null);
+  const [applying, setApplying] = useState<{ id: string; title: string; action: OptimizationAction; status: TaskStatus } | null>(null);
   const announced = useRef(false);
 
   // dados novos do servidor (depois de uma ação) substituem os locais
@@ -193,6 +194,16 @@ export function TodoPage({ state }: { state: TodoState }) {
     const status: TaskStatus = done ? "concluido" : "planejado";
     patch(task, { status }, { status, completedAt: done ? new Date().toISOString() : null });
     toast.show(done ? "Tarefa concluída." : "Tarefa reaberta.");
+  }
+
+  /** Resposta à sugestão do VYZ (no "Como fazer"): vou fazer, já fiz ou ignorar. */
+  function answerSuggestion(answer: SuggestionAnswer) {
+    const task = tasks.find((t) => t.id === applying?.id);
+    setApplying(null);
+    if (!task) return;
+    if (answer === "concluido") return toggleDone(task, true);
+    patch(task, { status: answer }, { status: answer, completedAt: answer === "cancelado" ? new Date().toISOString() : null });
+    toast.show(answer === "cancelado" ? "Sugestão ignorada." : "Tarefa em andamento.");
   }
 
   function openTask(task: TaskDTO | null) {
@@ -485,7 +496,7 @@ export function TodoPage({ state }: { state: TodoState }) {
                         state={state}
                         full={full}
                         onOpen={() => openTask(t)}
-                        onApply={() => t.action && setApplying({ id: t.id, title: t.title, action: t.action })}
+                        onApply={() => t.action && setApplying({ id: t.id, title: t.title, action: t.action, status: t.status })}
                         onPatch={(p, local) => patch(t, p, local)}
                         onToggle={(done) => toggleDone(t, done)}
                         groupName={groups.find((x) => x.id === t.groupId)?.name ?? null}
@@ -534,8 +545,8 @@ export function TodoPage({ state }: { state: TodoState }) {
           {editing?.task?.action && state.canEdit && (
             <div className="flex flex-col gap-2.5 rounded-control border border-accent/40 bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex items-center gap-2 text-[13px] text-fg">
-                <Zap size={15} aria-hidden className="shrink-0 text-accent" />
-                O VYZ pode fazer isso por você na plataforma.
+                <ListChecks size={15} aria-hidden className="shrink-0 text-accent" />
+                O VYZ sugere uma mudança nesta campanha. Você decide se faz.
               </p>
               <button
                 type="button"
@@ -543,10 +554,10 @@ export function TodoPage({ state }: { state: TodoState }) {
                 onClick={() => {
                   const t = editing.task!;
                   setEditing(null);
-                  setApplying({ id: t.id, title: t.title, action: t.action! });
+                  setApplying({ id: t.id, title: t.title, action: t.action!, status: t.status });
                 }}
               >
-                Ver e aplicar
+                Como fazer
               </button>
             </div>
           )}
@@ -685,7 +696,7 @@ export function TodoPage({ state }: { state: TodoState }) {
       </Modal>
 
       <RunsSection state={state} toast={toast.show} />
-      <ApplyModal task={applying} onClose={() => setApplying(null)} />
+      <ApplyModal task={applying} onClose={() => setApplying(null)} onAnswer={answerSuggestion} />
       {toast.node}
     </div>
   );

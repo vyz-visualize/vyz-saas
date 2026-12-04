@@ -65,22 +65,23 @@ export function PortfolioCard({ title, pulse, loading, footer, brandColor }: { t
       ];
   return (
     <LinearGradient colors={heroColors(t, brandColor)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.xl, padding: 18, gap: 14, minHeight: 172 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Text style={{ color: t.heroFg2, ...typo.overline, flex: 1 }} numberOfLines={1}>
-          {title}
-        </Text>
-        {p?.delta != null ? (
-          <View style={{ borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: t.heroLine }}>
-            <Text style={{ color: t.heroFg, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-              {p.delta > 0 ? "▲" : p.delta < 0 ? "▼" : "•"} {pct(Math.abs(p.delta))} em {p.value > 0 ? "vendas" : "resultados"}
-            </Text>
-          </View>
-        ) : null}
-      </View>
+      {/* o título tem a linha só para ele (e quebra em duas com letra grande): o selo da variação fica na linha do rótulo */}
+      <Text style={{ color: t.heroFg2, ...typo.overline }} numberOfLines={2}>
+        {title}
+      </Text>
       {p ? (
         <Fade style={{ gap: 14 }}>
           <View style={{ gap: 2 }}>
-            <Text style={{ color: t.heroFg2, fontSize: 13.5, lineHeight: 18 }}>{revenue ? "Receita" : "Resultados"}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 10, rowGap: 4 }}>
+              <Text style={{ color: t.heroFg2, fontSize: 13.5, lineHeight: 18 }}>{revenue ? "Receita" : "Resultados"}</Text>
+              {p.delta != null ? (
+                <View style={{ borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: t.heroLine }}>
+                  <Text style={{ color: t.heroFg, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    {p.delta > 0 ? "▲" : p.delta < 0 ? "▼" : "•"} {pct(Math.abs(p.delta))} em {revenue ? "vendas" : "resultados"}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             <CountUp value={revenue ? p.value : p.conversions} format={(v) => (revenue ? money(v, p.currency) : int(v === null ? null : Math.round(v)))} style={{ color: t.heroFg, ...typo.hero }} />
           </View>
           {stats.length > 0 ? (
@@ -103,7 +104,7 @@ export function PortfolioCard({ title, pulse, loading, footer, brandColor }: { t
       {footer ? (
         <>
           <View style={{ height: 1, backgroundColor: t.heroLine }} />
-          <Text style={{ color: t.heroFg2, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+          <Text style={{ color: t.heroFg2, fontSize: 13, lineHeight: 18 }} numberOfLines={2}>
             {footer}
           </Text>
         </>

@@ -1,9 +1,11 @@
 // GET /api/v1/workspaces/:id/insights?periodo=7d: as análises automáticas de
-// todos os dashboards live do workspace (feed "Análises" do app).
+// todos os dashboards live do workspace (feed "Destaques" do app) e o pulso de
+// cada um (a soma vira a carteira do Início). `coverage` diz quantos dashboards
+// entraram e quantos existem.
 
 import { z } from "zod";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
-import { loadWorkspaceInsights } from "@/server/insights/load";
+import { loadWorkspaceInsights, PULSE_MAX } from "@/server/insights/load";
 
 const Period = z.enum(["7d", "30d", "mes"]).catch("7d");
 
@@ -14,8 +16,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/workspace
   if (!z.uuid().safeParse(workspaceId).success) return apiError("validation", "Workspace inválido.", 400);
   const period = Period.parse(new URL(request.url).searchParams.get("periodo") ?? "7d");
   try {
-    const [{ insights, pulse }, dashboards, projects] = await Promise.all([
-      loadWorkspaceInsights(session.db, workspaceId, period),
+    const [{ insights, pulse, total }, dashboards, projects] = await Promise.all([
+      loadWorkspaceInsights(session.db, workspaceId, period, PULSE_MAX),
       session.db.from("dashboards").select("id, project_id").eq("workspace_id", workspaceId).limit(200),
       session.db.from("projects").select("id, name").eq("workspace_id", workspaceId).limit(500),
     ]);
@@ -26,7 +28,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/workspace
       const projectId = projectOf.get(dashboardId) ?? null;
       return { projectId, projectName: projectId ? (nameOf.get(projectId) ?? null) : null };
     };
-    return apiJson({ period, insights: insights.map((i) => ({ ...i, ...client(i.dashboardId) })), pulse: pulse.map((p) => ({ ...p, ...client(p.id) })) });
+    return apiJson({ period, insights: insights.map((i) => ({ ...i, ...client(i.dashboardId) })), pulse: pulse.map((p) => ({ ...p, ...client(p.id) })), coverage: { dashboards: Math.min(total, PULSE_MAX), total } });
   } catch (err) {
     console.error("[vyz] api v1 insights", err);
     return apiError("unknown", "Não foi possível carregar as análises.", 500);
