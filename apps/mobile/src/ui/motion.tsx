@@ -120,6 +120,16 @@ export function Breathe({ color, size, radius }: { color: string; size: number; 
   return <Animated.View pointerEvents="none" style={[{ position: "absolute", width: size, height: size, borderRadius: radius ?? size / 2, borderWidth: 2, borderColor: color }, anim]} />;
 }
 
+/** Pulso lento na opacidade (carregando, sem roda): começa cheio e só passa a pulsar depois de `delay`. */
+export function Pulse({ children, delay = 500, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
+  const v = useSharedValue(1);
+  useEffect(() => {
+    v.set(withDelay(delay, withRepeat(withSequence(withTiming(0.4, { duration: 900, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) })), -1)));
+  }, [v, delay]);
+  const anim = useAnimatedStyle(() => ({ opacity: v.get() }));
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
+}
+
 /** Texto que troca sozinho (sugestões de pergunta): some, troca, aparece. */
 export function Rotating({ items, style, every = 3400 }: { items: string[]; style?: StyleProp<TextStyle>; every?: number }) {
   const [i, setI] = useState(0);

@@ -22,7 +22,7 @@
         "NSHumanReadableCopyright": "© 2026 VYZ Intelligence",
         "CFBundleDevelopmentRegion": "pt-BR"
       },
-      "buildNumber": "12"
+      "buildNumber": "13"
     },
     "locales": {
       "pt-BR": "./locales/pt-BR.json"
@@ -36,7 +36,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.vyz.painel",
-      "versionCode": 12,
+      "versionCode": 13,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE"
@@ -55,7 +55,7 @@
         {
           "backgroundColor": "#0E0F0D",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 132
         }
       ],
       "expo-secure-store",

@@ -2,18 +2,19 @@
 // tem modo convidado).
 
 import { Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { hideSplash } from "@/lib/splash";
 import { useTheme } from "@/ui/theme";
-
-SplashScreen.preventAutoHideAsync();
 
 function Navigation() {
   const { session, ready } = useAuth();
   const t = useTheme();
+  // quem tira a abertura nativa é a primeira tela, quando já está desenhada; isto é só a garantia
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (!ready) return;
+    const timer = setTimeout(hideSplash, 2500);
+    return () => clearTimeout(timer);
   }, [ready]);
   if (!ready) return null;
   return (

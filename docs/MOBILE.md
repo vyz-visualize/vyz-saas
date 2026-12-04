@@ -54,7 +54,9 @@ Telas do parceiro:
 
 Leitura com memória (`src/lib/query.ts`, `useApi`): cada tela mostra na hora o que já foi lido e atualiza por trás; `invalidateApi` relê o que mudou depois de criar, compartilhar ou tirar acesso. Sair da conta limpa tudo.
 
-Movimento (`src/ui/motion.tsx`, Reanimated): entrada em cascata (`Enter`), toque com mola (`PressScale`), número que conta (`CountUp`), anel que respira no botão do VYZ (`Breathe`). A barra de abas (`src/ui/TabBar.tsx`) é uma pílula flutuante (vidro do sistema no iOS 26+), com a marca da aba ativa deslizando e o VYZ no meio.
+Movimento (`src/ui/motion.tsx`, Reanimated): entrada em cascata (`Enter`), toque com mola (`PressScale`), número que conta (`CountUp`), anel que respira no botão do VYZ (`Breathe`), pulso de carregamento (`Pulse`). A barra de abas (`src/ui/TabBar.tsx`) é uma pílula flutuante (vidro do sistema no iOS 26+), com a marca da aba ativa deslizando e o VYZ no meio.
+
+Abertura: um logo só. A tela nativa (`expo-splash-screen` no `app.json`) mostra o wordmark VYZ de `assets/images/splash-icon.png`, gerado por `store/gerar/artes.mjs`; enquanto o app descobre quem entrou, a tela `Opening` (`src/app/(app)/_layout.tsx`) desenha o mesmo wordmark no mesmo lugar e tamanho, pulsando. `SPLASH_WIDTH` (`src/ui/Wordmark.tsx`) e o `imageWidth` do `app.json` mudam juntos.
 
 ## Acesso do cliente pelo app
 
