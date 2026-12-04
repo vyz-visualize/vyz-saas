@@ -3,7 +3,7 @@
 // Linha de uma tarefa do A Fazer: concluir num toque, título que abre a tarefa, de onde ela
 // veio (VYZ, projeto, grupo) e, à direita, prioridade, status, etapa, prazo e responsáveis,
 // todos editáveis ali mesmo. Em lista estreita (celular ou menu aberto) as pílulas descem
-// para a linha de baixo; a mudança que o VYZ pode aplicar aparece numa faixa própria.
+// para a linha de baixo; a mudança de campanha que o VYZ sugere aparece numa faixa própria.
 
 import { CalendarDays, Check, ChevronDown, Sparkles } from "lucide-react";
 import { Menu, MenuCheckItem, MenuContent, MenuLabel, MenuTrigger } from "@/components/ui/Menu";

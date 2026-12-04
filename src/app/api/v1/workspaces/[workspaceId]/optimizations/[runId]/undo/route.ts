@@ -1,5 +1,7 @@
 // POST /api/v1/workspaces/:id/optimizations/:runId/undo: desfaz uma mudança
 // aplicada numa plataforma (volta ao valor de antes). Papel de editor.
+// DESLIGADO (OPTIMIZE_WRITES = false): o serviço responde "forbidden" e o app
+// novo não chama mais esta rota.
 
 import { z } from "zod";
 import { hasRole } from "@/features/workspace/session";

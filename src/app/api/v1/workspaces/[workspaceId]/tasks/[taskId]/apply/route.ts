@@ -1,6 +1,8 @@
 // POST /api/v1/workspaces/:id/tasks/:taskId/apply: aplica na plataforma a
 // mudança proposta pela tarefa (botão Aplicar do app). Mesmas regras do painel:
 // papel de editor e plano ativo; vale para todos os planos.
+// DESLIGADO (OPTIMIZE_WRITES = false): o VYZ só sugere, e o serviço responde
+// "forbidden". O app novo não chama mais esta rota.
 
 import { z } from "zod";
 import { hasRole } from "@/features/workspace/session";

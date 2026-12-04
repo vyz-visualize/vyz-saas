@@ -140,7 +140,7 @@ src/
     accounts/         plataformas, modos de conexão e contas
     projects/         workspaces (clientes): identidade, equipe, acessos do cliente
     workspace/        moldura do painel (AppShell, Sidebar, nav.ts), Início, Plano, Configurações, Upsell
-    todo/, insights/, optimize/   A Fazer, análises automáticas e otimizações aplicadas
+    todo/, insights/, optimize/   A Fazer, análises automáticas e sugestões de otimização
     import/           leitura de planilhas (mídia e lançamento)
     whatsapp/         relatórios pelo WhatsApp (docs/WHATSAPP.md)
     agent/            assistente VYZ (só no painel): motor, drawer, mascote, voz

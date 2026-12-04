@@ -1,10 +1,11 @@
 "use client";
 
 // Otimizações no A Fazer: a faixa com a sugestão da tarefa e o "Como fazer" (de → para,
-// passo a passo e link do gerenciador). O VYZ não altera as contas (OPTIMIZE_WRITES).
+// passo a passo e link do gerenciador). O VYZ não altera as contas (OPTIMIZE_WRITES): a
+// sugestão é uma tarefa, e a pessoa decide ali mesmo se vai fazer, se já fez ou se ignora.
 // A lista de mudanças aplicadas e o automático ficam aqui, sem uso, caso a escrita volte.
 
-import { ArrowRight, Bot, ExternalLink, ListChecks, Undo2, Zap } from "lucide-react";
+import { ArrowRight, Bot, Check, ExternalLink, ListChecks, Undo2, Zap } from "lucide-react";
 import { useState, useTransition } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { Badge, LockBadge, Modal, SelectField, type BadgeTone } from "@/components/ui/kit";
@@ -13,15 +14,13 @@ import { Switch } from "@/components/ui/controls";
 import { availableIn } from "@/features/pricing/entitlements";
 import type { TodoState } from "@/features/todo/types";
 import { saveAutopilot, undoOptimization } from "@/server/optimize/actions";
-import { AUTOPILOT_LIMITS, DEFAULT_AUTOPILOT, describeAction, MANAGER_NAME, MANAGER_URL, manualSteps, type AutopilotRules, type OptimizationAction } from "./actions";
+import { AUTOPILOT_LIMITS, DEFAULT_AUTOPILOT, describeAction, MANAGER_NAME, MANAGER_URL, manualSteps, OPTIMIZE_WRITES, sideText, type AutopilotRules, type OptimizationAction } from "./actions";
 
 const PLATFORM_NAME: Record<string, string> = {
   meta: "Meta Ads",
   google: "Google Ads",
   tiktok: "TikTok Ads",
 };
-
-const money = (v: number, currency: string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency, maximumFractionDigits: 2 }).format(v);
 
 /** Botão pequeno "Como fazer" (a descrição da mudança fica na dica). */
 export function ApplyChip({ action, onClick, disabled }: { action: OptimizationAction; onClick: () => void; disabled?: boolean }) {
@@ -52,12 +51,26 @@ export function ApplyStrip({ action, onClick, disabled, className = "" }: { acti
   );
 }
 
-/** Sugestão: mostra o que mudar, o passo a passo e o link do gerenciador. O VYZ não altera a conta. */
-export function ApplyModal({ task, onClose }: { task: { id: string; title: string; action: OptimizationAction } | null; onClose: () => void; onDone?: (msg: string) => void }) {
+/** O que a pessoa decide sobre a sugestão: vai fazer, já fez ou ignora. */
+export type SuggestionAnswer = "em_andamento" | "concluido" | "cancelado";
+
+/**
+ * Sugestão: mostra o que mudar, o passo a passo e o link do gerenciador. O VYZ não altera a
+ * conta: a pessoa faz por lá e responde aqui (vou fazer, já fiz ou ignorar), o que muda o
+ * status da tarefa.
+ */
+export function ApplyModal({
+  task,
+  onClose,
+  onAnswer,
+}: {
+  task: { id: string; title: string; action: OptimizationAction; status?: string } | null;
+  onClose: () => void;
+  onAnswer?: (answer: SuggestionAnswer) => void;
+}) {
   const a = task?.action;
-  const side = (v: OptimizationAction["from"], currency: string) => (typeof v === "number" ? money(v, currency) : v === "paused" ? "Pausada" : "Ativa");
   return (
-    <Modal open={!!task} onClose={onClose} title="Como fazer na plataforma">
+    <Modal open={!!task} onClose={onClose} title="Sugestão do VYZ">
       {a && (
         <div className="space-y-4">
           <p className="text-[14px] leading-relaxed text-fg-2">{task!.title}</p>
@@ -69,25 +82,45 @@ export function ApplyModal({ task, onClose }: { task: { id: string; title: strin
             <p className="mt-2.5 text-[15px] leading-snug font-semibold text-fg">{describeAction(a)}</p>
             {/* de → para, para bater o olho (a frase de cima é a que vale) */}
             <p className="mt-3 flex flex-wrap items-center gap-2 text-[13px] tnum" aria-hidden>
-              <span className="rounded-chip bg-surface-2 px-2.5 py-1 text-fg-2">{side(a.from, a.currency)}</span>
+              <span className="rounded-chip bg-surface-2 px-2.5 py-1 text-fg-2">{sideText(a.from, a.currency)}</span>
               <ArrowRight size={14} className="text-fg-2" />
-              <span className="rounded-chip bg-accent-soft px-2.5 py-1 font-semibold text-accent">{side(a.to, a.currency)}</span>
+              <span className="rounded-chip bg-accent-soft px-2.5 py-1 font-semibold text-accent">{sideText(a.to, a.currency)}</span>
             </p>
           </div>
-          <ol className="list-decimal space-y-1.5 pl-5 text-[13.5px] leading-relaxed text-fg">
-            {manualSteps(a).map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          <p className="text-[13px] leading-relaxed text-fg-2">O VYZ não mexe na sua conta de anúncios. Quando você fizer a mudança, marque a tarefa como concluída.</p>
-          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-            <button type="button" onClick={onClose} className={`${btn.quiet} max-sm:h-11`}>
-              Fechar
-            </button>
-            <a href={MANAGER_URL[a.platform]} target="_blank" rel="noopener noreferrer" className={`${btn.small} max-sm:h-11`}>
-              <ExternalLink size={15} aria-hidden />
+          <div>
+            <p className="text-[13px] font-semibold text-fg">Como fazer</p>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13.5px] leading-relaxed text-fg">
+              {manualSteps(a).map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <a href={MANAGER_URL[a.platform]} target="_blank" rel="noopener noreferrer" className={`${btn.subtle} mt-3 max-sm:h-11`}>
+              <ExternalLink size={14} aria-hidden />
               Abrir o {MANAGER_NAME[a.platform]}
             </a>
+          </div>
+          <p className="text-[13px] leading-relaxed text-fg-2">O VYZ só sugere: ele não mexe na sua conta de anúncios. Você decide se faz a mudança e conta aqui como ficou.</p>
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            {onAnswer ? (
+              <>
+                <button type="button" onClick={() => onAnswer("cancelado")} className={`${btn.quiet} max-sm:h-11`}>
+                  Ignorar
+                </button>
+                {task!.status === "planejado" && (
+                  <button type="button" onClick={() => onAnswer("em_andamento")} className={`${btn.subtle} max-sm:h-11`}>
+                    Vou fazer
+                  </button>
+                )}
+                <button type="button" onClick={() => onAnswer("concluido")} className={`${btn.small} max-sm:h-11`}>
+                  <Check size={15} aria-hidden />
+                  Já fiz
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={onClose} className={`${btn.quiet} max-sm:h-11`}>
+                Fechar
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -110,10 +143,10 @@ const STATUS_TEXT = {
 } as const;
 const STATUS_BADGE: Record<keyof typeof STATUS_TEXT, BadgeTone> = { applied: "accent", failed: "error", undone: "neutral", undo_failed: "error" };
 
-/** Mudanças aplicadas (as mais novas primeiro). */
+/** Mudanças aplicadas (as mais novas primeiro). Só existe com a escrita ligada: hoje o VYZ não aplica nada. */
 export function RunsSection({ state, toast }: { state: TodoState; toast: (msg: string) => void }) {
   const [pending, start] = useTransition();
-  if (!state.runs.length) return null;
+  if (!OPTIMIZE_WRITES || !state.runs.length) return null;
   return (
     <section aria-labelledby="h-mudancas" className="overflow-hidden rounded-card border border-line bg-card">
       <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">

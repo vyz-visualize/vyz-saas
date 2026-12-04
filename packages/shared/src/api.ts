@@ -297,6 +297,8 @@ export type InsightsResponse = {
   period: "7d" | "30d" | "mes";
   insights: ApiInsight[];
   pulse: ApiPulse[];
+  /** Quantos dashboards entraram no pulso e nos destaques, e quantos existem (a soma avisa quando não cobre tudo). */
+  coverage?: { dashboards: number; total: number };
 };
 
 /** Resposta do VYZ no app. */
@@ -357,13 +359,29 @@ export type ApiTask = {
   isNew: boolean;
   createdAt: string;
   completedAt: string | null;
-  /** Mudança que o VYZ pode aplicar na plataforma (botão Aplicar), ou null. */
+  /** Mudança de campanha que a tarefa sugere (pausar ou orçamento), ou null. */
   action: { kind: "pause" | "budget"; platform: "meta" | "google" | "tiktok"; campaignName: string; from: number | "active" | "paused"; to: number | "active" | "paused"; currency: string } | null;
-  /** O "de → para" pronto para mostrar. */
+  /** A sugestão pronta para mostrar, ou null. O VYZ não altera a conta: a pessoa faz no gerenciador e marca a tarefa (feita ou ignorada). */
+  suggestion?: ApiTaskSuggestion | null;
+  /** Legado (botão de aplicar das versões antigas do app): sempre null. */
   actionText: string | null;
 };
 
-/** Mudança aplicada numa plataforma (com Desfazer). */
+/** O que mudar numa campanha e como fazer no gerenciador da plataforma. */
+export type ApiTaskSuggestion = {
+  kind: "pause" | "budget";
+  platform: "meta" | "google" | "tiktok";
+  /** "Pausar a campanha X" ou "Orçamento diário de X: de R$ 100,00 para R$ 80,00". */
+  text: string;
+  /** Os dois lados do "de → para", já formatados. */
+  from: string;
+  to: string;
+  steps: string[];
+  managerName: string;
+  managerUrl: string;
+};
+
+/** Legado: mudança aplicada numa plataforma. O VYZ não aplica mais; a lista vem vazia. */
 export type ApiOptimizationRun = {
   id: string;
   taskId: string | null;
@@ -379,7 +397,7 @@ export type ApiOptimizationRun = {
 /** GET /workspaces/:id/tasks (?abertas=1 só as abertas). */
 export type TasksResponse = { today: string; level: "basic" | "full"; canEdit: boolean; tasks: ApiTask[]; runs: ApiOptimizationRun[] };
 
-/** POST /workspaces/:id/tasks/:taskId/apply e POST /workspaces/:id/optimizations/:runId/undo. */
+/** Legado: POST /workspaces/:id/tasks/:taskId/apply e POST /workspaces/:id/optimizations/:runId/undo (respondem "forbidden"). */
 export type OptimizationRunResponse = { run: ApiOptimizationRun };
 
 /** PATCH /workspaces/:id/tasks/:taskId (no app: status, prioridade, etapa, prazo). */

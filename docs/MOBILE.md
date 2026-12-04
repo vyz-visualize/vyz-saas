@@ -45,7 +45,8 @@ O mesmo app serve dois públicos. `GET /api/v1/me` diz quem entrou e `src/lib/wo
 Quem tem organização e também recebeu um dashboard de outro parceiro fica na visão de parceiro, com a seção "Compartilhados com você" no Início.
 
 Telas do parceiro:
-- **Início** (`screens/HomePartner.tsx`): barra "Pergunte ao VYZ", carteira da semana (soma do `pulse`), carrossel "Pede atenção", A Fazer, situação de uso dos clientes e dashboards recentes.
+- **Início** (`screens/HomePartner.tsx`): barra "Pergunte ao VYZ", carteira da semana (soma do `pulse`), carrossel "Pede atenção", A Fazer, situação de uso dos clientes e dashboards recentes. A carteira soma todos os dashboards do workspace (até 100, o teto do maior plano, lidos em fila de 8: `PULSE_MAX` e `pooled` em `src/server/insights/load.ts`); se um dia não couberem todos, a resposta traz `coverage` e o rodapé do cartão diz quantos entraram.
+- **A Fazer** (`a-fazer.tsx`): as tarefas abertas. O VYZ só sugere: tarefa com mudança de campanha traz `suggestion` (o que mudar, de → para, passo a passo e o link do gerenciador) e a pessoa responde com **Vou fazer**, **Já fiz** ou **Ignorar** (status em andamento, concluído ou cancelado). Nada é aplicado na conta de anúncios pelo app; `actionText` e `runs` da API ficam vazios para o botão de aplicar sumir também nas versões antigas.
 - **Dashboards** (`(tabs)/dashboards.tsx`): gerenciar (busca, filtro por cliente, números da semana, quem tem acesso e última visita), criar (`dashboards/novo.tsx`, 4 passos: objetivo, visual, cliente e contas, nome) e compartilhar.
 - **Destaques** (`(tabs)/destaques.tsx`): central do que o VYZ encontrou, por prioridade ou por cliente, com período e o pulso das contas.
 - **Clientes** (`(tabs)/clientes.tsx` e `clientes/[id].tsx`): carteira pela situação de uso; por dentro, dashboards, pessoas com acesso e as visitas.

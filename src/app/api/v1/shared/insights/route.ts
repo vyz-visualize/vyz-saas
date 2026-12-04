@@ -8,6 +8,7 @@ import type { ApiPulse, InsightsResponse } from "@vyz/shared";
 import { dashboardInsights, type Insight } from "@/features/insights/insights";
 import { loadLiveDashboard } from "@/server/analytics/queries";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
+import { pooled } from "@/server/insights/load";
 import { clientGrants } from "@/server/share/client-access";
 import { createAdminSupabase } from "@/server/supabase/admin";
 
@@ -18,9 +19,10 @@ export async function GET(request: Request) {
   if (!session) return unauthorized();
   const period = Period.parse(new URL(request.url).searchParams.get("periodo") ?? "7d");
   try {
-    const grants = (await clientGrants(session.userId)).slice(0, 12);
+    // todos os compartilhados (clientGrants já limita), lidos em fila
+    const grants = await clientGrants(session.userId);
     const admin = createAdminSupabase();
-    const loaded = await Promise.all(grants.map((g) => loadLiveDashboard(g.dashboardId, { period, db: admin, hideSpend: g.hideSpend }).catch(() => null)));
+    const loaded = await pooled(grants, 8, (g) => loadLiveDashboard(g.dashboardId, { period, db: admin, hideSpend: g.hideSpend }).catch(() => null));
     const insights: Insight[] = [];
     const pulse: ApiPulse[] = [];
     for (const d of loaded) {

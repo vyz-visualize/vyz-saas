@@ -13,7 +13,7 @@ import { todayIn } from "@/features/todo/logic";
 import type { TaskStatus } from "@/features/todo/types";
 import { proposeAction, type CampaignFacts, type OptimizationAction } from "@/features/optimize/actions";
 import { runAutopilot } from "@/server/optimize/service";
-import { loadWorkspaceInsights, type DashboardPulse } from "@/server/insights/load";
+import { loadWorkspaceInsights, PULSE_MAX, type DashboardPulse } from "@/server/insights/load";
 import type { DB } from "@/server/supabase/server";
 
 /** Intervalo mínimo entre gerações ao abrir a página. */
@@ -27,7 +27,7 @@ export async function generateAutoTasks(
   opts: { timeZone?: string; loaded?: { insights: Insight[]; pulse: Pick<DashboardPulse, "id" | "platform">[] }; now?: Date } = {},
 ): Promise<AutoTasksResult> {
   const now = opts.now ?? new Date();
-  const { insights, pulse } = opts.loaded ?? (await loadWorkspaceInsights(db, workspaceId, "7d", 12));
+  const { insights, pulse } = opts.loaded ?? (await loadWorkspaceInsights(db, workspaceId, "7d", PULSE_MAX));
   const analyzed = new Set(pulse.map((p) => p.id));
   const platformOf = new Map(pulse.map((p) => [p.id, p.platform]));
 

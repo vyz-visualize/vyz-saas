@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetChange, checkAutopilot, cleanRules, DEFAULT_AUTOPILOT, describeAction, inverseAction, parseAction, proposeAction, type CampaignFacts } from "./actions";
+import { budgetChange, checkAutopilot, cleanRules, DEFAULT_AUTOPILOT, describeAction, inverseAction, parseAction, proposeAction, suggestionOf, type CampaignFacts } from "./actions";
 
 const camp = (p: Partial<CampaignFacts> = {}): CampaignFacts => ({
   id: "c1",
@@ -69,6 +69,25 @@ describe("descrição e desfazer", () => {
     ).toBeNull();
     expect(parseAction({ kind: "delete" })).toBeNull();
     expect(parseAction(null)).toBeNull();
+  });
+});
+
+describe("suggestionOf (o que o site e o app mostram: só sugestão, com o passo a passo)", () => {
+  it("orçamento: de → para formatado, passos e o gerenciador da plataforma", () => {
+    const s = suggestionOf(proposeAction("be:c1", camp())!);
+    expect(s.kind).toBe("budget");
+    expect(s.from).toMatch(/^R\$\s?100,00$/);
+    expect(s.to).toMatch(/^R\$\s?80,00$/);
+    expect(s.text).toBe(describeAction(proposeAction("be:c1", camp())!));
+    expect(s.steps.at(-1)).toMatch(/80,00/);
+    expect(s.managerUrl).toMatch(/^https:\/\//);
+    expect(s.managerName.length).toBeGreaterThan(3);
+  });
+
+  it("pausar: status de antes e depois por extenso", () => {
+    const s = suggestionOf(proposeAction("zero:c1", camp())!);
+    expect([s.from, s.to]).toEqual(["Ativa", "Pausada"]);
+    expect(s.steps.join(" ")).toMatch(/pausar/);
   });
 });
 

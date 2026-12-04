@@ -200,5 +200,6 @@ O que ainda não tem: login do Google para planilha fechada (hoje é só por lin
 
 - O VYZ não altera nada nas contas de anúncio: `OPTIMIZE_WRITES = false` em `src/features/optimize/actions.ts`.
 - As tarefas de campanhas do Meta, do Google e do TikTok mostram a mudança sugerida ("de → para") e o botão **Como fazer**, com o passo a passo (`manualSteps`) e o link do gerenciador (`MANAGER_URL`).
-- A pessoa faz a mudança na plataforma e marca a tarefa como concluída.
+- A sugestão é uma tarefa: a pessoa faz a mudança na plataforma e responde no site ou no app com **Vou fazer** (em andamento), **Já fiz** (concluída) ou **Ignorar** (cancelada). Sugestão ignorada não volta por 7 dias (`REOPEN_AFTER_DAYS`).
+- Site e app não têm botão de aplicar nem lista de mudanças aplicadas: a API do app manda `suggestion` em cada tarefa e deixa `actionText` e `runs` vazios.
 - O código de aplicar, desfazer e do automático (`src/server/optimize/`) continua no repositório, travado pela mesma constante, e `autoOptimize` está desligado em todos os planos.
