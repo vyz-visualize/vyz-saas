@@ -153,7 +153,7 @@ export function RealThumb({ d, numbers, fallback }: { d: Card; numbers: PreviewN
 
 /**
  * Liga o popup ao cartão: abre quando o mouse para em cima do link (não abre com toque, com o
- * foco do teclado nem em tela estreita) e fecha ao sair, ao clicar, ao rolar ou ao teclar.
+ * foco do teclado nem em tela de celular) e fecha ao sair, ao clicar, ao rolar ou ao teclar.
  */
 export function useHoverPreview(anchor: RefObject<Element | null>, preview: CardPreview) {
   const [placement, setPlacement] = useState<Placement | null>(null);
