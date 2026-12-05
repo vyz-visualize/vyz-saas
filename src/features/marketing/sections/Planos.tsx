@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, LayoutTemplate, Wrench } from "lucide-react";
+import { ArrowRight, Building2, Check, LayoutDashboard, LayoutTemplate, Plug, Users, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type PointerEvent, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
@@ -10,14 +10,15 @@ import { SectionWipe } from "@/components/motion/SectionWipe";
 import { Odometer } from "@/components/ui/Odometer";
 import { Segmented } from "@/components/ui/Segmented";
 import { btn } from "@/components/ui/styles";
+import { HelpTip } from "@/components/ui/Tooltip";
 import { SHOW_LANDING_PAGES } from "@/lib/flags";
 import { AVAILABLE_PLATFORM_LABEL, AVAILABLE_PLATFORMS } from "@/features/accounts/platforms";
 import { usePlan } from "@/features/marketing/state/PlanProvider";
-import { ENTITLEMENTS, membersLabel } from "@/features/pricing/entitlements";
+import { ENTITLEMENTS, membersLabel, planQuantities, type PlanLine } from "@/features/pricing/entitlements";
+import { PLAN_TIPS, type PlanTipId } from "@/features/pricing/plan-tips";
 import {
   DEFAULT_STATE,
   annualTotal,
-  projectsLabel,
   maxAnnualSavingPct,
   LP_PLAN_PAGES,
   PLAN_LABEL,
@@ -37,6 +38,9 @@ import { SnapCarousel } from "./SnapCarousel";
 // Planos: dois produtos (dashboards e landing pages, esta atrás de
 // SHOW_LANDING_PAGES), três planos cada, e um clique até o checkout. Cada plano de dashboards tem
 // um limite de workspaces (até 3, até 5 ou ilimitados); marca própria ou sob medida, Personalizado. As perguntas ficam na dobra seguinte.
+// Em cada cartão de dashboards, as quatro quantidades vêm primeiro, na mesma ordem e com as mesmas
+// palavras (planQuantities): clientes, contas conectadas por cliente, dashboards e usuários. Cada item
+// tem a sua dica em linguagem simples (PLAN_TIPS, as mesmas da tabela de limites do painel).
 
 const TIERS: PlanId[] = ["base", "pro", "avancado"];
 
@@ -46,10 +50,19 @@ const COMMON: ReactNode[] = ["Dashboards responsivos", "App para iOS e Android"]
 // As que ainda não estão 100% (login, sincronização e dashboards): só no texto, sem ícone.
 const IN_DEVELOPMENT = "TikTok Ads, LinkedIn Ads, YouTube, CRMs e outras";
 
+/** O ícone de cada quantidade, o mesmo nos três cartões. */
+const QUANTITY_ICON: Partial<Record<PlanTipId, LucideIcon>> = { workspaces: Building2, accounts: Plug, dashboards: LayoutDashboard, members: Users };
+
+/** Item do cartão: o texto e, nos dashboards, a dica de PLAN_TIPS. */
+type Feature = { text: string; tip?: PlanTipId };
+
 type Card = {
   pitch: string;
   templates: string;
-  features: ReactNode[];
+  templatesTip?: PlanTipId;
+  /** As quantidades do plano (dashboards): abrem o cartão, num quadro só delas. */
+  quantities?: PlanLine[];
+  features: Feature[];
   /** Linha pequena abaixo do preço. */
   caption: string;
   price: number;
@@ -62,15 +75,22 @@ function dashCard(tier: PlanId, period: Period): Card {
   const e = ENTITLEMENTS[tier];
   const base = {
     price: startingPrice(tier, period),
-    caption: `${period === "anual" ? `no anual · ${brl(annualTotal(tier))} por ano` : "no mensal"} · ${projectsLabel(tier)}`,
+    // o limite de workspaces saiu daqui: é a primeira linha do quadro de quantidades, logo abaixo
+    caption: period === "anual" ? `no anual · ${brl(annualTotal(tier))} por ano` : "no mensal",
     // o Avançado sem número exato: "+5"
     templates: tier === "avancado" ? "+5 visuais de dashboard" : `${e.dashboardTemplates} visuais de dashboard`,
+    templatesTip: "visuals" as const,
+    quantities: planQuantities(tier),
   };
   if (tier === "base") {
     return {
       ...base,
       pitch: "Você conecta as contas e escolhe o template. Pronto em minutos.",
-      features: [`${projectsLabel("base", { capital: true })} (clientes)`, "Todas as plataformas, com visão geral", "1 conta por plataforma em cada workspace", `${e.maxDashboards} dashboards`, "Criativos em lista", "Link para o cliente e PDF", membersLabel("base", { capital: true })],
+      features: [
+        { text: "Todas as plataformas, com visão geral", tip: "platforms" },
+        { text: "Criativos em lista", tip: "creativesList" },
+        { text: "Link para o cliente e PDF", tip: "share" },
+      ],
     };
   }
   if (tier === "pro") {
@@ -78,11 +98,8 @@ function dashCard(tier: PlanId, period: Period): Card {
       ...base,
       pitch: "Tudo do Básico, com mais layouts, mais páginas e mais contas por cliente.",
       features: [
-        "Tudo do Básico",
-        `${projectsLabel("pro", { capital: true })} (clientes), compartilhados entre os usuários`,
-        `Até ${e.maxAccountsPerPlatform} contas por plataforma em cada workspace`,
-        "Criativos em galeria, com previews",
-        `${e.maxDashboards} dashboards · ${membersLabel("pro")}`,
+        { text: "Tudo do Básico", tip: "allOfBase" },
+        { text: "Criativos em galeria, com previews", tip: "creativesGallery" },
       ],
     };
   }
@@ -91,11 +108,10 @@ function dashCard(tier: PlanId, period: Period): Card {
     top: <AudioWave />,
     pitch: "Tudo do Padrão, com análise por voz e comparativo de criativos.",
     features: [
-      "Tudo do Padrão",
-      `${projectsLabel("avancado", { capital: true })} (clientes)`,
-      "Análise por voz: pergunte e ouça a leitura dos números", "Comparativo de criativos",
-      "MMM, análise preditiva, correlações e estatística avançada",
-      `${e.maxDashboards} dashboards · ${membersLabel("avancado")}`,
+      { text: "Tudo do Padrão", tip: "allOfPro" },
+      { text: "Análise por voz: pergunte e ouça a leitura dos números", tip: "voice" },
+      { text: "Comparativo de criativos", tip: "creativesCompare" },
+      { text: "MMM, análise preditiva, correlações e estatística avançada", tip: "mmm" },
     ],
   };
 }
@@ -139,6 +155,9 @@ function AllPlans() {
   );
 }
 
+/** Itens sem dica (cartões de landing pages, fora do site enquanto SHOW_LANDING_PAGES estiver desligado). */
+const lines = (...texts: string[]): Feature[] => texts.map((text) => ({ text }));
+
 function lpCard(tier: PlanId): Card {
   const pages = LP_PLAN_PAGES[tier];
   const e = ENTITLEMENTS[tier];
@@ -149,12 +168,12 @@ function lpCard(tier: PlanId): Card {
     templates: `${e.landingTemplates} templates de landing page`,
   };
   if (tier === "base") {
-    return { ...base, pitch: "Uma landing page feita pelo time, pronta para anúncio.", features: ["1 landing page feita pelo time", "GTM e pixel configurados", "Formulário com os leads no painel", "Link lps.vyzualize.com.br"] };
+    return { ...base, pitch: "Uma landing page feita pelo time, pronta para anúncio.", features: lines("1 landing page feita pelo time", "GTM e pixel configurados", "Formulário com os leads no painel", "Link lps.vyzualize.com.br") };
   }
   if (tier === "pro") {
-    return { ...base, pitch: "Três páginas para testar ofertas e públicos.", features: ["Tudo do Básico", "3 landing pages feitas pelo time", "Leads com a origem do clique (UTM)", membersLabel(tier, { capital: true })] };
+    return { ...base, pitch: "Três páginas para testar ofertas e públicos.", features: lines("Tudo do Básico", "3 landing pages feitas pelo time", "Leads com a origem do clique (UTM)", membersLabel(tier, { capital: true })) };
   }
-  return { ...base, pitch: "Cinco páginas para quem roda várias campanhas.", features: ["Tudo do Padrão", "5 landing pages feitas pelo time", "Todos os templates", membersLabel(tier, { capital: true })] };
+  return { ...base, pitch: "Cinco páginas para quem roda várias campanhas.", features: lines("Tudo do Padrão", "5 landing pages feitas pelo time", "Todos os templates", membersLabel(tier, { capital: true })) };
 }
 
 function PlanCard({ tier, product, period, card, featured, delay }: { tier: PlanId; product: Product; period: Period; card: Card; featured: boolean; delay: number }) {
@@ -208,16 +227,30 @@ function PlanCard({ tier, product, period, card, featured, delay }: { tier: Plan
             ) : null}
           </div>
 
-          <p className={`mt-5 flex items-center gap-2 rounded-control border px-3 py-2 text-[13.5px] font-semibold ${featured ? "border-current/25" : "border-line text-fg"}`}>
-            <LayoutTemplate size={16} aria-hidden className={featured ? "" : "text-accent"} />
-            {card.templates}
+          {card.quantities && (
+            <ul aria-label={`O que cabe no ${PLAN_LABEL[tier]}`} className={`mt-5 space-y-2.5 rounded-control border px-3.5 py-3 text-[15px] font-semibold ${featured ? "border-current/25" : "border-line text-fg"}`}>
+              {card.quantities.map((q) => {
+                const Icon = QUANTITY_ICON[q.tip] ?? Check;
+                return (
+                  <li key={q.tip} className="flex gap-2.5">
+                    <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${featured ? "" : "text-accent"}`} />
+                    <HelpTip tip={PLAN_TIPS[q.tip]}>{q.text}</HelpTip>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <p className={`${card.quantities ? "mt-3" : "mt-5"} flex items-start gap-2 rounded-control border px-3 py-2 text-[13.5px] font-semibold ${featured ? "border-current/25" : "border-line text-fg"}`}>
+            <LayoutTemplate size={16} aria-hidden className={`mt-0.5 shrink-0 ${featured ? "" : "text-accent"}`} />
+            {card.templatesTip ? <HelpTip tip={PLAN_TIPS[card.templatesTip]}>{card.templates}</HelpTip> : card.templates}
           </p>
 
           <ul className="mt-5 flex-1 space-y-2.5 text-[15px]">
-            {card.features.map((f, i) => (
-              <li key={i} className="flex gap-2.5">
+            {card.features.map((f) => (
+              <li key={f.text} className="flex gap-2.5">
                 <Check size={18} aria-hidden className={`mt-0.5 shrink-0 ${featured ? "" : "text-accent"}`} />
-                <span>{f}</span>
+                {f.tip ? <HelpTip tip={PLAN_TIPS[f.tip]}>{f.text}</HelpTip> : <span>{f.text}</span>}
               </li>
             ))}
           </ul>

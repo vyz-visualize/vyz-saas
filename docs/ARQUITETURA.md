@@ -35,13 +35,16 @@ O VYZ tem dois produtos separados, cada um com 3 planos (Básico, Padrão, Avan�
 
 **Planos de dashboards** (fonte: `features/pricing/pricing.ts` e `entitlements.ts`; o banco recebe pelo `npm run db:catalog`):
 
-| Plano | Mensal | Anual | Workspaces | Dashboards | Usuários |
-|---|---|---|---|---|---|
-| Básico | R$ 49,90 | R$ 499,90 | até 3 | 3 | 1 |
-| Padrão | R$ 149,90 | R$ 1.499,90 | até 5 | 10 | ilimitados |
-| Avançado | R$ 299,90 | R$ 2.999,90 | ilimitados | 40 | ilimitados |
-| Personalizado | sob consulta | sob consulta | ilimitados | 100 | ilimitados |
+| Plano | Mensal | Anual | Workspaces (clientes) | Contas de cada plataforma por workspace | Dashboards | Usuários |
+|---|---|---|---|---|---|---|
+| Básico | R$ 49,90 | R$ 499,90 | até 3 | 1 | 3 | 1 |
+| Padrão | R$ 149,90 | R$ 1.499,90 | até 5 | até 3 | 10 | ilimitados |
+| Avançado | R$ 299,90 | R$ 2.999,90 | ilimitados | até 40 | 40 | ilimitados |
+| Personalizado | sob consulta | sob consulta | ilimitados | até 40 | 100 | ilimitados |
 
+- Contas conectadas: o limite é por plataforma, dentro de cada workspace (`maxAccountsPerPlatform`); no Meta Ads, as contas de anúncio da mesma Business Manager contam como uma. O banco confere (`plan_entitlements.max_accounts_per_platform`).
+- **Clareza nas telas de planos:** as quatro quantidades vêm primeiro, na mesma ordem e com as mesmas palavras nos três planos (`planQuantities` em `entitlements.ts`): workspaces (clientes), contas de cada plataforma por cliente, dashboards e usuários. Valem para os cartões do site (`marketing/sections/Planos.tsx`), para a tabela de limites do painel (`LIMIT_ROWS`, página Plano) e para o paywall do app (`STORE_PLAN_HIGHLIGHTS`; um teste confere que os textos são os mesmos).
+- **Dicas:** cada item dos cartões e cada linha da tabela de limites tem uma explicação em linguagem simples. Os textos ficam só em `features/pricing/plan-tips.ts` (`PLAN_TIPS`) e quem mostra é o `HelpTip` (`components/ui/Tooltip.tsx`): abre com o mouse, com o foco do teclado e com o toque. Mudou um limite ou um recurso? Confira a dica.
 - Todas as plataformas em todos os planos (sem restrição); as que funcionam hoje estão em `AVAILABLE_PLATFORMS` (`docs/PLATAFORMAS.md`).
 - Logo e cor do workspace em todos os planos; sem a marca VYZ (`whiteLabel`) só no Personalizado.
 - **Logo por dashboard** (todos os planos): cada dashboard pode ter a logo do cliente dele (`dashboards.brand_logo_path`), posta no editor, em "Marca e ajustes" (`server/dashboards/logo-actions.ts`, regras em `features/dashboards/logo.ts`). A logo que aparece é a do dashboard; sem ela, a do workspace; sem ela, a da organização (`pickDashboardLogo`). Vale no painel, no link, no PDF e no app. Duplicar o dashboard copia o arquivo; excluir apaga.

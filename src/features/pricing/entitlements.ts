@@ -1,7 +1,8 @@
 // Limites por plano. A LP (cartões de planos) e o painel (bloqueios) usam as
 // mesmas funções daqui.
 
-import { PLAN_PROJECTS, type PlanId } from "@/features/pricing/pricing";
+import { PLAN_TIPS, type PlanTipId } from "@/features/pricing/plan-tips";
+import { PLAN_PROJECTS, projectsLabel, type PlanId } from "@/features/pricing/pricing";
 import { LANDING_TEMPLATES } from "@/features/templates/landing-pages";
 import { VISUALS } from "@/features/templates/dashboards/composed";
 import { SHOW_LANDING_PAGES } from "@/lib/flags";
@@ -46,7 +47,11 @@ export type Entitlements = {
   maxLandingPages: number;
   /** Pessoas com acesso ao workspace (membros; convites pendentes também contam). UNLIMITED_MEMBERS = ilimitado. */
   maxMembers: number;
-  /** Contas da mesma plataforma em cada projeto (ex.: 3 contas de Meta Ads no mesmo cliente). */
+  /**
+   * Contas da mesma plataforma em cada projeto (ex.: 3 contas de Meta Ads no mesmo cliente).
+   * Básico 1, Padrão 3, Avançado e Personalizado 40. O banco confere
+   * (plan_entitlements.max_accounts_per_platform, que aceita de 1 a 50).
+   */
   maxAccountsPerPlatform: number;
 };
 
@@ -66,8 +71,8 @@ export const UNLIMITED_MEMBERS = 1000;
 export const ENTITLEMENTS: Record<Tier, Entitlements> = {
   base: { dashboardTemplates: dashCount("base"), landingTemplates: lpCount("base"), platforms: "all", pages: "base", creatives: "list", whiteLabel: false, audio: "none", customDashboards: false, agentChat: true, agentVoice: false, todo: "basic", whatsappReports: false, autoOptimize: false, maxDashboards: 3, maxLandingPages: 1, maxMembers: 1, maxAccountsPerPlatform: 1 },
   pro: { dashboardTemplates: dashCount("pro"), landingTemplates: lpCount("pro"), platforms: "all", pages: "pro", creatives: "gallery", whiteLabel: false, audio: "none", customDashboards: false, agentChat: true, agentVoice: false, todo: "basic", whatsappReports: false, autoOptimize: false, maxDashboards: 10, maxLandingPages: 3, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 3 },
-  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: false, audio: "soon", customDashboards: false, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 3 },
-  personalizado: { dashboardTemplates: dashCount("personalizado"), landingTemplates: lpCount("personalizado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: true, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 100, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 10 },
+  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: false, audio: "soon", customDashboards: false, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
+  personalizado: { dashboardTemplates: dashCount("personalizado"), landingTemplates: lpCount("personalizado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: true, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 100, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
 };
 
 /** O que a página de Criativos mostra neste plano (sem plano: só a lista). */
@@ -108,28 +113,57 @@ export function templateCountsLabel(tier: Tier): string {
   return `${e.dashboardTemplates} visuais de dashboard · ${e.landingTemplates} de landing page`;
 }
 
+/** Como o limite de contas aparece na tela: "1 conta de cada plataforma por cliente"; "Até 40 contas de cada plataforma por cliente". */
+export function accountsLabel(tier: Tier): string {
+  const n = ENTITLEMENTS[tier].maxAccountsPerPlatform;
+  return n === 1 ? "1 conta de cada plataforma por cliente" : `Até ${n} contas de cada plataforma por cliente`;
+}
+
+/** Uma linha de plano com a sua dica (PLAN_TIPS). */
+export type PlanLine = { text: string; tip: PlanTipId };
+
+/**
+ * As quatro quantidades de cada plano, sempre nesta ordem e com as mesmas palavras, para
+ * comparar de relance: clientes (workspaces), contas conectadas por cliente, dashboards e
+ * usuários. Abrem os cartões do site; o paywall do app repete os mesmos textos
+ * (STORE_PLAN_HIGHLIGHTS, conferido em entitlements.test.ts).
+ */
+export function planQuantities(tier: PlanId): PlanLine[] {
+  return [
+    { tip: "workspaces", text: `${projectsLabel(tier, { capital: true })} (clientes)` },
+    { tip: "accounts", text: accountsLabel(tier) },
+    { tip: "dashboards", text: `Até ${ENTITLEMENTS[tier].maxDashboards} dashboards` },
+    { tip: "members", text: membersLabel(tier, { capital: true }) },
+  ];
+}
+
 /** Colunas da tabela de limites: o Personalizado é sob consulta e fica fora dela. */
 export const LIMIT_TIERS: Tier[] = ["base", "pro", "avancado"];
 
-/** Linhas da tabela de limites (página Plano e documentação). */
-export const LIMIT_ROWS: { label: string; value: (t: Tier) => string }[] = [
-  { label: "Workspaces", value: (t) => (unlimitedProjects(t) ? "ilimitados" : `até ${PLAN_PROJECTS[t as PlanId]}`) },
-  { label: "Templates de dashboard", value: (t) => String(ENTITLEMENTS[t].dashboardTemplates) },
-  ...(SHOW_LANDING_PAGES ? [{ label: "Templates de landing page", value: (t: Tier) => String(ENTITLEMENTS[t].landingTemplates) }] : []),
+/** Linha da tabela de limites: o rótulo, a dica em linguagem simples (PLAN_TIPS) e o valor em cada plano. */
+type LimitRow = { label: string; tip: string; value: (t: Tier) => string };
+
+/** Linhas da tabela de limites (página Plano e documentação). As quantidades vêm primeiro, na ordem dos cartões do site. */
+export const LIMIT_ROWS: LimitRow[] = [
+  { label: "Workspaces (clientes)", tip: PLAN_TIPS.workspaces, value: (t) => (unlimitedProjects(t) ? "ilimitados" : `até ${PLAN_PROJECTS[t as PlanId]}`) },
+  { label: "Contas de cada plataforma por cliente", tip: PLAN_TIPS.accounts, value: (t) => (ENTITLEMENTS[t].maxAccountsPerPlatform === 1 ? "1" : `até ${ENTITLEMENTS[t].maxAccountsPerPlatform}`) },
+  { label: "Dashboards", tip: PLAN_TIPS.dashboards, value: (t) => `até ${ENTITLEMENTS[t].maxDashboards}` },
+  { label: "Usuários", tip: PLAN_TIPS.members, value: (t) => (unlimitedMembers(t) ? "ilimitados" : String(ENTITLEMENTS[t].maxMembers)) },
+  ...(SHOW_LANDING_PAGES ? [{ label: "Landing pages publicadas", tip: PLAN_TIPS.landingPages, value: (t: Tier) => String(ENTITLEMENTS[t].maxLandingPages) }] : []),
+  { label: "Templates de dashboard", tip: PLAN_TIPS.visuals, value: (t) => String(ENTITLEMENTS[t].dashboardTemplates) },
+  ...(SHOW_LANDING_PAGES ? [{ label: "Templates de landing page", tip: PLAN_TIPS.landingTemplates, value: (t: Tier) => String(ENTITLEMENTS[t].landingTemplates) }] : []),
   // sem restrição: todas em todos os planos (as que ainda não estão prontas entram quando ficarem)
-  { label: "Plataformas", value: () => "todas" },
+  { label: "Plataformas", tip: PLAN_TIPS.platforms, value: () => "todas" },
   {
     label: "Páginas do dashboard",
+    tip: PLAN_TIPS.pages,
     value: (t) => ({ base: "essenciais", pro: "+ Padrão", avancado: "todas", personalizado: "todas" })[t],
   },
   {
     label: "Criativos",
+    tip: PLAN_TIPS.creatives,
     value: (t) => ({ list: "lista", gallery: "galeria com preview", compare: "galeria + comparativo" })[ENTITLEMENTS[t].creatives],
   },
-  { label: "Assistente VYZ", value: (t) => (ENTITLEMENTS[t].agentVoice ? "chat + voz" : "chat") },
-  { label: "Integre com sua IA (MCP)", value: (t) => (t === "base" ? "—" : "em breve") },
-  { label: "Contas por plataforma em cada workspace", value: (t) => String(ENTITLEMENTS[t].maxAccountsPerPlatform) },
-  { label: "Dashboards", value: (t) => String(ENTITLEMENTS[t].maxDashboards) },
-  ...(SHOW_LANDING_PAGES ? [{ label: "Landing pages publicadas", value: (t: Tier) => String(ENTITLEMENTS[t].maxLandingPages) }] : []),
-  { label: "Usuários", value: (t) => (unlimitedMembers(t) ? "ilimitados" : String(ENTITLEMENTS[t].maxMembers)) },
+  { label: "Assistente VYZ", tip: PLAN_TIPS.assistant, value: (t) => (ENTITLEMENTS[t].agentVoice ? "chat + voz" : "chat") },
+  { label: "Integre com sua IA (MCP)", tip: PLAN_TIPS.mcp, value: (t) => (t === "base" ? "—" : "em breve") },
 ];

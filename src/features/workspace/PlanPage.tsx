@@ -15,6 +15,7 @@ import { Badge, Modal, ModalActions, PageHeader, PendingChip, Tabs, type BadgeTo
 import { Segmented } from "@/components/ui/Segmented";
 import { btn } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/Toast";
+import { HelpTip } from "@/components/ui/Tooltip";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { CARD_BRAND_LABEL } from "@/features/checkout/card";
 import {
@@ -639,6 +640,7 @@ export function PlanPage({
           <h2 id="h-limites" className="sr-only">
             Limites por plano
           </h2>
+          <p className="text-[13.5px] text-fg-2">Passe o mouse ou toque em cada linha para ver o que ela quer dizer.</p>
           <div className="overflow-x-auto rounded-card border border-line bg-card">
             <table className="w-full min-w-[600px] text-left text-[13.5px]">
               <thead>
@@ -662,7 +664,8 @@ export function PlanPage({
                 {LIMIT_ROWS.map((r) => (
                   <tr key={r.label}>
                     <th scope="row" className="sticky left-0 bg-card px-4 py-3 font-medium text-fg-2">
-                      {r.label}
+                      {/* a dica em linguagem simples de cada linha (PLAN_TIPS): mouse, teclado e toque */}
+                      <HelpTip tip={r.tip}>{r.label}</HelpTip>
                     </th>
                     {LIMIT_TIERS.map((t) => (
                       <td key={t} className={`px-4 py-3 ${t === tier ? "bg-accent-soft/60 font-semibold" : ""}`}>

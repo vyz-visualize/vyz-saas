@@ -45,17 +45,40 @@ export function parseStorePlan(productId: string | null | undefined): StorePlan 
   return storePlan(tier, m[2] as StorePlanPeriod);
 }
 
-/** O que cada plano traz (paywall do app). Mesma regra do site; cada plano inclui o de baixo. */
+/**
+ * O que cada plano traz (paywall do app). Mesma regra do site; cada plano inclui o de baixo.
+ * As quatro primeiras linhas são as quantidades, sempre na mesma ordem e com as mesmas
+ * palavras, para comparar de relance: clientes (workspaces), contas conectadas de cada
+ * plataforma por cliente, dashboards e usuários. São os mesmos textos dos cartões do site
+ * (planQuantities em src/features/pricing/entitlements.ts; o teste de lá confere).
+ */
 export const STORE_PLAN_HIGHLIGHTS: Record<StorePlanTier, string[]> = {
-  base: ["Até 3 workspaces (clientes)", "Todas as plataformas: Meta Ads, Instagram, Facebook, Google Ads e GA4", "Visão geral com tudo junto", "Assistente VYZ por chat", "1 usuário"],
-  pro: ["Até 5 workspaces (clientes), compartilhados entre os usuários", "Tudo do Básico", "Até 3 contas por plataforma em cada workspace", "Galeria de criativos", "Usuários ilimitados"],
+  base: [
+    "Até 3 workspaces (clientes)",
+    "1 conta de cada plataforma por cliente",
+    "Até 3 dashboards",
+    "1 usuário",
+    "Todas as plataformas: Meta Ads, Instagram, Facebook, Google Ads e GA4",
+    "Visão geral com tudo junto",
+    "Assistente VYZ por chat",
+  ],
+  pro: [
+    "Até 5 workspaces (clientes)",
+    "Até 3 contas de cada plataforma por cliente",
+    "Até 10 dashboards",
+    "Usuários ilimitados",
+    "Tudo do Básico",
+    "Galeria de criativos",
+  ],
   avancado: [
     "Workspaces ilimitados (clientes)",
+    "Até 40 contas de cada plataforma por cliente",
+    "Até 40 dashboards",
+    "Usuários ilimitados",
     "Tudo do Padrão",
     "+5 visuais de dashboard",
     "Comparativo de criativos",
     "Análise preditiva e MMM",
     "Assistente VYZ por voz",
-    "Usuários ilimitados",
   ],
 };

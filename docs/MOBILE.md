@@ -95,13 +95,14 @@ As regras são puras (`src/features/notifications/prefs.ts`). Tocar no aviso abr
 
 Mesma regra do site (`src/features/pricing/pricing.ts` e `entitlements.ts`):
 
-| Plano | Mensal | Anual | Workspaces | Dashboards | Usuários |
-|---|---|---|---|---|---|
-| Básico | R$ 49,90 | R$ 499,90 | até 3 | 3 | 1 |
-| Padrão | R$ 149,90 | R$ 1.499,90 | até 5 | 10 | ilimitados |
-| Avançado | R$ 299,90 | R$ 2.999,90 | ilimitados | 40 | ilimitados |
+| Plano | Mensal | Anual | Workspaces (clientes) | Contas de cada plataforma por workspace | Dashboards | Usuários |
+|---|---|---|---|---|---|---|
+| Básico | R$ 49,90 | R$ 499,90 | até 3 | 1 | 3 | 1 |
+| Padrão | R$ 149,90 | R$ 1.499,90 | até 5 | até 3 | 10 | ilimitados |
+| Avançado | R$ 299,90 | R$ 2.999,90 | ilimitados | até 40 | 40 | ilimitados |
 
 - O Personalizado (100 dashboards) é sob consulta e não é vendido na loja.
+- **Textos do paywall** (`STORE_PLAN_HIGHLIGHTS`): as quatro primeiras linhas de cada plano são as quantidades, na mesma ordem e com as mesmas palavras do site (workspaces, contas de cada plataforma por cliente, dashboards e usuários). `src/features/pricing/entitlements.test.ts` confere com `planQuantities` e com os termos que a revisão da Apple recusa (os de `apps/mobile/scripts/audit-bundle.mjs`). Mudou um limite no site? Mude o texto lá também.
 - Todas as plataformas em todos os planos. O paywall (`packages/shared/src/store-plans.ts`) cita as que funcionam hoje: Meta Ads, Instagram, Facebook, Google Ads e GA4. Mudou `AVAILABLE_PLATFORMS` no site? Mude o texto lá também.
 - **Produtos:** 6, `vyz_<plano>_<mensal|anual>_ate<n>`, num único grupo de assinaturas. O número do id é o antigo e não muda. A lista com preços sai de `npx tsx scripts/store/plan-products.ts` (`apps/mobile/store/pacotes-lojas.csv`).
 - **Preço:** `STORE_PLAN_PRICE` (`packages/shared/src/store-plans.ts`). Só valem os pontos de preço da Apple; o anual do site é o mesmo total (`PLAN_YEAR`). Mudou o preço? Atualize também no App Store Connect e no Google Play Console.
