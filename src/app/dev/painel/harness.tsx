@@ -27,6 +27,7 @@ import { PlanPage } from "@/features/workspace/PlanPage";
 import { WorkspaceProvider } from "@/features/workspace/WorkspaceProvider";
 import type { BillingOverview } from "@/server/billing/queries";
 import { DataHarness } from "../dados/harness";
+import { benchPreviews } from "./preview-bench";
 import { SCREENS_DADOS } from "./screens-dados";
 import { SCREENS_TAREFAS } from "./screens-tarefas";
 import { AURORA_LOGO, BENCH_PROJECTS, P1, P2, P3, SCREENS_WORKSPACE } from "./screens-workspace";
@@ -97,7 +98,7 @@ const PROJECTS: ProjectsState = {
   canArchive: true,
 };
 
-const dash = (id: string, templateId: string, name: string, client: string, real: boolean): DashboardListItem => ({
+const dash = (id: string, templateId: string, name: string, client: string, real: boolean | "meta+google"): DashboardListItem => ({
   id,
   templateId,
   name,
@@ -105,7 +106,12 @@ const dash = (id: string, templateId: string, name: string, client: string, real
   pages: ["visao-geral", "campanhas", "funil"],
   settings: { ...DEFAULT_SETTINGS, goal: 12_000_000, budget: 3_000_000 },
   live: false,
-  sources: real ? [{ id: `${id}-a`, name: `${client} · Meta`, platformId: "meta", isEnabled: true }] : [],
+  sources: real
+    ? [
+        { id: `${id}-a`, name: `${client} · Meta`, platformId: "meta", isEnabled: true },
+        ...(real === "meta+google" ? [{ id: `${id}-b`, name: `${client} · Google Ads`, platformId: "google" as const, isEnabled: true }] : []),
+      ]
+    : [],
   createdAt: day(30),
   updatedAt: day(1),
 });
@@ -115,7 +121,21 @@ const DASHBOARDS: DashboardListItem[] = [
   dash("d2", "lavanda-leads", "Clínica Sol · Leads", "Clínica Sol", true),
   dash("d3", "pulso-imob", "Imobiliária Vista · Captação", "Imobiliária Vista", false),
   dash("d4", "vyz-ecommerce", "Aurora · Black Friday", "Loja Aurora", false),
+  // prévia com números "reais" de mentira (preview-bench.ts): outros visuais, duas plataformas e um sem dado nenhum
+  dash("d5", "noturno-ecommerce", "Aurora Outlet · Vendas", "Aurora Outlet", "meta+google"),
+  dash("d6", "pulso-leads", "Escola Horizonte · Matrículas", "Escola Horizonte", true),
+  dash("d7-vazio", "areia-ecommerce", "Café Grão · Vendas", "Café Grão", true),
+  dash("d8", "fachada-imob", "Vista do Parque · Lançamento", "Imobiliária Vista", true),
+  dash("d9", "vyz-leads", "Academia Ritmo · Leads", "Academia Ritmo", "meta+google"),
 ];
+
+// a fila guarda o que chegou por função de busca: uma por combinação pedida na bancada
+const PREVIEWS = new Map<string, ReturnType<typeof benchPreviews>>();
+function previewsWith(delay: number, fail: boolean) {
+  const key = `${delay}:${fail}`;
+  if (!PREVIEWS.has(key)) PREVIEWS.set(key, benchPreviews(DASHBOARDS, delay, fail));
+  return PREVIEWS.get(key)!;
+}
 
 const revenue = (mrr: number, subs: number): RevenueBlock => ({ mrr: { BRL: mrr }, subscribers: subs, revenue30: { BRL: Math.round(mrr * 1.08) }, churned30: Math.round(subs * 0.04), churnRate: 3.8, refunds30: { BRL: 219.9 }, refundCount30: 1, trials: 2 });
 
@@ -248,8 +268,20 @@ const SCREENS: Record<string, Screen> = {
   "workspaces-cheio": { path: "/painel/workspaces", node: () => <ProjectsPage state={{ ...PROJECTS, quantity: PROJECTS.projects.length }} /> },
   dashboards: {
     path: "/painel/dashboards",
-    node: (tier, role) => (
-      <DashboardsList items={DASHBOARDS} limit={ENTITLEMENTS[tier].maxDashboards} planLabel={TIER_LABEL[tier]} canEdit={role !== "viewer"} sources={WIZARD_SOURCES} tier={tier} pagesTier={ENTITLEMENTS[tier].pages} hasProject brand={{ color: "#4B5320", logoUrl: null, canEdit: true }} />
+    node: (tier, role, params) => (
+      <DashboardsList
+        items={DASHBOARDS}
+        limit={ENTITLEMENTS[tier].maxDashboards}
+        planLabel={TIER_LABEL[tier]}
+        canEdit={role !== "viewer"}
+        sources={WIZARD_SOURCES}
+        tier={tier}
+        pagesTier={ENTITLEMENTS[tier].pages}
+        hasProject
+        brand={{ color: "#4B5320", logoUrl: null, canEdit: true }}
+        // ?lento=N: cada lote de prévias demora N ms; ?falha=1: os pedidos falham
+        loadPreviews={previewsWith(Number(params?.get("lento")) || 350, params?.get("falha") === "1")}
+      />
     ),
   },
   plano: { path: "/painel/plano", node: () => <PlanPage overview={BILLING} usage={PLAN_USAGE} now={NOW} /> },
@@ -288,7 +320,7 @@ export function PanelHarness() {
   return (
     <WorkspaceProvider session={session(tier, role)}>
       <AppShell isAdmin previewPath={screen.path} simulatedBilling={params.get("simulado") === "1"} tour={params.get("tour") === "1" ? "preview" : false}>
-        {screen.node(tier, role)}
+        {screen.node(tier, role, params)}
       </AppShell>
     </WorkspaceProvider>
   );

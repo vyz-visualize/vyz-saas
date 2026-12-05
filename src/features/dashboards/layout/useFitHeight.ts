@@ -15,6 +15,17 @@ function scroller(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/**
+ * Distância do topo da área até o elemento, na medida da própria área. Área desenhada em
+ * escala (a prévia da lista de dashboards reduz a tela com transform): os retângulos vêm no
+ * tamanho que aparece e a altura da área não, então a distância volta para a medida dela.
+ * Diferença de arredondamento (até 1%) não é escala: a tela do dashboard segue como estava.
+ */
+export function offsetInBox(elTop: number, boxTop: number, boxShownHeight: number, boxHeight: number): number {
+  const scale = boxHeight > 0 && boxShownHeight > 0 ? boxShownHeight / boxHeight : 1;
+  return (elTop - boxTop) / (Math.abs(scale - 1) > 0.01 ? scale : 1);
+}
+
 export function useFitHeight(ref: RefObject<HTMLElement | null>, enabled: boolean, bottom: number): number | null {
   const [height, setHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -29,7 +40,8 @@ export function useFitHeight(ref: RefObject<HTMLElement | null>, enabled: boolea
       const box = scroller(el);
       const rect = el.getBoundingClientRect();
       const view = box ? box.clientHeight : window.innerHeight;
-      const top = box ? rect.top - box.getBoundingClientRect().top + box.scrollTop : rect.top + window.scrollY;
+      const boxRect = box?.getBoundingClientRect();
+      const top = box && boxRect ? offsetInBox(rect.top, boxRect.top, boxRect.height, box.offsetHeight) + box.scrollTop : rect.top + window.scrollY;
       // barra fixa no pé (a da pré-visualização do editor): o dashboard termina acima dela
       const reserve = Number(el.closest<HTMLElement>("[data-fit-reserve]")?.dataset.fitReserve) || 0;
       const next = Math.max(0, Math.floor(view - top - bottom - reserve));

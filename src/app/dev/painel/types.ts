@@ -4,4 +4,4 @@ import type { ReactNode } from "react";
 import type { Tier } from "@/features/pricing/entitlements";
 import type { MemberRole } from "@/features/workspace/session";
 
-export type Screen = { path: string; node: (tier: Exclude<Tier, "personalizado">, role: MemberRole) => ReactNode };
+export type Screen = { path: string; node: (tier: Exclude<Tier, "personalizado">, role: MemberRole, /** A query da bancada (opções de cada tela). */ params?: URLSearchParams) => ReactNode };
