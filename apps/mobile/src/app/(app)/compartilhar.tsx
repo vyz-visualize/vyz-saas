@@ -1,11 +1,12 @@
-// Compartilhar um dashboard com o cliente. O parceiro diz para quem é e, com
-// o e-mail da pessoa, o VYZ gera na hora o login dela no app (senha provisória,
-// trocada no primeiro acesso) junto com o link do navegador. A tela mostra o
-// acesso pronto e manda tudo pelo compartilhar do celular (WhatsApp, e-mail).
+// Compartilhar um dashboard com o cliente. O parceiro diz para quem é e sai o link, com a
+// mensagem pronta: o cliente abre, entra com a conta dele (Apple, Google ou e-mail) e o
+// dashboard aparece no app dele, sem ninguém criar login e senha. Quem preferir já entregar o
+// login pronto informa o e-mail da pessoa: o VYZ gera a senha provisória, trocada no primeiro
+// acesso. A tela manda tudo pelo compartilhar do celular (WhatsApp, e-mail).
 // Embaixo, quem já tem acesso e o "tirar acesso".
 // O acesso do cliente não ocupa usuário do plano e mostra só este dashboard.
 
-import type { DashboardAccessResponse, GrantAccessResponse } from "@vyz/shared";
+import { shareMessage, type DashboardAccessResponse, type GrantAccessResponse } from "@vyz/shared";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Share, Text, View } from "react-native";
@@ -27,8 +28,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * já dizem qual é qual.
  */
 function messageFor(dashboard: string, who: string, g: GrantAccessResponse): string {
+  // sem login criado aqui: a mesma mensagem do site, com o link e o caminho do app (a pessoa entra com a conta dela)
+  if (!g.login) return shareMessage({ dashboard, recipient: who, url: g.url });
   const lines = [`Olá, ${who.split(" ")[0]}! O dashboard "${dashboard}" está liberado para você.`, ""];
-  if (!g.login) return [...lines, `Abra pelo link: ${g.url}`].join("\n");
   const stores = [g.stores.appStore, g.stores.playStore].filter(Boolean);
   lines.push("No celular, pelo app Vyzualize:", stores.length ? `1. Baixe o app\n${stores.join("\n")}` : "1. Baixe o app Vyzualize na loja de aplicativos do seu celular");
   if (g.login.password) lines.push(`2. Entre com o e-mail ${g.login.email}`, `3. Use a senha provisória: ${g.login.password}`, "", "O app pede uma senha nova no primeiro acesso. A provisória vale por 7 dias.");
@@ -141,7 +143,7 @@ export default function Compartilhar() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: t.fg, ...typo.heading, fontSize: 17 }}>Acesso criado para {result.who}</Text>
-                <Text style={{ color: t.fg2, fontSize: 13, lineHeight: 18 }}>{g.login ? "Pelo app e pelo navegador" : "Pelo link do navegador"}</Text>
+                <Text style={{ color: t.fg2, fontSize: 13, lineHeight: 18 }}>{g.login ? "Pelo app e pelo navegador" : "Pelo navegador e pelo app, com a conta dela"}</Text>
               </View>
             </View>
 
@@ -166,7 +168,14 @@ export default function Compartilhar() {
                 <Step n={2} text={g.login.password ? "Entra com o e-mail e a senha provisória." : "Entra com o e-mail e a senha que já usa. O dashboard já está lá."} />
                 {g.login.password ? <Step n={3} text="Cria a senha dela (a provisória vale por 7 dias) e vê só este dashboard, com os destaques dele." /> : null}
               </Card>
-            ) : null}
+            ) : (
+              <Card style={{ gap: 10 }}>
+                <Text style={{ color: t.fg, ...typo.heading }}>Como {result.who.split(" ")[0]} entra</Text>
+                <Step n={1} text="Abre o link da mensagem. No navegador, o dashboard já aparece." />
+                <Step n={2} text="Para ver no app, entra com a conta dela: Apple, Google ou e-mail. Ninguém precisa criar senha por ela." />
+                <Step n={3} text="Baixa o app Vyzualize, entra com a mesma conta e vê só este dashboard, com os destaques dele." />
+              </Card>
+            )}
 
             <Button label={`Enviar para ${result.who.split(" ")[0]}`} icon={<IconShare color={t.accentFg} size={19} />} onPress={send} />
             <Button tone="secondary" size="md" label="Compartilhar com outra pessoa" onPress={() => setResult(null)} />
@@ -176,10 +185,10 @@ export default function Compartilhar() {
             <Card style={{ gap: 14 }}>
               <Field label="Para quem é" value={name} onChangeText={setName} placeholder="Maria, do financeiro" autoCapitalize="words" returnKeyType="next" maxLength={80} />
               <View style={{ gap: 6 }}>
-                <Field label="E-mail da pessoa (para entrar no app)" value={email} onChangeText={setEmail} placeholder="maria@empresa.com.br" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="done" maxLength={254} onSubmitEditing={submit} />
+                <Field label="E-mail da pessoa (opcional)" value={email} onChangeText={setEmail} placeholder="maria@empresa.com.br" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="done" maxLength={254} onSubmitEditing={submit} />
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
                   <IconPhone color={t.fg3} size={15} />
-                  <Text style={{ color: t.fg2, fontSize: 12.5, lineHeight: 17, flex: 1 }}>Com o e-mail, a pessoa ganha login no app. Sem e-mail, sai só o link do navegador.</Text>
+                  <Text style={{ color: t.fg2, fontSize: 12.5, lineHeight: 17, flex: 1 }}>Sem e-mail, a pessoa entra no app com a conta dela (Apple, Google ou e-mail) pelo link. Com o e-mail, o login dela já sai pronto, com senha provisória.</Text>
                 </View>
               </View>
             </Card>

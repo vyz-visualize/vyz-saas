@@ -1,6 +1,6 @@
 # VYZ · App nativo (iOS e Android)
 
-Versão atual: **1.0.0, build 11** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
+Versão atual: **1.0.0, build 14** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
 
 ## Arquitetura
 
@@ -60,9 +60,12 @@ Abertura: um logo só. A tela nativa (`expo-splash-screen` no `app.json`) mostra
 
 ## Acesso do cliente pelo app
 
-O parceiro compartilha um dashboard e, na mesma tela, gera o login do cliente:
+O parceiro compartilha um dashboard pelo app de dois jeitos, na mesma tela:
 
-1. **Compartilhar** (dashboard, aba Dashboards ou cliente): nome da pessoa, e-mail e, se quiser, "Ocultar o investimento".
+- **Sem e-mail (o padrão, desde o build 14):** sai o link com a mesma mensagem pronta do site (`shareMessage`, em `packages/shared/src/share.ts`). O cliente abre o link, entra com a conta dele (Apple, Google ou e-mail) em `/r/<token>/app` e o dashboard aparece no app dele. Ninguém cria login e senha por ele.
+- **Com e-mail:** o login do cliente já sai pronto, com senha provisória. É o caminho abaixo.
+
+1. **Compartilhar** (dashboard, aba Dashboards ou cliente): nome da pessoa, e-mail (opcional) e, se quiser, "Ocultar o investimento".
 2. `POST /api/v1/dashboards/:id/access` (`src/server/share/client-access.ts`) cria o compartilhamento (um `share_links` por pessoa). Com e-mail:
    - **conta nova:** nasce com senha provisória (`Vyz-<6 letras>-<4 dígitos>`), que aparece só nessa resposta, junto com o link do navegador;
    - **quem já tem conta:** o dashboard entra no app dela, com a senha que ela já usa;
@@ -70,7 +73,9 @@ O parceiro compartilha um dashboard e, na mesma tela, gera o login do cliente:
 3. O parceiro manda tudo pelo compartilhar do celular (WhatsApp, e-mail), com o passo a passo.
 4. O cliente baixa o app, entra e, no **primeiro acesso, cria a senha dele** (`screens/NewPassword.tsx`, `POST /api/v1/account/password`). Depois vê só aquele dashboard e os destaques dele.
 
-Pelo site o caminho é outro, sem login criado por ninguém: a mensagem pronta do "Compartilhar dashboard" leva o cliente a `/r/<token>/app`, onde ele entra com a conta dele (Apple, Google ou e-mail) e toca em "Liberar no meu app" (`src/server/share/claim.ts`). É o mesmo registro (`share_links.client_user_id`), então o app mostra o dashboard do mesmo jeito, na visão de cliente. Hoje o app não abre esse link sozinho: o cliente passa pela página, baixa o app e entra com a mesma conta. Abrir direto no app pede links universais (domínio associado no `app.json`, arquivos em `/.well-known` e build novo).
+Pelo site o caminho é sempre o primeiro, sem login criado por ninguém: a mensagem pronta do "Compartilhar dashboard" leva o cliente a `/r/<token>/app`, onde ele entra com a conta dele (Apple, Google ou e-mail) e toca em "Liberar no meu app" (`src/server/share/claim.ts`). É o mesmo registro (`share_links.client_user_id`), então o app mostra o dashboard do mesmo jeito, na visão de cliente. Hoje o app não abre esse link sozinho: o cliente passa pela página, baixa o app e entra com a mesma conta. Abrir direto no app pede links universais (domínio associado no `app.json`, arquivos em `/.well-known` e build novo).
+
+Marca no app (build 14): `GET /api/v1/dashboards/:id` devolve `brand` (`{ logoUrl, hideVyz }`, de `src/server/dashboards/brand.ts`). A tela do dashboard mostra a logo do cliente no topo (dashboard, depois workspace, depois organização) e fecha com "Dashboard desenvolvido pela Vyzualize" (`DASHBOARD_CREDIT`), que só some com a marca VYZ oculta (Personalizado). Vale para o parceiro e para o cliente.
 
 Regras:
 - **Não ocupa usuário do plano e vale em todos os planos.** O cliente não entra em `workspace_members` e não tem política de leitura em nenhuma tabela: o servidor confere o compartilhamento (ativo, não expirado, organização com plano) e lê o dashboard com a chave de serviço, como no link público, respeitando "ocultar o investimento".

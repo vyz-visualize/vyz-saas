@@ -15,5 +15,5 @@ export function pickDashboardLogo(...urls: (string | null | undefined)[]): strin
   return urls.find((u): u is string => !!u) ?? null;
 }
 
-/** A frase do rodapé de todo dashboard (painel, link e PDF). Some só com a marca VYZ oculta (Personalizado). */
-export const DASHBOARD_CREDIT = "Dashboard desenvolvido pela Vyzualize";
+// A frase do rodapé de todo dashboard fica no pacote compartilhado: o app mostra a mesma.
+export { DASHBOARD_CREDIT } from "@vyz/shared";

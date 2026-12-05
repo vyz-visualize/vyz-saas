@@ -22,7 +22,7 @@
         "NSHumanReadableCopyright": "© 2026 VYZ Intelligence",
         "CFBundleDevelopmentRegion": "pt-BR"
       },
-      "buildNumber": "13"
+      "buildNumber": "14"
     },
     "locales": {
       "pt-BR": "./locales/pt-BR.json"
@@ -36,7 +36,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.vyz.painel",
-      "versionCode": 13,
+      "versionCode": 14,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE"
