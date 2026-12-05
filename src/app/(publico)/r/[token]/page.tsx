@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,6 +12,7 @@ import { SampleDashboard } from "@/features/dashboards/SampleDashboard";
 import { showsSampleData } from "@/features/dashboards/sample-gate";
 import { anyDashboardTemplate } from "@/features/templates/live";
 import { loadDashboardData } from "@/server/dashboards/real-data";
+import { appPathOf } from "@/features/share/message";
 import { PublicShell, ShareMessage } from "@/features/share/SharedDashboard";
 import { VisitTracker } from "@/features/share/VisitTracker";
 import { openSharedDashboard } from "@/server/share/public";
@@ -78,7 +80,15 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
           dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, settings: { ...d.settings, period, customDays }, metricPrefs: d.metricPrefs, layout: d.layout }}
           brand={{ color: shared.brand.color ?? "", logo: shared.brand.logoUrl ?? undefined, hideVyz: shared.brand.hideVyz }}
           fullScreen
-          footnote={note}
+          footnote={
+            <>
+              <Link href={appPathOf(token)} className="pointer-events-auto font-semibold underline underline-offset-2">
+                Ver no app
+              </Link>
+              {" · "}
+              {note}
+            </>
+          }
           hideSpend={shared.hideSpend}
           initialPage={q.page}
           initialFilters={filters}
