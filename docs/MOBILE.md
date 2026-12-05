@@ -70,6 +70,8 @@ O parceiro compartilha um dashboard e, na mesma tela, gera o login do cliente:
 3. O parceiro manda tudo pelo compartilhar do celular (WhatsApp, e-mail), com o passo a passo.
 4. O cliente baixa o app, entra e, no **primeiro acesso, cria a senha dele** (`screens/NewPassword.tsx`, `POST /api/v1/account/password`). Depois vê só aquele dashboard e os destaques dele.
 
+Pelo site o caminho é outro, sem login criado por ninguém: a mensagem pronta do "Compartilhar dashboard" leva o cliente a `/r/<token>/app`, onde ele entra com a conta dele (Apple, Google ou e-mail) e toca em "Liberar no meu app" (`src/server/share/claim.ts`). É o mesmo registro (`share_links.client_user_id`), então o app mostra o dashboard do mesmo jeito, na visão de cliente. Hoje o app não abre esse link sozinho: o cliente passa pela página, baixa o app e entra com a mesma conta. Abrir direto no app pede links universais (domínio associado no `app.json`, arquivos em `/.well-known` e build novo).
+
 Regras:
 - **Não ocupa usuário do plano e vale em todos os planos.** O cliente não entra em `workspace_members` e não tem política de leitura em nenhuma tabela: o servidor confere o compartilhamento (ativo, não expirado, organização com plano) e lê o dashboard com a chave de serviço, como no link público, respeitando "ocultar o investimento".
 - **Um registro, dois caminhos:** o mesmo `share_links` vale para o link do navegador e para o app. As visitas do app caem em `share_visits` (`src/lib/visit.ts`, `POST /api/v1/dashboards/:id/visit`), então a aba Acessos do site e a aba Clientes do app mostram os dois juntos. Tirar o acesso derruba o link e o app.

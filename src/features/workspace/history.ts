@@ -112,6 +112,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   "report.deleted": "Apagou um relatório agendado",
   "report.scheduled": "Agendou um relatório",
   "share_link.created": "Criou um link de compartilhamento",
+  "share_link.claimed": "Cliente liberou o dashboard no app",
   "share_link.revoked": "Desativou um link de compartilhamento",
   "task.created": "Criou uma tarefa",
   "task.deleted": "Apagou uma tarefa",

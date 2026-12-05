@@ -23,6 +23,8 @@ const EXEMPT: Record<string, string> = {
   "billing/actions.ts:resumeSubscription": "registrado pelo auxiliar de cancelamento",
   // runSync grava sync.finished / sync.failed com quem pediu
   "integrations/actions.ts:resyncAccount": "registrado em sync/run",
+  // ver no app: claimSharedDashboard grava share_link.claimed (com o link e o dashboard)
+  "share/claim-actions.ts:claimShareAccess": "registrado em share/claim",
   // liga/desliga pela ação de Conexões, que grava ad_accounts.selection_changed
   "projects/accounts.ts:setAccountActive": "registrado por setEnabledAccounts",
   "billing/actions.ts:startCheckout": "checkout_sessions auditado; aceite em legal_acceptances",

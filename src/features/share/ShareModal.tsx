@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, ExternalLink, ShieldCheck } from "lucide-react";
+import { Check, Copy, ExternalLink, Link as LinkIcon, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Checkbox, Modal, SelectField, TextField } from "@/components/ui/kit";
@@ -8,9 +8,10 @@ import { btn } from "@/components/ui/styles";
 import { ddmmyyyy } from "@/lib/format";
 import { createShareLink, type CreatedShareLink } from "@/server/share/actions";
 import { EXPIRY_OPTIONS, type ExpiryOption } from "./links";
+import { shareMessage } from "./message";
 
 // rodapé dos modais de compartilhar: o principal por último no código; à direita no computador e, no celular, em cima e na largura toda
-const footer = "flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end max-sm:[&>*]:w-full";
+const footer = "flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end max-sm:[&>*]:w-full";
 const ghost = btn.ghost.replace("h-10 px-3", "h-9 px-3 text-[13.5px]");
 
 export async function copyText(text: string) {
@@ -33,13 +34,15 @@ export async function copyText(text: string) {
  * vez: o VYZ guarda apenas uma impressão dele (para revogar e contar visitas).
  * Um link por pessoa (com o nome dela) diz, na aba Acessos do workspace, quem abriu.
  */
-export function ShareModal({ open, onClose, dashboard }: { open: boolean; onClose: () => void; dashboard: { id: string; name: string; live: boolean } }) {
+export function ShareModal({ open, onClose, dashboard, initialLink = null }: { open: boolean; onClose: () => void; dashboard: { id: string; name: string; live: boolean }; /** Só a bancada usa: abre já com um link gerado. */ initialLink?: CreatedShareLink | null }) {
   const [expires, setExpires] = useState<ExpiryOption>("30");
   const [hideSpend, setHideSpend] = useState(false);
   const [recipient, setRecipient] = useState("");
-  const [link, setLink] = useState<CreatedShareLink | null>(null);
+  const [link, setLink] = useState<CreatedShareLink | null>(initialLink);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // o que foi copiado por último: a mensagem pronta ou só o link
+  const [copied, setCopied] = useState<"message" | "link" | null>(null);
+  const [message, setMessage] = useState(() => (initialLink ? shareMessage({ dashboard: dashboard.name, recipient: initialLink.recipientName, url: initialLink.url, expiresAt: initialLink.expiresAt }) : ""));
   const [pending, start] = useTransition();
 
   function create() {
@@ -48,7 +51,8 @@ export function ShareModal({ open, onClose, dashboard }: { open: boolean; onClos
       const r = await createShareLink({ dashboardId: dashboard.id, expires, hideSpend, recipientName: recipient });
       if (!r.ok) return setError(r.error.message);
       setLink(r.data);
-      setCopied(false);
+      setMessage(shareMessage({ dashboard: dashboard.name, recipient: r.data.recipientName, url: r.data.url, expiresAt: r.data.expiresAt }));
+      setCopied(null);
     });
   }
 
@@ -96,9 +100,22 @@ export function ShareModal({ open, onClose, dashboard }: { open: boolean; onClos
           <div className="space-y-3 rounded-card border border-line bg-card p-4">
             <p className="flex items-start gap-2 text-[13px] leading-snug font-medium text-fg">
               <ShieldCheck size={16} aria-hidden className="mt-px shrink-0 text-accent" />
-              Copie agora: por segurança, o link completo não aparece de novo.
+              Copie agora: por segurança, o link completo não aparece de novo depois de fechar.
             </p>
-            <p className="break-all rounded-control bg-surface-2 px-3 py-2.5 text-[12.5px] leading-relaxed text-fg tnum select-all">{link.url}</p>
+            <label className="block space-y-1.5">
+              <span className="text-[13px] font-medium text-fg">Mensagem pronta para o cliente</span>
+              <textarea
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setCopied(null);
+                }}
+                rows={11}
+                spellCheck={false}
+                className="block w-full resize-y rounded-control border border-line bg-surface-2 px-3 py-2.5 text-[13px] leading-relaxed text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+              <span className="block text-[12.5px] leading-snug text-fg-2">Pode editar antes de copiar. Ela já leva o link e o caminho para o cliente ver no app Vyzualize, entrando com Google, Apple ou e-mail.</span>
+            </label>
             <p className="text-[12.5px] text-fg-2">
               {link.recipientName ? `Para ${link.recipientName} · ` : ""}
               {link.expiresAt ? `Vale até ${ddmmyyyy(new Date(link.expiresAt))}` : "Não expira"}
@@ -120,17 +137,27 @@ export function ShareModal({ open, onClose, dashboard }: { open: boolean; onClos
               </a>
               <button
                 type="button"
-                className={btn.small}
+                className={ghost}
                 onClick={async () => {
                   await copyText(link.url);
-                  setCopied(true);
+                  setCopied("link");
                 }}
               >
-                {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />} {copied ? "Copiado" : "Copiar link"}
+                {copied === "link" ? <Check size={15} aria-hidden /> : <LinkIcon size={15} aria-hidden />} {copied === "link" ? "Link copiado" : "Copiar só o link"}
+              </button>
+              <button
+                type="button"
+                className={btn.small}
+                onClick={async () => {
+                  await copyText(message);
+                  setCopied("message");
+                }}
+              >
+                {copied === "message" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />} {copied === "message" ? "Mensagem copiada" : "Copiar mensagem"}
               </button>
             </div>
             <span className="sr-only" aria-live="polite">
-              {copied ? "Link copiado" : ""}
+              {copied === "message" ? "Mensagem copiada" : copied === "link" ? "Link copiado" : ""}
             </span>
           </div>
         )}
