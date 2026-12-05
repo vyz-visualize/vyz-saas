@@ -19,7 +19,7 @@ export function createHoverIntent({
   delay = HOVER_OPEN_DELAY,
   timers = { set: (run, ms) => setTimeout(run, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) },
 }: {
-  /** Devolve false quando não abriu (tela estreita, sem espaço): nada a fechar depois. */
+  /** Devolve false quando não abriu (celular, janela baixa demais): nada a fechar depois. */
   onOpen: () => boolean | void;
   onClose: () => void;
   delay?: number;

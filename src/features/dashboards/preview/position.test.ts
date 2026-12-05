@@ -3,8 +3,9 @@ import { offsetInBox } from "../layout/useFitHeight";
 import { createHoverIntent } from "./hover";
 import { canHover, placePreview, PREVIEW_POPUP } from "./position";
 
-// O popup da prévia: ao lado do cartão, do lado com mais espaço, sempre dentro da janela; em
-// tela estreita ou de toque não abre; só abre com o mouse parado em cima.
+// O popup da prévia: ao lado do cartão, do lado com mais espaço (sem lado livre, embaixo, em
+// cima ou por cima da lista), sempre dentro da janela; em celular ou tela de toque não abre;
+// só abre com o mouse parado em cima.
 
 const card = (left: number, top: number, width = 360, height = 264) => ({ left, top, right: left + width, bottom: top + height });
 const inside = (p: { left: number; top: number; width: number; height: number }, v: { width: number; height: number }) =>
@@ -52,12 +53,33 @@ describe("posição do popup da prévia", () => {
     expect(p.height).toBeLessThanOrEqual(420 - 2 * PREVIEW_POPUP.margin);
   });
 
-  it("não abre em tela estreita nem quando não sobra espaço para ler", () => {
-    expect(placePreview(card(16, 100, 340), { width: 390, height: 800 })).toBeNull();
-    expect(placePreview(card(300, 100, 400), { width: 1000, height: 800 })).toBeNull();
+  it("sem espaço ao lado, abre embaixo ou em cima do cartão", () => {
     // cartão ocupando a largura toda: não há lado livre
-    expect(placePreview(card(100, 100, 1000), { width: 1200, height: 800 })).toBeNull();
-    // janela baixa demais
+    const v = { width: 1200, height: 800 };
+    const under = placePreview(card(100, 100, 1000), v)!;
+    expect(under.side).toBe("below");
+    expect(under.top).toBe(100 + 264 + PREVIEW_POPUP.gap);
+    expect(inside(under, v)).toBe(true);
+    const over = placePreview(card(100, 500, 1000), v)!;
+    expect(over.side).toBe("above");
+    expect(over.top + over.height).toBe(500 - PREVIEW_POPUP.gap);
+    // notebook com o menu aberto: duas colunas largas, pouco espaço de cada lado
+    const laptop = { width: 1100, height: 700 };
+    const p = placePreview(card(300, 120, 380), laptop)!;
+    expect(p).not.toBeNull();
+    expect(p.width).toBeGreaterThanOrEqual(PREVIEW_POPUP.minWidth);
+    expect(inside(p, laptop)).toBe(true);
+  });
+
+  it("sem espaço em volta do cartão, abre por cima da lista, dentro da janela", () => {
+    const v = { width: 1000, height: 800 };
+    const p = placePreview(card(300, 100, 400, 560), v)!;
+    expect(p.side).toBe("over");
+    expect(inside(p, v)).toBe(true);
+  });
+
+  it("só não abre em tela de celular ou em janela baixa demais para ler", () => {
+    expect(placePreview(card(16, 100, 340), { width: 390, height: 800 })).toBeNull();
     expect(placePreview(card(285, 100), { width: 1440, height: 300 })).toBeNull();
   });
 
@@ -140,7 +162,7 @@ describe("intenção de hover", () => {
     expect(t.log).toEqual(["abre", "fecha", "abre"]);
   });
 
-  it("quando não abriu (tela estreita, sem espaço), não há o que fechar", () => {
+  it("quando não abriu (celular, janela baixa demais), não há o que fechar", () => {
     const t = setup(false);
     t.intent.enter("mouse");
     t.tick();
