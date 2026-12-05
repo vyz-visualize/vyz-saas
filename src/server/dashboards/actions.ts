@@ -4,10 +4,13 @@
 // registrar a exportação. O plano e o papel são conferidos aqui para a mensagem
 // sair cedo e de novo no banco (RLS e gatilhos: limit:dashboards, plan:page,
 // plan:template, plan:white_label, dashboard:source_disabled). Tudo com a
-// sessão de quem pede; nada aqui precisa da chave de serviço.
+// sessão de quem pede; a chave de serviço entra só para o arquivo da logo (copiar ao duplicar,
+// apagar junto com o dashboard).
 
+import { randomBytes } from "node:crypto";
 import { CARD_MAX, cardMetric } from "@/features/analytics/creatives/card-metrics";
 import { withCreativeCards } from "@/features/dashboards/metric-prefs";
+import { dashboardLogoPath, isOwnDashboardLogo } from "@/features/dashboards/logo";
 import { showsSampleData } from "@/features/dashboards/sample-gate";
 import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
@@ -24,7 +27,9 @@ import type { Json } from "@/lib/supabase/database.types";
 import { ACTIVE_PROJECT_COOKIE } from "@/lib/supabase/cookies";
 import { anyDashboardTemplate, usesAccounts } from "@/features/templates/live";
 import { dashboardTag } from "@/server/analytics/queries";
+import { BRAND_BUCKET } from "@/lib/supabase/storage";
 import { authorize } from "@/server/auth/workspace";
+import { createAdminSupabase } from "@/server/supabase/admin";
 import { logActivity } from "@/server/history/log";
 import { appError, toActionError, unwrap, type ActionResult } from "@/server/supabase/errors";
 import { createServerSupabase } from "@/server/supabase/server";
@@ -255,6 +260,17 @@ export async function duplicateDashboard(dashboardId: string): Promise<ActionRes
     if (d.brand && session.access.entitlements?.whiteLabel) {
       unwrap(await db.from("dashboards").update({ brand_color: d.brand.color || null, hide_vyz_brand: d.brand.hideVyz }).eq("id", id));
     }
+    // a logo do dashboard vai junto: um arquivo novo, na pasta da cópia (apagar um não quebra o outro)
+    if (isOwnDashboardLogo(session.workspace.id, d.id, d.logoPath)) {
+      const ext = d.logoPath.slice(d.logoPath.lastIndexOf(".") + 1) as "png" | "jpg" | "webp";
+      const path = dashboardLogoPath(session.workspace.id, id, randomBytes(8).toString("hex"), ext);
+      const copied = await createAdminSupabase({ actorId: session.user.id }).storage.from(BRAND_BUCKET).copy(d.logoPath, path);
+      if (copied.error) console.error("[vyz] copiar logo do dashboard", copied.error.message);
+      else {
+        const saved = await db.from("dashboards").update({ brand_logo_path: path }).eq("id", id);
+        if (saved.error) console.error("[vyz] gravar logo da cópia", saved.error.message);
+      }
+    }
     await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.duplicated", entityType: "dashboard", entityId: id, metadata: { from: d.id } });
   } catch (err) {
     unstable_rethrow(err);
@@ -272,8 +288,14 @@ export async function deleteDashboard(dashboardId: string): Promise<ActionResult
     if (!Id.safeParse(dashboardId).success) throw appError("dashboard:not_found");
     const session = await authorize("member", { access: false });
     const db = await createServerSupabase();
-    const gone = unwrap(await db.from("dashboards").delete().eq("id", dashboardId).eq("workspace_id", session.workspace.id).select("id, name")) ?? [];
+    const gone = unwrap(await db.from("dashboards").delete().eq("id", dashboardId).eq("workspace_id", session.workspace.id).select("id, name, brand_logo_path")) ?? [];
     if (gone.length === 0) throw appError("dashboard:not_found");
+    // a logo dele não serve para mais nada
+    const logo = gone[0].brand_logo_path;
+    if (isOwnDashboardLogo(session.workspace.id, dashboardId, logo)) {
+      const removed = await createAdminSupabase({ actorId: session.user.id }).storage.from(BRAND_BUCKET).remove([logo]);
+      if (removed.error) console.error("[vyz] apagar logo do dashboard", removed.error.message);
+    }
     await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.deleted", entityType: "dashboard", entityId: dashboardId, metadata: { name: gone[0].name } });
     refresh();
     return { ok: true, data: undefined };

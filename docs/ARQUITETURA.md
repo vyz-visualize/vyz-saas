@@ -44,6 +44,8 @@ O VYZ tem dois produtos separados, cada um com 3 planos (Básico, Padrão, Avan�
 
 - Todas as plataformas em todos os planos (sem restrição); as que funcionam hoje estão em `AVAILABLE_PLATFORMS` (`docs/PLATAFORMAS.md`).
 - Logo e cor do workspace em todos os planos; sem a marca VYZ (`whiteLabel`) só no Personalizado.
+- **Logo por dashboard** (todos os planos): cada dashboard pode ter a logo do cliente dele (`dashboards.brand_logo_path`), posta no editor, em "Marca e ajustes" (`server/dashboards/logo-actions.ts`, regras em `features/dashboards/logo.ts`). A logo que aparece é a do dashboard; sem ela, a do workspace; sem ela, a da organização (`pickDashboardLogo`). Vale no painel, no link, no PDF e no app. Duplicar o dashboard copia o arquivo; excluir apaga.
+- **Rodapé do dashboard:** "Dashboard desenvolvido pela Vyzualize" (`DASHBOARD_CREDIT`) no pé de todo dashboard (painel, link e capa do PDF). Some só com a marca VYZ oculta (Personalizado). Na aba encaixada na tela, a grade termina antes para o rodapé caber sem rolagem (`FOOTER_RESERVE` em `DashboardBody.tsx`).
 - O anual é o total do ano (`PLAN_YEAR`); o banco guarda o por mês arredondado e aceita a diferença (`docs/BANCO.md`, "Preço anual").
 - Os planos são os mesmos no app, vendidos pela loja (`docs/MOBILE.md`).
 
@@ -320,6 +322,7 @@ Commits e push sempre pela conta GitHub Vyzualize.
 
 Para quem vende dashboard para cliente (freelancers de BI, agências): a aba **Acessos** de cada workspace (`/painel/workspaces/<id>/acessos`) mostra se o cliente está usando o dash. Vale em todos os planos.
 
+- **Tela toda:** o link (`/r/<token>`) mostra o dashboard de ponta a ponta, encaixado na altura da tela como no painel (`PublicShell` com `bleed` e `DashboardBody` com `fullScreen`), sem margem em volta; a logo vai no topo do dashboard e o aviso de leitura, no rodapé dele. Mensagens de link inválido e modelos antigos (`d.live`) seguem com a página de margem.
 - **Quem é quem:** um link por pessoa. Ao compartilhar, o campo "Para quem é este link?" grava `share_links.recipient_name`; sem nome, o link aparece como "Link …abc123".
 - **Visita:** a página do link (`/r/<token>`) monta `VisitTracker` (`features/share/VisitTracker.tsx`), que manda um sinal para `POST /api/links/visita` ao abrir, ao trocar de tela, a cada 30 s com a aba visível e ao sair (`sendBeacon`). O dashboard avisa a tela aberta por `useWatchPage` (`features/share/page-watch.ts`). O servidor (`server/share/visits.ts`) ignora robôs e prévias de link (WhatsApp, Slack...), limita por IP (`share_ping_ip`) e grava por `record_share_visit`, que confere se o link vale. Uma visita por aba; volta a valer depois de 30 min parada.
 - **Situação:** pela última visita: até 7 dias, usando; até 21, esfriando; depois, parado. Com link e sem visita, nunca abriu. Regras puras em `features/projects/client-activity.ts`; leitura em `server/projects/client-activity.ts` (RLS: cada membro só vê os dashboards que acessa).

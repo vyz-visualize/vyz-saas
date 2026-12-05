@@ -6,6 +6,7 @@ import type { PlatformId } from "@/features/accounts/platforms";
 import { canUse, type Tier } from "@/features/pricing/entitlements";
 import { PAGE_LIBRARY, PAGES } from "@/features/templates/pages";
 import type { DashboardTemplate, PageId } from "@/features/templates/types";
+import { publicAssetUrl } from "@/lib/supabase/storage";
 import { ATTRIBUTIONS, type Dashboard, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
 import { parseLayout, type DashboardLayout } from "./layout/model";
 import { parseMetricPrefs, type MetricPrefs } from "./metric-prefs";
@@ -34,6 +35,8 @@ export type DashboardRow = {
   custom_days: number;
   attribution: string;
   brand_color: string | null;
+  /** Logo deste dashboard (caminho no bucket brand-assets). Todos os planos. */
+  brand_logo_path?: string | null;
   hide_vyz_brand: boolean;
   metric_prefs?: unknown;
   metric_goals?: unknown;
@@ -65,6 +68,10 @@ export type DashboardDetail = Dashboard & {
   metricGoals: MetricGoal[];
   /** Workspace (cliente) do dashboard. */
   projectId?: string | null;
+  /** Logo deste dashboard (endereço público); null = usa a do workspace ou a da organização. */
+  logoUrl?: string | null;
+  /** Caminho da logo no bucket (só o servidor usa: copiar ao duplicar). */
+  logoPath?: string | null;
 };
 
 /** Conta que pode alimentar um dashboard com dados reais (escolha das fontes). */
@@ -112,6 +119,8 @@ export function toDashboard(row: DashboardRow, pages: PageRow[], sources: Source
     layout: parseLayout(row.layout),
     metricGoals: parseMetricGoals(row.metric_goals),
     projectId: row.project_id ?? null,
+    logoUrl: publicAssetUrl(row.brand_logo_path),
+    logoPath: row.brand_logo_path ?? null,
   };
 }
 

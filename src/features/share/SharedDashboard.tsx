@@ -3,15 +3,27 @@
 // expirado ou revogado (sem dizer qual dashboard era).
 
 import type { ReactNode } from "react";
-import { Wordmark } from "@/components/brand/Wordmark";
 import { brandVars } from "@/features/dashboards/brand";
+import { DASHBOARD_CREDIT } from "@/features/dashboards/logo";
 
 export type ShareBrand = { color: string | null; logoUrl: string | null; hideVyz: boolean };
 
-export function PublicShell({ brand, note, children }: { brand?: ShareBrand; note?: string; children: ReactNode }) {
+/**
+ * Moldura do link. `bleed`: o dashboard ocupa a tela toda, de ponta a ponta, e traz a logo e o
+ * rodapé dentro dele (DashboardBody com fullScreen). Sem isso (mensagens e modelos antigos), a
+ * página tem margem, a logo em cima e o rodapé embaixo.
+ */
+export function PublicShell({ brand, note, bleed, children }: { brand?: ShareBrand; note?: string; bleed?: boolean; children: ReactNode }) {
+  if (bleed) {
+    return (
+      <div data-public-screen style={brandVars(brand?.color)} className="min-h-dvh bg-bg text-fg">
+        <main>{children}</main>
+      </div>
+    );
+  }
   return (
     <div style={brandVars(brand?.color)} className="min-h-dvh bg-bg text-fg">
-      <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
+      <div className="px-4 py-6 sm:px-6">
         {brand?.logoUrl && (
           <div className="mb-5">
             {/* eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre */}
@@ -21,11 +33,7 @@ export function PublicShell({ brand, note, children }: { brand?: ShareBrand; not
         <main>{children}</main>
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[12px] text-fg-2">
           <span>{note ?? "Somente leitura"}</span>
-          {!brand?.hideVyz && (
-            <span className="flex items-center gap-2">
-              Feito com <Wordmark className="w-10 text-accent" />
-            </span>
-          )}
+          {!brand?.hideVyz && <span>{DASHBOARD_CREDIT}</span>}
         </footer>
       </div>
     </div>
@@ -48,7 +56,7 @@ export function ShareMessage({ kind }: { kind: ShareProblem }) {
   const m = MESSAGES[kind];
   return (
     <PublicShell>
-      <div className="rounded-card border border-dashed border-line px-6 py-14 text-center">
+      <div className="mx-auto max-w-[1280px] rounded-card border border-dashed border-line px-6 py-14 text-center">
         <h1 className="title text-2xl">{m.title}</h1>
         <p className="mx-auto mt-2 max-w-md text-fg-2">{m.text}</p>
       </div>

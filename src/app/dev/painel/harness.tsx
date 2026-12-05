@@ -10,7 +10,8 @@ import type { AdminUserRow } from "@/features/admin/users";
 import { UsersManager } from "@/features/admin/UsersManager";
 import { DEFAULT_SETTINGS } from "@/features/dashboards/data";
 import { DashboardsList } from "@/features/dashboards/DashboardsList";
-import type { DashboardListItem } from "@/features/dashboards/model";
+import { DashboardEditor } from "@/features/dashboards/editor/DashboardEditor";
+import type { DashboardDetail, DashboardListItem } from "@/features/dashboards/model";
 import { ENTITLEMENTS, TIER_LABEL, type Tier } from "@/features/pricing/entitlements";
 import { PLAN_PROJECTS } from "@/features/pricing/pricing";
 import { ProjectsPage } from "@/features/projects/ProjectsPage";
@@ -159,7 +160,7 @@ const REPORT: AdminReport = {
 
 const USERS: AdminUserRow[] = [
   { id: "a1", email: "ana@lojaaurora.com.br", name: "Ana Prado", createdAt: day(120), lastSignInAt: day(0), signIns: 84, banned: false, workspace: { id: "w1", name: "Loja Aurora", role: "owner" }, plan: { id: "avancado", tier: "avancado", status: "active", provider: "stripe", periodEnd: day(-140), courtesy: false }, openCheckout: null },
-  { id: "a2", email: "bruno@clinicasol.com", name: "Bruno Lima", createdAt: day(60), lastSignInAt: day(1), signIns: 31, banned: false, workspace: { id: "w2", name: "Clínica Sol", role: "owner" }, plan: { id: "pro", tier: "pro", status: "active", provider: "cortesia", periodEnd: day(-300), courtesy: true }, openCheckout: null },
+  { id: "a2", email: "bruno@clinicasol.com", name: "Bruno Lima", createdAt: day(60), lastSignInAt: day(1), signIns: 31, banned: false, workspace: { id: "w2", name: "Clínica Sol", role: "owner" }, otherOrgs: [{ id: "w9", name: "Clínica Sol Teste", planId: "base" }], plan: { id: "pro", tier: "pro", status: "active", provider: "cortesia", periodEnd: day(-300), courtesy: true }, openCheckout: null },
   { id: "a3", email: "carla.souza.marketing@imobiliariavistadoparque.com.br", name: "Carla Souza", createdAt: day(14), lastSignInAt: day(6), signIns: 4, banned: false, workspace: null, plan: null, openCheckout: { id: "c1", planId: "pro", createdAt: day(13) } },
   { id: "a4", email: "diego@agencia.dev", name: null, createdAt: day(9), lastSignInAt: null, signIns: 0, banned: false, workspace: null, plan: null, openCheckout: null },
   { id: "a5", email: "eva@exemplo.com", name: "Eva Martins", createdAt: day(200), lastSignInAt: day(90), signIns: 12, banned: true, workspace: { id: "w5", name: "Estúdio Eva", role: "owner" }, plan: null, openCheckout: null },
@@ -257,6 +258,22 @@ const SCREENS: Record<string, Screen> = {
   dashboard: { path: "/painel/dashboards/d1", node: () => <DataHarness /> },
   interno: { path: "/painel/interno", node: () => <AdminDashboard report={REPORT} /> },
   usuarios: { path: "/painel/interno/usuarios", node: () => <UsersManager users={USERS} /> },
+  // editor do dashboard (aba "Marca e ajustes": logo do cliente por dashboard); salvar não funciona sem banco
+  editor: {
+    path: "/painel/dashboards/d1/editar",
+    node: (tier) => (
+      <DashboardEditor
+        dashboard={{ ...DASHBOARDS[0], accounts: {}, margin: null, metricPrefs: {}, layout: {}, metricGoals: [], logoUrl: null } as DashboardDetail}
+        sources={[]}
+        tier={tier}
+        pagesTier={tier}
+        whiteLabel={false}
+        canArrange={tier === "avancado"}
+        workspaceBrand={{ color: "#4B5320", logoUrl: null, hideVyz: false, canEdit: true }}
+        preview={{}}
+      />
+    ),
+  },
 };
 
 export function PanelHarness() {

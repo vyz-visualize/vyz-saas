@@ -75,6 +75,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 | `plan_projects` | `plan_entitlements.max_projects` | limite de workspaces por plano (Básico 3, Padrão 5, Avançado e Personalizado ilimitados) |
 | `share_visits` | `share_links.recipient_name`, `share_visits`; função `record_share_visit` | acessos do cliente: para quem é cada link e cada visita (aba Acessos) |
 | `client_app_access` | `share_links.client_user_id`, `client_email`, `client_notified_on`; `notification_preferences`; função `claim_share_visit_notice` | login do cliente no app (o mesmo compartilhamento vale para o link e para o app, sem ocupar usuário do plano), preferências de push por pessoa e o aviso "cliente abriu" uma vez por dia (`docs/MOBILE.md`) |
+| `dashboard_logo_all_plans` | `dashboards.brand_logo_path` (gatilho `enforce_dashboard_rules`) | logo do cliente por dashboard em todos os planos, só na pasta `<organização>/dashboards/<id>/` do bucket `brand-assets`; cor própria e ocultar a marca VYZ continuam no Personalizado |
 | `annual_exact_total` | (função `fulfill_checkout`) | anual com o total exato do ano (ver "Preço anual" abaixo) |
 | `free_trial` | `billing_provider` + `trial`; `workspace_access.is_trial` e `trial_ended`; função `start_free_trial` | conta grátis com teste de 7 dias (ver "Teste grátis" abaixo) |
 
@@ -97,7 +98,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 
 - assinatura ativa para criar dashboards, LPs, links, relatórios e exportações e para ativar contas;
 - quantidade: dashboards (`max_dashboards`: Básico 3, Padrão 10, Avançado 40, Personalizado 100), LPs publicadas (`max_landing_pages`: 1, 3, 10 e 10), usuários (`max_members`, membros + convites pendentes: Básico 1; nos outros, 1000 = ilimitado), workspaces (`max_projects`: Básico 3, Padrão 5, nulo = ilimitado no Avançado e no Personalizado; com número, vale o menor entre ele e `subscriptions.accounts_quantity`) e contas da mesma plataforma em cada workspace (`max_accounts_per_platform`: 1, 3, 3 e 10). Os valores vêm do código (`src/features/pricing/entitlements.ts` e `pricing.ts`) pelo `npm run db:catalog`;
-- plano mínimo de template e de página, e marca própria (sem a marca VYZ) só com `white_label` (Personalizado). Plataformas não têm plano mínimo: todas são do Básico.
+- plano mínimo de template e de página, e marca própria (sem a marca VYZ) só com `white_label` (Personalizado). Plataformas não têm plano mínimo: todas são do Básico. A logo do dashboard (`brand_logo_path`) não tem plano mínimo.
 
 ### Preço anual
 

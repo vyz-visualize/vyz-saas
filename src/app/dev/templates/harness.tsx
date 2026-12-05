@@ -11,6 +11,8 @@
 //     &pagina=visao-geral                      aba aberta
 //     &ocultar=1                               investimento oculto (como no link compartilhado)
 //     &barra=0                                 sem a barra da bancada (nem no hover)
+//     &link=1                                  como no link compartilhado (/r/<token>): tela toda, sem o painel
+//     &logo=1                                  com a logo do cliente no dashboard
 //
 // A tela é a do cliente: o dashboard de verdade (DashboardBody) dentro da mesma moldura
 // da página real do painel (FocusShell), com as mesmas margens e o mesmo encaixe na
@@ -27,6 +29,7 @@ import { DEFAULT_SETTINGS } from "@/features/dashboards/data";
 import { canArrangeLayout } from "@/features/dashboards/layout/model";
 import { ENTITLEMENTS, TIER_LABEL, type Tier } from "@/features/pricing/entitlements";
 import { askLayout } from "@/server/dashboards/ask";
+import { PublicShell } from "@/features/share/SharedDashboard";
 import { FocusShell } from "@/features/workspace/AppShell";
 import type { WorkspaceSession } from "@/features/workspace/session";
 import { WorkspaceProvider } from "@/features/workspace/WorkspaceProvider";
@@ -39,6 +42,8 @@ import type { PageId } from "@/features/templates/types";
 const ok = async () => ({ ok: true as const, data: undefined });
 const ACCOUNTS = ["meta", "google", "ga4", "instagram", "facebook"] as const;
 const PLANS: Exclude<Tier, "personalizado">[] = ["base", "pro", "avancado"];
+/** Logo de mentira (só para ver onde ela entra). */
+const BENCH_LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40"><rect width="150" height="40" rx="8" fill="#1f6f4a"/><text x="75" y="26" text-anchor="middle" font-family="Arial" font-weight="700" font-size="16" fill="#fff">Loja Verde</text></svg>')}`;
 const list = (v: string | null, fallback: string) => (v ?? fallback).split(",").filter(Boolean);
 
 export function TemplatesBench() {
@@ -55,6 +60,8 @@ export function TemplatesBench() {
   const plan = (PLANS.find((p) => p === q.get("plano")) ?? "avancado") as Exclude<Tier, "personalizado">;
   const hideSpend = q.get("ocultar") === "1";
   const showBar = q.get("barra") !== "0";
+  const asLink = q.get("link") === "1";
+  const withLogo = q.get("logo") === "1";
   const pages = useMemo(() => composePages(accounts, features), [accounts, features]);
   const page = (pages.includes(q.get("pagina") as PageId) ? q.get("pagina") : pages[0]) as PageId;
   const t = dashboardTemplate(composedId(visual, objective));
@@ -68,7 +75,7 @@ export function TemplatesBench() {
   };
   const toggle = (key: string, current: string[], item: string) => set(key, (current.includes(item) ? current.filter((x) => x !== item) : [...current, item]).join(","));
 
-  const spec = { templateId: t?.id ?? "", name: t?.name ?? "", client: "Loja Verde", pages, settings: DEFAULT_SETTINGS };
+  const spec = { templateId: t?.id ?? "", name: t?.name ?? "", client: "Loja Verde", pages, settings: DEFAULT_SETTINGS, brand: { color: "", logo: withLogo ? BENCH_LOGO : undefined, hideVyz: q.get("semvyz") === "1" } };
   const creatives = useMemo(
     () => (t ? sampleCreatives(t, { name: spec.name, client: spec.client, settings: DEFAULT_SETTINGS }, pages, { tier: plan, tab: q.get("aba") === "comparativo" ? "comparativo" : "galeria" }, { period: "30d", customDays: 30, hideSpend }) : undefined),
     [t, spec.name, spec.client, pages, plan, q, hideSpend],
@@ -121,6 +128,12 @@ export function TemplatesBench() {
           <Chip on={hideSpend} onClick={() => set("ocultar", hideSpend ? null : "1")}>
             Investimento oculto
           </Chip>
+          <Chip on={asLink} onClick={() => set("link", asLink ? null : "1")}>
+            Link compartilhado
+          </Chip>
+          <Chip on={withLogo} onClick={() => set("logo", withLogo ? null : "1")}>
+            Logo do cliente
+          </Chip>
           <ThemeToggle />
         </Group>
       </div>
@@ -129,6 +142,26 @@ export function TemplatesBench() {
         {isDraft ? " · RASCUNHO: não aparece na galeria nem no banco" : ""} · abas: {pages.map((p) => PAGES[p]?.name ?? p).join(", ")} · salvar fica só nesta aba do navegador
       </p>
     </div>
+  );
+
+  const body = t ? (
+    <DashboardBody
+      // remonta ao trocar de modelo, contas ou plano: o estado do Personalizar começa do zero
+      key={`${t.id}|${pages.join()}|${plan}|${hideSpend}|${asLink}`}
+      spec={spec}
+      hideSpend={hideSpend}
+      initialPage={page}
+      customizeId={asLink ? undefined : "00000000-0000-0000-0000-000000000000"}
+      saveMetrics={ok}
+      saveCards={ok}
+      saveLayout={ok}
+      askLayout={askLayout}
+      canArrange={!asLink && canArrangeLayout(plan)}
+      creatives={creatives}
+      {...(asLink ? { fullScreen: true, footnote: "Somente leitura · link válido até 31/12/2026" } : { backHref: "/dev/templates" })}
+    />
+  ) : (
+    <p className="text-fg-2">Esse visual não tem modelo para o objetivo escolhido.</p>
   );
 
   return (
@@ -141,28 +174,8 @@ export function TemplatesBench() {
             <span className="pointer-events-none absolute top-0 left-1/2 h-1 w-16 -translate-x-1/2 rounded-b-full bg-accent/60 group-hover:opacity-0" aria-hidden />
           </div>
         )}
-        {/* a mesma moldura da página real do dashboard (/painel/dashboards/[id]): margens, largura e encaixe na tela */}
-        <FocusShell>
-          {t ? (
-            <DashboardBody
-              // remonta ao trocar de modelo, contas ou plano: o estado do Personalizar começa do zero
-              key={`${t.id}|${pages.join()}|${plan}|${hideSpend}`}
-              spec={spec}
-              hideSpend={hideSpend}
-              initialPage={page}
-              customizeId="00000000-0000-0000-0000-000000000000"
-              saveMetrics={ok}
-              saveCards={ok}
-              saveLayout={ok}
-              askLayout={askLayout}
-              canArrange={canArrangeLayout(plan)}
-              creatives={creatives}
-              backHref="/dev/templates"
-            />
-          ) : (
-            <p className="text-fg-2">Esse visual não tem modelo para o objetivo escolhido.</p>
-          )}
-        </FocusShell>
+        {/* a mesma moldura da página real do dashboard (/painel/dashboards/[id]) ou a do link compartilhado (/r/<token>) */}
+        {asLink ? <PublicShell bleed>{body}</PublicShell> : <FocusShell>{body}</FocusShell>}
       </TooltipProvider>
     </WorkspaceProvider>
   );
