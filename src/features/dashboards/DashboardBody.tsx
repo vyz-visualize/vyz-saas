@@ -70,8 +70,12 @@ import { PageView } from "./widgets/PageView";
 import { makeContext } from "./widgets/Widgets";
 import type { MetricGoal } from "./goals";
 import { useWatchPage } from "@/features/share/page-watch";
+import { DASHBOARD_CREDIT } from "./logo";
 
 export type DashboardSpec = { templateId: string; name: string; client: string; pages: PageId[]; settings: DashboardSettings; brand?: Brand; metricPrefs?: MetricPrefs; layout?: DashboardLayout; metricGoals?: readonly MetricGoal[]; /** Capa salva (visuais com capa): imagem e endereço. */ cover?: unknown };
+
+/** Altura que o rodapé pede no encaixe: a linha dele (18) e o respiro acima (16, o mesmo entre os blocos). A grade termina antes. */
+const FOOTER_RESERVE = 34;
 
 /** Variáveis de cor da marca própria (Personalizado), iguais nos dois modos. */
 export function brandStyle(brand?: Brand): CSSProperties | undefined {
@@ -135,6 +139,10 @@ type BodyProps = {
   onFilterNavigate?: (search: string) => void;
   /** No painel: para onde o voltar leva. Com ele, o modelo com visual próprio toma a tela toda (de ponta a ponta) e traz o voltar no topo dele. */
   backHref?: string;
+  /** Link público: o dashboard ocupa a tela toda (como no painel), sem o voltar. */
+  fullScreen?: boolean;
+  /** Texto à esquerda do rodapé (o aviso de só leitura do link público). */
+  footnote?: ReactNode;
   /** Visuais com capa: como gravar a imagem, o endereço e a planilha do lançamento. Sem isso, as mudanças valem só nesta aba. */
   coverHost?: CoverHost;
 };
@@ -153,7 +161,7 @@ export function sampleLayout(layout: PageLayout, visible: readonly string[]): Pa
 }
 
 /** Cabeçalho, abas, período e a página ativa. Mesmo miolo no painel e no link público. */
-export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, coverHost }: BodyProps) {
+export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // as abas na tela: as do dashboard e as que o visual desenha (Pulso: Ações de hoje)
   const [page, setPage] = useState<PageId>(() => {
@@ -481,7 +489,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   );
   // Na tela do dashboard do painel, cada aba se encaixa na altura do monitor (16:9, sem rolar a página):
   // o topo fica enxuto (título, abas e controles em menos linhas) e as ações vão para a barra do topo.
-  const fit = !!backHref;
+  // No link público (fullScreen) vale o mesmo encaixe, sem o voltar.
+  const fit = !!backHref || !!fullScreen;
   // Visual com moldura própria (Lavanda, Pulso, Monocromo, Noturno, Areia): a tela mostra só
   // o dashboard no modelo escolhido. O cabeçalho padrão some; os controles entram no topo do
   // visual, com a paleta dele, e todas as abas ficam dentro da moldura.
@@ -508,7 +517,11 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   );
   // No painel, esse visual é a tela: vai de ponta a ponta, sem a barra padrão. A barra do topo
   // (voltar e as ações: editar, compartilhar, exportar) entra nele, nas cores dele.
-  const screen = framed && !!backHref;
+  const screen = framed && fit;
+  // Rodapé de todo dashboard: o aviso do link (quando há) e "Dashboard desenvolvido pela Vyzualize"
+  // (some só com a marca VYZ oculta, no Personalizado). No encaixe, a grade termina antes dele.
+  const credit = !spec.brand?.hideVyz;
+  const hasFooter = !printing && (credit || !!footnote);
   const skinControls = framed ? (
     <div className="flex flex-wrap items-end gap-2">
       <div inert={editing || undefined} className={`contents ${editing ? "[&>*]:opacity-50" : ""}`}>
@@ -530,7 +543,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   // as ações medem a largura do espaço delas ([data-actions-slot]) para decidir o que cabe
   const skinBar = screen ? (
     <>
-      {!presenting && (
+      {!presenting && backHref && (
       <Link
         href={backHref}
         className="-ml-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control px-2 text-[13.5px] font-medium text-fg-2 outline-none transition-colors hover:bg-accent-soft hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
@@ -538,6 +551,11 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         <ArrowLeft size={16} aria-hidden />
         Dashboards
       </Link>
+      )}
+      {/* a logo do cliente (do dashboard, do workspace ou da empresa) no topo do visual */}
+      {spec.brand?.logo && (
+        // eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre
+        <img src={spec.brand.logo} alt="Logo" className="h-8 w-auto max-w-[150px] shrink-0 object-contain" />
       )}
       {/* período, comparar e personalizar na mesma barra (uma linha a menos em cima dos blocos); no estreito descem para a linha de baixo */}
       <div className="order-last w-full @[1150px]:order-none @[1150px]:ml-1 @[1150px]:w-auto">{skinControls}</div>
@@ -555,7 +573,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   ) : undefined;
   // o miolo das abas que o visual não desenha: os blocos padrão (dentro da moldura, ganham a paleta dele)
   const pageContent =
-    sourcePage(active, !!backHref && !printing) ?? (active === "criativos" && creatives ? (
+    sourcePage(active, fit && !printing) ?? (active === "criativos" && creatives ? (
       // Criativos rola (a galeria é longa): a única aba fora do encaixe na tela
       <div className="space-y-2">
         <PageView layout={{ ...layoutOf(active), widgets: [] }} ctx={creativesCtx} kpiEdit={metrics.edit} extraCards={extrasOf(active)} />
@@ -578,10 +596,10 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       data-skin-screen={screen ? "" : undefined}
       data-presenting={presenting ? "" : undefined}
       data-metric-editing={editing ? edit.section : undefined}
-      data-fit-reserve={edit.previewing ? 64 : undefined}
+      data-fit-reserve={(edit.previewing ? 64 : 0) + (hasFooter && fit ? FOOTER_RESERVE : 0) || undefined}
       // apresentação: o dashboard cobre a tela (e entra em tela cheia, onde o navegador deixa); rola por dentro
       // editor aberto: no computador ele fica na lateral e o dashboard estreita ao lado (não fica por baixo); abaixo disso, a faixa do rodapé
-      className={presenting ? presentingClass(framed) : editing ? (edit.collapsed ? EDITING_PAD_COLLAPSED : EDITING_PAD) : edit.previewing ? "pb-20" : ""}
+      className={presenting ? presentingClass(framed) : `${screen ? "relative " : ""}${editing ? (edit.collapsed ? EDITING_PAD_COLLAPSED : EDITING_PAD) : edit.previewing ? "pb-20" : ""}`}
     >
     {/* o espaçamento vale só entre as partes visíveis: a bandeja e o aviso (abaixo) não empurram a página */}
     <div className={screen ? "" : "space-y-4"}>
@@ -694,6 +712,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
                 <span className="font-semibold">{chips.map((c) => c.text).join(" · ")}</span>
               </p>
             )}
+            {credit && <p className="mt-6 text-[12px] text-fg-2">{DASHBOARD_CREDIT}</p>}
           </section>
           {tabs.map((p) => (
             <section key={p} className="print-page">
@@ -721,6 +740,20 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
             </section>
           ))}
         </div>
+      )}
+      {/* rodapé: no visual que toma a tela, por cima do respiro de baixo dele (a cor inverte a do fundo, claro ou escuro); nos outros, no fim da página */}
+      {hasFooter && !(framed && presenting) && (
+        <footer
+          data-dashboard-footer
+          className={
+            screen
+              ? "pointer-events-none absolute inset-x-0 bottom-0 flex h-11 items-center justify-between gap-4 px-5 text-[11.5px] text-white opacity-60 mix-blend-difference print:hidden sm:px-7"
+              : "flex h-[18px] items-center justify-between gap-4 overflow-hidden text-[11.5px] leading-[18px] text-fg-2 print:hidden"
+          }
+        >
+          <span className="min-w-0 truncate">{footnote}</span>
+          {credit && <span className="shrink-0">{DASHBOARD_CREDIT}</span>}
+        </footer>
       )}
     </div>
       {presenting && <PresenterBar pages={tabs} page={active} setPage={setPage} name={(p) => PAGES[p].name} onStop={stopPresenting} />}

@@ -14,6 +14,7 @@ import { brandVars } from "@/features/dashboards/brand";
 import { DashboardActions } from "@/features/dashboards/DashboardActions";
 import { periodFromQuery } from "@/features/dashboards/model";
 import { BrandMark } from "@/features/dashboards/DashboardBody";
+import { DASHBOARD_CREDIT, pickDashboardLogo } from "@/features/dashboards/logo";
 import { PeriodNav } from "@/features/dashboards/PeriodNav";
 import { SampleDashboard } from "@/features/dashboards/SampleDashboard";
 import { DashboardSkeleton } from "@/features/dashboards/BuildingDashboard";
@@ -89,9 +90,9 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   const whiteLabel = !!session.access.entitlements?.whiteLabel;
   // logo e cor da empresa em todos os planos; cor própria por dashboard e "ocultar VYZ" só no Personalizado
   const color = (whiteLabel && d.brand?.color) || ws.brandColor || null;
-  // a logo do workspace (cliente) do dashboard, quando tem, no lugar da logo da organização
+  // a logo: a do próprio dashboard, senão a do workspace (cliente) dele, senão a da organização
   const clientLogo = (d.projectId && session.projects?.find((p) => p.id === d.projectId)?.logoUrl) || null;
-  const brand = { color: color ?? "", logo: clientLogo ?? ws.brandLogoUrl ?? undefined, hideVyz: whiteLabel && (ws.hideVyzBrand || !!d.brand?.hideVyz) };
+  const brand = { color: color ?? "", logo: pickDashboardLogo(d.logoUrl, clientLogo, ws.brandLogoUrl) ?? undefined, hideVyz: whiteLabel && (ws.hideVyzBrand || !!d.brand?.hideVyz) };
   const q = parseCreativesQuery(query);
   const access = { tier: session.access.tier, tab: q.tab, ads: q.ads, upsell: true };
   const actions = canEdit ? <DashboardActions dashboard={{ id: d.id, name: d.name, live: d.live }} period={period} pages={d.pages.length} editInPlace /> : undefined;
@@ -120,6 +121,8 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
             autoRefresh
           />
         </Suspense>
+        {/* o rodapé de todo dashboard (some só com a marca VYZ oculta, no Personalizado) */}
+        {!brand.hideVyz && <p className="mt-4 text-right text-[11.5px] text-fg-2 print:hidden">{DASHBOARD_CREDIT}</p>}
         {upsell}
         {tour && <DashboardTour />}
       </div>

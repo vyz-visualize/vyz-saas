@@ -45,6 +45,10 @@ type Props = {
   initialFilters?: DashFilters;
   /** No painel: para onde o voltar leva (o modelo com visual próprio toma a tela toda e traz o voltar nele). */
   backHref?: string;
+  /** Link público: o dashboard ocupa a tela toda, sem o voltar. */
+  fullScreen?: boolean;
+  /** Texto à esquerda do rodapé (o aviso de só leitura do link público). */
+  footnote?: ReactNode;
   /** Dados reais das contas ligadas: trocar o período navega e o servidor lê de novo. */
   realData?: Dataset;
   /** GA4 e orgânico reais (modelos novos). */
@@ -63,7 +67,7 @@ type Props = {
   coverData?: CoverData;
 };
 
-export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, extraMetrics, initialPage, initialFilters, backHref, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
+export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -136,6 +140,8 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       initialPage={initialPage}
       initialFilters={initialFilters}
       backHref={backHref}
+      fullScreen={fullScreen}
+      footnote={footnote}
       coverHost={coverHost}
       onFilterNavigate={creatives || extraMetrics?.length || realData ? (search) => router.replace(`${pathname}${search}`, { scroll: false }) : undefined}
       onPeriodChange={

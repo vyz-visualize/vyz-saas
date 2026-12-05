@@ -44,6 +44,16 @@ function Avatar({ u }: { u: AdminUserRow }) {
   );
 }
 
+/** Quem é dono de mais de uma organização: o plano é de cada uma, então a linha mostra as outras também. */
+function OtherOrgs({ u }: { u: AdminUserRow }) {
+  if (!u.otherOrgs?.length) return null;
+  return (
+    <p className="mt-1 text-[12px] text-fg-2">
+      {u.otherOrgs.map((o) => `${o.name || "outra organização"}: ${o.planId ? planLabel(o.planId) : "sem plano"}`).join(" · ")}
+    </p>
+  );
+}
+
 function PlanCell({ u }: { u: AdminUserRow }) {
   if (u.plan)
     return (
@@ -55,10 +65,16 @@ function PlanCell({ u }: { u: AdminUserRow }) {
         <p className="text-[12px] whitespace-nowrap text-fg-2">
           {u.plan.provider} · até {dt(u.plan.periodEnd)}
         </p>
+        <OtherOrgs u={u} />
       </>
     );
   if (u.openCheckout) return <p className="text-[12.5px] text-fg-2">escolheu {u.openCheckout.planId ? planLabel(u.openCheckout.planId) : "pedido"}</p>;
-  return <span className="text-fg-2">Sem plano</span>;
+  return (
+    <>
+      <span className="text-fg-2">Sem plano</span>
+      <OtherOrgs u={u} />
+    </>
+  );
 }
 
 /** Ações de uma pessoa: Dar plano à vista e o resto no menu. */
@@ -326,8 +342,8 @@ function GrantDialog({ user, onClose, onDone }: { user: AdminUserRow; onClose: (
   const [pending, start] = useTransition();
   const note = user.workspace
     ? user.plan
-      ? `Troca o plano atual (${planLabel(user.plan.id)}) pela cortesia.`
-      : "Cria a assinatura de cortesia na organização da pessoa."
+      ? `Troca o plano atual (${planLabel(user.plan.id)}) pela cortesia.${user.otherOrgs?.length ? " Vale para todas as organizações de que a pessoa é dona." : ""}`
+      : `Cria a assinatura de cortesia ${user.otherOrgs?.length ? "em todas as organizações de que a pessoa é dona" : "na organização da pessoa"}.`
     : user.openCheckout
       ? "A pessoa parou no pagamento: o pedido dela é concluído como cortesia (sem cobrança) e a organização é criada."
       : "A pessoa ainda não tem workspace: ele é criado agora, com a cortesia, e ela passa pelas boas-vindas no próximo login.";

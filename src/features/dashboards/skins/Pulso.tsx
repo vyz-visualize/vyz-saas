@@ -219,7 +219,7 @@ export function PulsoSkin({
         <div className={`flex min-w-0 gap-5 p-4 @[700px]:p-5 ${screen ? "pb-[var(--screen-pb,7rem)] @[700px]:pb-[var(--screen-pb,7rem)]" : ""}`}>
           {/* barra lateral: uma aba por página, com ícone e nome; com muitas, a lista rola dentro da barra.
               Na tela do dashboard fica no meio da altura da tela (uma coluna fixa da altura da tela, centralizada) */}
-          <div className={screen ? "sticky top-0 hidden h-[calc(100dvh-5rem)] w-[88px] shrink-0 items-center self-start @[700px]:flex" : "contents"}>
+          <div className={screen ? "sticky top-0 hidden h-[calc(100dvh-5.25rem)] w-[88px] shrink-0 items-center self-start @[700px]:flex" : "contents"}>
           <aside
             className={`hidden w-[88px] shrink-0 flex-col items-center gap-2 rounded-[26px] py-4 text-white @[700px]:flex ${screen ? "max-h-full" : "sticky top-4 max-h-[calc(100dvh-2rem)] self-start"}`}
             style={{ background: C.side }}

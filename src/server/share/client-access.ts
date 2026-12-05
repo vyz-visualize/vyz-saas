@@ -82,7 +82,7 @@ export async function sharedDashboardsFor(userId: string): Promise<SharedDashboa
   const [dashboards, workspaces, access] = await Promise.all([
     admin
       .from("dashboards")
-      .select("id, name, client_name, project_id, brand_color, hide_vyz_brand")
+      .select("id, name, client_name, project_id, brand_color, brand_logo_path, hide_vyz_brand")
       .in(
         "id",
         grants.map((g) => g.dashboard_id),
@@ -100,7 +100,7 @@ export async function sharedDashboardsFor(userId: string): Promise<SharedDashboa
     const a = access?.find((x) => x.workspace_id === g.workspace_id);
     const whiteLabel = !!a?.white_label;
     const project = projects.find((p) => p.id === d.project_id);
-    // mesma regra do link público: logo do cliente no lugar da logo da organização; cor só deste dashboard e esconder a VYZ, no Personalizado
+    // mesma regra do link público: logo do dashboard, senão a do cliente, senão a da organização; cor só deste dashboard e esconder a VYZ, no Personalizado
     return [
       {
         accessId: g.id,
@@ -108,7 +108,7 @@ export async function sharedDashboardsFor(userId: string): Promise<SharedDashboa
         name: d.name,
         clientName: d.client_name,
         sharedBy: w.name,
-        brand: { color: (whiteLabel && d.brand_color) || w.brand_color || null, logoUrl: publicAssetUrl(project?.logo_path || w.brand_logo_path), hideVyz: !!a?.hide_vyz_brand_effective || (whiteLabel && !!d.hide_vyz_brand) },
+        brand: { color: (whiteLabel && d.brand_color) || w.brand_color || null, logoUrl: publicAssetUrl(d.brand_logo_path || project?.logo_path || w.brand_logo_path), hideVyz: !!a?.hide_vyz_brand_effective || (whiteLabel && !!d.hide_vyz_brand) },
         hideSpend: g.hide_spend,
       },
     ];

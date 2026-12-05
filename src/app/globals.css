@@ -1112,6 +1112,15 @@ details.lines summary::-webkit-details-marker {
 [data-fit-on] {
   --fit-cap: 72px;
 }
+/* Link público de tela toda ([data-public-screen], PublicShell): o visual com moldura vai de ponta
+   a ponta, como no painel, e no encaixe o respiro de baixo dele encolhe do mesmo jeito; o visual
+   padrão ganha a margem que a moldura do painel dava. */
+[data-public-screen]:has([data-fit-on]) {
+  --screen-pb: 16px;
+}
+[data-public-screen] > main:not(:has([data-skin-screen])) {
+  padding: 16px;
+}
 /* o que vem depois do dashboard (vitrine das abas do plano) recupera o respiro */
 .shell-content:has([data-skin-screen]) .focus-extra:not(:empty) {
   padding: 24px 16px 112px;

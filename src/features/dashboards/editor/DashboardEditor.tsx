@@ -24,6 +24,7 @@ import { anyDashboardTemplate, REAL_DATA_PLATFORMS, usesAccounts } from "@/featu
 import { PAGES } from "@/features/templates/pages";
 import { saveDashboardLayout, saveDashboardMetricPrefs, updateDashboard } from "@/server/dashboards/actions";
 import { askLayout } from "@/server/dashboards/ask";
+import { removeDashboardLogo, uploadDashboardLogo } from "@/server/dashboards/logo-actions";
 import { removeBrandLogo, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
 import { DashboardBody } from "../DashboardBody";
 import { pageLayout } from "../data";
@@ -77,6 +78,10 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
   const [tab, setTab] = useState<TabId>(t && usesAccounts(t) ? "contas" : "paginas");
   const [color, setColor] = useState(workspaceBrand.color);
   const [logo, setLogo] = useState<string | null>(workspaceBrand.logoUrl);
+  // a logo só deste dashboard (a do cliente): grava na hora, como as outras logos
+  const [dashLogo, setDashLogo] = useState<string | null>(dashboard.logoUrl ?? null);
+  const [dashLogoError, setDashLogoError] = useState<string | null>(null);
+  const [dashLogoBusy, startDashLogo] = useTransition();
   const [brandError, setBrandError] = useState<string | null>(null);
   const [brandBusy, startBrand] = useTransition();
   const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
@@ -158,6 +163,26 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     });
   }
 
+  function sendDashLogo(file: File) {
+    setDashLogoError(null);
+    const fd = new FormData();
+    fd.set("dashboardId", dashboard.id);
+    fd.set("logo", file);
+    startDashLogo(async () => {
+      const r = await uploadDashboardLogo(fd);
+      if (r.ok) setDashLogo(r.data.url);
+      else setDashLogoError(r.error.message);
+    });
+  }
+  function dropDashLogo() {
+    setDashLogoError(null);
+    startDashLogo(async () => {
+      const r = await removeDashboardLogo(dashboard.id);
+      if (r.ok) setDashLogo(null);
+      else setDashLogoError(r.error.message);
+    });
+  }
+
   // a prévia: o rascunho desenhado com os números das contas salvas (contas trocadas mostram a amostra até salvar)
   const sameAccounts = sameSet(draft.accountIds, initial.accountIds);
   const previewColor = (whiteLabel && draft.brandColor) || color || "";
@@ -171,7 +196,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     metricPrefs: dashboard.metricPrefs,
     layout: dashboard.layout,
     metricGoals: draft.metricGoals.filter((g) => g.value > 0),
-    brand: { color: previewColor, logo: clientLogo?.url ?? logo ?? undefined, hideVyz: whiteLabel && (workspaceBrand.hideVyz || draft.hideVyz) },
+    brand: { color: previewColor, logo: dashLogo ?? clientLogo?.url ?? logo ?? undefined, hideVyz: whiteLabel && (workspaceBrand.hideVyz || draft.hideVyz) },
   };
 
   return (
@@ -388,6 +413,32 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                   </div>
                 </Panel>
 
+                <Panel title="Logo deste dashboard" text="Ponha a logo do seu cliente. Ela aparece no topo deste dashboard, no link que você compartilha e no PDF. Vale em todos os planos.">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-card border border-dashed border-line bg-bg">
+                        {dashLogo ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- logo do dashboard (Storage público), tamanho livre
+                          <img src={dashLogo} alt="Logo deste dashboard" className="max-h-12 max-w-12 object-contain" />
+                        ) : (
+                          <span className="px-1 text-center text-[11px] leading-tight text-fg-2">logo do cliente</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <FileInput label="Logo (PNG, JPG ou WebP)" accept="image/png,image/jpeg,image/webp" onFile={sendDashLogo} compact />
+                        {dashLogo && (
+                          <button type="button" disabled={dashLogoBusy} className="text-[12.5px] text-fg-2 underline-offset-2 hover:underline" onClick={dropDashLogo}>
+                            Tirar logo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {dashLogoBusy && <p className="text-[12.5px] text-fg-2">Enviando…</p>}
+                    {dashLogoError && <p className="text-[12.5px] text-error-fg">{dashLogoError}</p>}
+                    {!dashLogo && <p className="text-[12.5px] text-fg-2">Sem ela, o dashboard usa a logo {clientLogo ? `de ${clientLogo.workspace}` : "da empresa"}.</p>}
+                  </div>
+                </Panel>
+
                 <Panel title="Marca" text="A logo e a cor da empresa vestem este dashboard e os próximos.">
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
@@ -412,7 +463,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                         <p className="text-[12.5px] text-fg-2">Só quem administra a organização troca a logo e a cor.</p>
                       )}
                     </div>
-                    {clientLogo && (
+                    {clientLogo && !dashLogo && (
                       <p className="text-[12.5px] text-fg-2">
                         Este dashboard usa a logo de {clientLogo.workspace}.{" "}
                         <Link href={clientLogo.href} className="font-medium text-accent underline-offset-4 hover:underline">
