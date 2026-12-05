@@ -12,6 +12,7 @@ import { parseFilters } from "@/features/analytics/filters";
 import { dashboardInsights } from "@/features/insights/insights";
 import { loadLiveDashboard } from "@/server/analytics/queries";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
+import { dashboardBrand } from "@/server/dashboards/brand";
 import { clientGrantFor } from "@/server/share/client-access";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import { AppError } from "@/server/supabase/errors";
@@ -37,7 +38,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/dashboard
       data = await loadLiveDashboard(id, { period, db: createAdminSupabase(), filters, hideSpend: grant.hideSpend });
     }
     const insights = dashboardInsights(data);
-    return apiJson({ dashboard: data, insights });
+    // a logo do dashboard e o rodapé (a leitura acima já conferiu que a pessoa pode ver este dashboard)
+    const brand = await dashboardBrand(id);
+    return apiJson({ dashboard: data, insights, brand });
   } catch (err) {
     if (err instanceof AppError) return apiJson({ error: err.toAction() }, err.code === "dashboard:not_found" ? 404 : 400);
     console.error("[vyz] api v1 dashboard", err);

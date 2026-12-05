@@ -21,7 +21,7 @@ Regras que valem para tudo abaixo:
 |---|---|
 | Nome do app | Vyzualize (embaixo do ícone também: `name` no `app.json`) |
 | Bundle ID (iOS) / Package (Android) | `app.vyz.painel` |
-| Versão | 1.0.0 (iOS build 11, Android versionCode 11, em 03/12/2026; o número fica no `app.json`) |
+| Versão | 1.0.0 (iOS build 14, Android versionCode 14, em 05/12/2026; o número fica no `app.json`) |
 | Idioma principal | Português (Brasil) |
 | Categoria | Negócios (secundária: Produtividade) |
 | Copyright | © 2026 VYZ Intelligence |

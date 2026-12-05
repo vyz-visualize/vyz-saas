@@ -312,6 +312,8 @@ export type AgentReply = {
 };
 
 export type DashboardDataResponse = {
+  /** Marca do dashboard: a logo dele (senão a do cliente, senão a da organização) e se a marca VYZ some (Personalizado). */
+  brand?: { logoUrl: string | null; hideVyz: boolean };
   dashboard: {
     dashboard: { id: string; name: string; clientName: string; templateId: string };
     platform: "meta" | "google" | "import";

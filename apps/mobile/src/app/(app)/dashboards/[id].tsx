@@ -4,7 +4,7 @@
 // dispositivos, termos de pesquisa, produtos e horários. Os números vêm
 // prontos do servidor (os mesmos do site, com os mesmos filtros).
 
-import type { ApiInsight, ApiKpi, ApiSearchTerm, ApiSlice, DashboardDataResponse } from "@vyz/shared";
+import { DASHBOARD_CREDIT, type ApiInsight, type ApiKpi, type ApiSearchTerm, type ApiSlice, type DashboardDataResponse } from "@vyz/shared";
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -441,6 +441,8 @@ export default function DashboardScreen() {
   const [available, setAvailable] = useState<("meta" | "google")[]>([]);
   const [data, setData] = useState<Data | null>(null);
   const [insights, setInsights] = useState<ApiInsight[]>([]);
+  // a logo do cliente deste dashboard e o rodapé (a marca VYZ some só no Personalizado)
+  const [brand, setBrand] = useState<DashboardDataResponse["brand"]>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [metric, setMetric] = useState<string | null>(params.metrica ?? null);
@@ -460,6 +462,7 @@ export default function DashboardScreen() {
       setData(r.dashboard);
       if (r.dashboard.platforms && r.dashboard.platforms.length > 1) setAvailable(r.dashboard.platforms);
       setInsights(r.insights ?? []);
+      setBrand(r.brand);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -513,6 +516,8 @@ export default function DashboardScreen() {
             )
           }
         />
+
+        {brand?.logoUrl ? <Image source={{ uri: brand.logoUrl }} style={{ height: 34, width: 150 }} contentFit="contain" contentPosition="left center" accessibilityLabel="Logo do cliente" /> : null}
 
         <Segmented options={PERIODS} value={period} onChange={setPeriod} />
         {available.length > 1 && (
@@ -595,6 +600,7 @@ export default function DashboardScreen() {
             <Slices title="Dispositivos" caption="Celular, computador, tablet" items={data.view.devices} currency={data.currency} />
           </View>
         )}
+        {data && !brand?.hideVyz ? <Text style={{ color: t.fg3, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 6 }}>{DASHBOARD_CREDIT}</Text> : null}
       </ScrollView>
     </View>
   );
