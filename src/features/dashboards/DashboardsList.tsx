@@ -7,7 +7,7 @@ import type { SourceOption } from "./model";
 import type { Tier } from "@/features/pricing/entitlements";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Badge, EmptyState, Modal, ModalActions, PageHeader } from "@/components/ui/kit";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/Menu";
 import { ScaledPreview } from "@/components/ui/ScaledPreview";
@@ -18,6 +18,7 @@ import { anyDashboardTemplate } from "@/features/templates/live";
 import { deleteDashboard, duplicateDashboard } from "@/server/dashboards/actions";
 import { datasetFor, pageLayout } from "./data";
 import type { DashboardListItem } from "./model";
+import { PreviewPopup, previewLoader, RealThumb, useCardPreview, useHoverPreview, type CardPreviewLoader, type LoadPreviews } from "./preview/CardPreview";
 import { SkinView } from "./skins";
 import { PageView } from "./widgets/PageView";
 import { makeContext } from "./widgets/Widgets";
@@ -48,7 +49,11 @@ export function DashboardThumb({ d }: { d: Pick<DashboardListItem, "templateId" 
   );
 }
 
-/** Miniatura dos dashboards com dados reais: as contas que alimentam, sem consultar nada (e sem desenho que pareça gráfico). */
+/**
+ * Faixa neutra dos dashboards com dados reais: as contas que alimentam, sem consultar nada (e sem
+ * desenho que pareça gráfico). Fica no cartão enquanto os números reais da prévia não chegam, e
+ * de vez quando não há o que mostrar (nada sincronizado, falha na leitura).
+ */
 function LiveThumb({ d }: { d: DashboardListItem }) {
   const enabled = d.sources.filter((s) => s.isEnabled);
   return (
@@ -79,10 +84,14 @@ type Props = {
   /** Dentro de um workspace: o nome dele (cabeçalho da aba) e o total da organização (o limite do plano conta todos). */
   workspaceName?: string;
   used?: number;
+  /** De onde vêm os números reais das prévias. Padrão: o servidor (só a bancada troca). */
+  loadPreviews?: LoadPreviews;
 };
 
-export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length }: Props) {
+export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length, loadPreviews }: Props) {
   const router = useRouter();
+  // a fila das prévias e o que já chegou valem enquanto a página estiver aberta
+  const previews = previewLoader(loadPreviews);
   const [creating, setCreating] = useState(openNew && canEdit && used < limit);
   // ?novo=1 com a lista já montada (voltar para cá pelo Início, ou a página guardada pelo Next): abre também
   const [seenOpenNew, setSeenOpenNew] = useState(openNew);
@@ -170,85 +179,115 @@ export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4">
-          {items.map((d) => {
-            const t = anyDashboardTemplate(d.templateId);
-            const enabled = d.sources.filter((s) => s.isEnabled);
-            const linked = [...new Set(enabled.map((s) => s.platformId))].filter((p) => p in PLATFORMS);
-            return (
-              <li key={d.id} className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-card transition-[border-color,box-shadow] duration-200 hover:border-fg-2/40 hover:shadow-pop">
-                <Link href={`/painel/dashboards/${d.id}`} className="flex flex-1 flex-col rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset">
-                  <div className="relative overflow-hidden border-b border-line">
-                    {/* com conta ativa, a miniatura é neutra (as contas que alimentam): nada de números de exemplo num dashboard de dados reais */}
-                    {d.live || enabled.length ? <LiveThumb d={d} /> : <DashboardThumb d={d} />}
-                    {!d.live && !enabled.length && (
-                      <span className="absolute bottom-2 left-2">
-                        <Badge tone="neutral" className="bg-card ring-1 ring-line">
-                          Amostra
-                        </Badge>
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-4 pr-12">
-                    <p className="truncate text-[15px] font-semibold">{d.name}</p>
-                    <p className="mt-0.5 truncate text-[13px] text-fg-2">{[d.client, t?.name].filter(Boolean).join(" · ")}</p>
-                    {/* só as plataformas com conta ativa ligada a este dashboard (não as que o modelo aceita) */}
-                    {linked.length > 0 && (
-                      <p className="mt-3 flex flex-wrap gap-1">
-                        {linked.map((s) => (
-                          <Badge key={s} tone="outline">
-                            {PLATFORMS[s].short}
-                          </Badge>
-                        ))}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-                {canEdit && (
-                  <Menu>
-                    <MenuTrigger aria-label={`Mais ações de ${d.name}`} className={`${btn.icon} absolute right-2 bottom-3 outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-surface-2 data-[state=open]:text-fg`}>
-                      <MoreHorizontal size={18} aria-hidden />
-                    </MenuTrigger>
-                    <MenuContent align="end">
-                      <MenuItem icon={<Pencil size={15} />} onSelect={() => router.push(`/painel/dashboards/${d.id}/editar`)}>
-                        Editar
-                      </MenuItem>
-                      <MenuItem icon={<Copy size={15} />} disabled={atLimit} onSelect={() => duplicate(d)}>
-                        Duplicar
-                      </MenuItem>
-                      {t?.composed && (
-                        <>
-                          <MenuItem
-                            icon={<Shuffle size={15} />}
-                            data-change-template-open
-                            onSelect={() => setSwitching({ id: d.id, name: d.name, visual: t.composed!.visual as ChangeTemplateTarget["visual"], objective: t.composed!.objective as ChangeTemplateTarget["objective"] })}
-                          >
-                            Trocar modelo
-                          </MenuItem>
-                          <MenuSeparator />
-                        </>
-                      )}
-                      <MenuItem
-                        icon={<Trash2 size={15} />}
-                        className="text-error-fg"
-                        onSelect={() => {
-                          setError(null);
-                          setRemoving(d);
-                        }}
-                      >
-                        Apagar
-                      </MenuItem>
-                    </MenuContent>
-                  </Menu>
-                )}
-              </li>
-            );
-          })}
+          {items.map((d) => (
+            <DashboardCard
+              key={d.id}
+              d={d}
+              previews={previews}
+              brand={brand}
+              canEdit={canEdit}
+              atLimit={atLimit}
+              onEdit={() => router.push(`/painel/dashboards/${d.id}/editar`)}
+              onDuplicate={() => duplicate(d)}
+              onSwitch={setSwitching}
+              onRemove={() => {
+                setError(null);
+                setRemoving(d);
+              }}
+            />
+          ))}
         </ul>
       )}
       {canEdit && <NewDashboardDialog open={creating} onClose={() => setCreating(false)} sources={sources} tier={tier} pagesTier={pagesTier} brand={brand} hasProject={hasProject} />}
       <ChangeTemplateModal dashboard={switching} tier={tier} onClose={() => setSwitching(null)} />
       <DeleteDashboardModal dashboard={removing} pending={pending} error={error} onConfirm={remove} onClose={() => setRemoving(null)} />
     </div>
+  );
+}
+
+type CardProps = {
+  d: DashboardListItem;
+  previews: CardPreviewLoader;
+  brand: Props["brand"];
+  canEdit: boolean;
+  atLimit: boolean;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onSwitch: (target: ChangeTemplateTarget) => void;
+  onRemove: () => void;
+};
+
+/** Um cartão da lista: a prévia (miniatura e popup ao parar o mouse em cima), o nome, as plataformas e o menu. */
+function DashboardCard({ d, previews, brand, canEdit, atLimit, onEdit, onDuplicate, onSwitch, onRemove }: CardProps) {
+  const t = anyDashboardTemplate(d.templateId);
+  const enabled = d.sources.filter((s) => s.isEnabled);
+  const linked = [...new Set(enabled.map((s) => s.platformId))].filter((p) => p in PLATFORMS);
+  const card = useRef<HTMLLIElement>(null);
+  const preview = useCardPreview(d, previews, card);
+  // o popup abre com o mouse parado no link; o menu "..." fica fora dele (ir até o menu fecha o popup)
+  const hover = useHoverPreview(card, preview);
+  const neutral = <LiveThumb d={d} />;
+  return (
+    <li ref={card} className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-card transition-[border-color,box-shadow] duration-200 hover:border-fg-2/40 hover:shadow-pop">
+      <Link href={`/painel/dashboards/${d.id}`} className="flex flex-1 flex-col rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset" {...hover.handlers}>
+        <div className="relative overflow-hidden border-b border-line">
+          {/* com conta ativa, nada de números de exemplo: a miniatura é a do próprio dashboard com os números reais dele; até eles chegarem (ou sem nada a mostrar), a faixa neutra das contas */}
+          {preview.source === "sample" ? <DashboardThumb d={d} /> : preview.real ? <RealThumb d={d} numbers={preview.real} fallback={neutral} /> : neutral}
+          {preview.source === "sample" && (
+            <span className="absolute bottom-2 left-2">
+              <Badge tone="neutral" className="bg-card ring-1 ring-line">
+                Amostra
+              </Badge>
+            </span>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col p-4 pr-12">
+          <p className="truncate text-[15px] font-semibold">{d.name}</p>
+          <p className="mt-0.5 truncate text-[13px] text-fg-2">{[d.client, t?.name].filter(Boolean).join(" · ")}</p>
+          {/* só as plataformas com conta ativa ligada a este dashboard (não as que o modelo aceita) */}
+          {linked.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-1">
+              {linked.map((s) => (
+                <Badge key={s} tone="outline">
+                  {PLATFORMS[s].short}
+                </Badge>
+              ))}
+            </p>
+          )}
+        </div>
+      </Link>
+      {canEdit && (
+        <Menu>
+          <MenuTrigger aria-label={`Mais ações de ${d.name}`} className={`${btn.icon} absolute right-2 bottom-3 outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-surface-2 data-[state=open]:text-fg`}>
+            <MoreHorizontal size={18} aria-hidden />
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuItem icon={<Pencil size={15} />} onSelect={onEdit}>
+              Editar
+            </MenuItem>
+            <MenuItem icon={<Copy size={15} />} disabled={atLimit} onSelect={onDuplicate}>
+              Duplicar
+            </MenuItem>
+            {t?.composed && (
+              <>
+                <MenuItem
+                  icon={<Shuffle size={15} />}
+                  data-change-template-open
+                  onSelect={() => onSwitch({ id: d.id, name: d.name, visual: t.composed!.visual as ChangeTemplateTarget["visual"], objective: t.composed!.objective as ChangeTemplateTarget["objective"] })}
+                >
+                  Trocar modelo
+                </MenuItem>
+                <MenuSeparator />
+              </>
+            )}
+            <MenuItem icon={<Trash2 size={15} />} className="text-error-fg" onSelect={onRemove}>
+              Apagar
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      )}
+      <PreviewPopup d={d} preview={preview} placement={hover.placement} sampleBrand={{ color: brand.color, logo: brand.logoUrl ?? undefined, hideVyz: false }} />
+    </li>
   );
 }
 

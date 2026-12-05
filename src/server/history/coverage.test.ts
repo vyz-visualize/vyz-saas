@@ -43,6 +43,8 @@ const EXEMPT: Record<string, string> = {
   "admin/user-actions.ts:applyDeletionAction": "exclusão total: o histórico da pessoa sai junto",
   // Pedir ao Vyz: a IA só monta a proposta; os blocos entram pelo Salvar do layout, que registra
   "dashboards/ask.ts:askLayout": "só monta a proposta, não grava",
+  // prévia na lista de dashboards: só lê os números já sincronizados (e não conta como visita)
+  "dashboards/preview.ts:loadDashboardPreviews": "só consulta",
 };
 
 function actionFiles(dir: string): string[] {
