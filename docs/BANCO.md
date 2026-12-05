@@ -78,6 +78,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 | `dashboard_logo_all_plans` | `dashboards.brand_logo_path` (gatilho `enforce_dashboard_rules`) | logo do cliente por dashboard em todos os planos, só na pasta `<organização>/dashboards/<id>/` do bucket `brand-assets`; cor própria e ocultar a marca VYZ continuam no Personalizado |
 | `annual_exact_total` | (função `fulfill_checkout`) | anual com o total exato do ano (ver "Preço anual" abaixo) |
 | `free_trial` | `billing_provider` + `trial`; `workspace_access.is_trial` e `trial_ended`; função `start_free_trial` | conta grátis com teste de 7 dias (ver "Teste grátis" abaixo) |
+| `accounts_per_platform_40` | (valores de `plan_entitlements.max_accounts_per_platform`) | contas de cada plataforma por workspace: Avançado e Personalizado passam a 40 (Básico 1 e Padrão 3 não mudam) |
 
 ### Fluxo de compra
 
@@ -97,7 +98,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 `workspace_access` junta a assinatura viva (só uma por workspace, por índice parcial) com `plan_entitlements`. `has_access` vale para `active`, `trialing` e `past_due` (carência). Os gatilhos da migration 09 conferem, com um *advisory lock* por workspace (sem corrida entre duas abas):
 
 - assinatura ativa para criar dashboards, LPs, links, relatórios e exportações e para ativar contas;
-- quantidade: dashboards (`max_dashboards`: Básico 3, Padrão 10, Avançado 40, Personalizado 100), LPs publicadas (`max_landing_pages`: 1, 3, 10 e 10), usuários (`max_members`, membros + convites pendentes: Básico 1; nos outros, 1000 = ilimitado), workspaces (`max_projects`: Básico 3, Padrão 5, nulo = ilimitado no Avançado e no Personalizado; com número, vale o menor entre ele e `subscriptions.accounts_quantity`) e contas da mesma plataforma em cada workspace (`max_accounts_per_platform`: 1, 3, 3 e 10). Os valores vêm do código (`src/features/pricing/entitlements.ts` e `pricing.ts`) pelo `npm run db:catalog`;
+- quantidade: dashboards (`max_dashboards`: Básico 3, Padrão 10, Avançado 40, Personalizado 100), LPs publicadas (`max_landing_pages`: 1, 3, 10 e 10), usuários (`max_members`, membros + convites pendentes: Básico 1; nos outros, 1000 = ilimitado), workspaces (`max_projects`: Básico 3, Padrão 5, nulo = ilimitado no Avançado e no Personalizado; com número, vale o menor entre ele e `subscriptions.accounts_quantity`) e contas da mesma plataforma em cada workspace (`max_accounts_per_platform`: Básico 1, Padrão 3, Avançado e Personalizado 40; a coluna aceita de 1 a 50). Os valores vêm do código (`src/features/pricing/entitlements.ts` e `pricing.ts`) pelo `npm run db:catalog`;
 - plano mínimo de template e de página, e marca própria (sem a marca VYZ) só com `white_label` (Personalizado). Plataformas não têm plano mínimo: todas são do Básico. A logo do dashboard (`brand_logo_path`) não tem plano mínimo.
 
 ### Preço anual

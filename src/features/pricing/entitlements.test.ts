@@ -5,7 +5,9 @@ import { CONNECTIONS } from "@/features/accounts/connection-modes";
 import { ALL_DASHBOARD_TEMPLATES } from "@/features/templates/live";
 import { LANDING_TEMPLATES } from "@/features/templates/landing-pages";
 import { PAGES } from "@/features/templates/pages";
-import { canUse, ENTITLEMENTS, isUnlimitedMemberLimit, LIMIT_ROWS, LIMIT_TIERS, membersLabel, templateCountsLabel, TIERS, UNLIMITED_MEMBERS, unlimitedMembers } from "./entitlements";
+import { STORE_PLAN_HIGHLIGHTS, STORE_PLAN_TIERS } from "@vyz/shared";
+import { accountsLabel, canUse, ENTITLEMENTS, isUnlimitedMemberLimit, LIMIT_ROWS, LIMIT_TIERS, membersLabel, planQuantities, templateCountsLabel, TIERS, UNLIMITED_MEMBERS, unlimitedMembers } from "./entitlements";
+import { PLAN_TIPS } from "./plan-tips";
 
 const count = (tier: (typeof TIERS)[number], list: { tier: string }[]) => list.filter((t) => canUse(tier, t.tier as never)).length;
 
@@ -80,7 +82,65 @@ describe("dashboards e usuários por plano", () => {
   it("tabela de limites: Usuários \"1\" e \"ilimitados\"; o 1000 nunca aparece", () => {
     const row = (label: string) => LIMIT_ROWS.find((r) => r.label === label)!;
     expect(LIMIT_TIERS.map(row("Usuários").value)).toEqual(["1", "ilimitados", "ilimitados"]);
-    expect(LIMIT_TIERS.map(row("Dashboards").value)).toEqual(["3", "10", "40"]);
+    expect(LIMIT_TIERS.map(row("Dashboards").value)).toEqual(["até 3", "até 10", "até 40"]);
     for (const r of LIMIT_ROWS) for (const t of TIERS) expect(r.value(t)).not.toContain("1000");
+  });
+});
+
+describe("contas conectadas por plano", () => {
+  it("contas de cada plataforma por cliente: Básico 1, Padrão 3, Avançado 40, Personalizado 40", () => {
+    expect(TIERS.map((t) => ENTITLEMENTS[t].maxAccountsPerPlatform)).toEqual([1, 3, 40, 40]);
+    // nenhum plano dá menos que o de baixo, e o banco aceita de 1 a 50 (check da coluna)
+    const values = TIERS.map((t) => ENTITLEMENTS[t].maxAccountsPerPlatform);
+    expect([...values].sort((a, b) => a - b)).toEqual(values);
+    for (const v of values) expect(v >= 1 && v <= 50).toBe(true);
+  });
+
+  it("accountsLabel: singular no Básico, \"Até N contas\" nos outros", () => {
+    expect(TIERS.map(accountsLabel)).toEqual([
+      "1 conta de cada plataforma por cliente",
+      "Até 3 contas de cada plataforma por cliente",
+      "Até 40 contas de cada plataforma por cliente",
+      "Até 40 contas de cada plataforma por cliente",
+    ]);
+  });
+
+  it("tabela de limites: a linha de contas mostra 1, até 3 e até 40", () => {
+    const row = LIMIT_ROWS.find((r) => r.label === "Contas de cada plataforma por cliente")!;
+    expect(LIMIT_TIERS.map(row.value)).toEqual(["1", "até 3", "até 40"]);
+  });
+});
+
+describe("clareza dos planos: quantidades primeiro e dicas", () => {
+  it("as quatro quantidades de cada plano, na mesma ordem e com as mesmas palavras", () => {
+    expect(planQuantities("base").map((q) => q.text)).toEqual(["Até 3 workspaces (clientes)", "1 conta de cada plataforma por cliente", "Até 3 dashboards", "1 usuário"]);
+    expect(planQuantities("pro").map((q) => q.text)).toEqual(["Até 5 workspaces (clientes)", "Até 3 contas de cada plataforma por cliente", "Até 10 dashboards", "Usuários ilimitados"]);
+    expect(planQuantities("avancado").map((q) => q.text)).toEqual(["Workspaces ilimitados (clientes)", "Até 40 contas de cada plataforma por cliente", "Até 40 dashboards", "Usuários ilimitados"]);
+    for (const t of STORE_PLAN_TIERS) expect(planQuantities(t).map((q) => q.tip)).toEqual(["workspaces", "accounts", "dashboards", "members"]);
+  });
+
+  it("o paywall do app abre com as mesmas quatro linhas do site", () => {
+    for (const t of STORE_PLAN_TIERS) expect(STORE_PLAN_HIGHLIGHTS[t].slice(0, 4)).toEqual(planQuantities(t).map((q) => q.text));
+  });
+
+  it("o Avançado não fala mais em \"até 3 contas\"", () => {
+    const texts = [...planQuantities("avancado").map((q) => q.text), ...STORE_PLAN_HIGHLIGHTS.avancado];
+    for (const text of texts) expect(text).not.toMatch(/3 contas/);
+  });
+
+  it("a tabela de limites começa pelas quantidades, e toda linha tem dica", () => {
+    expect(LIMIT_ROWS.slice(0, 4).map((r) => r.label)).toEqual(["Workspaces (clientes)", "Contas de cada plataforma por cliente", "Dashboards", "Usuários"]);
+    for (const r of LIMIT_ROWS) expect(r.tip.length).toBeGreaterThan(40);
+  });
+
+  it("dicas e textos dos planos sem travessão", () => {
+    for (const tip of Object.values(PLAN_TIPS)) expect(tip).not.toContain("\u2014");
+    for (const t of STORE_PLAN_TIERS) for (const h of STORE_PLAN_HIGHLIGHTS[t]) expect(h).not.toContain("\u2014");
+  });
+
+  it("o paywall do app não cita outra loja nem meio de pagamento (revisão da Apple)", () => {
+    // os mesmos termos de apps/mobile/scripts/audit-bundle.mjs
+    const terms = ["Android", "Google Play", "Play Store", "Pix", "cartão", "cartao", "boleto", "assinar no site", "/assinar", "R$"];
+    for (const t of STORE_PLAN_TIERS) for (const h of STORE_PLAN_HIGHLIGHTS[t]) for (const term of terms) expect(h).not.toContain(term);
   });
 });

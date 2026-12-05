@@ -1,0 +1,69 @@
+// Contas de cada plataforma por workspace (supabase/migrations/20261205100000_accounts_per_platform_40.sql)
+// num Postgres em memória com as migrações reais: o Avançado e o Personalizado passam a 40,
+// o Básico (1) e o Padrão (3) não mudam, e o gatilho de ad_accounts aceita a 40ª conta e
+// recusa a 41ª.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { ENTITLEMENTS } from "@/features/pricing/entitlements";
+import { count, createUser, freshDb, fullWorkspace, seedCatalog, seeder } from "@/server/admin/testing/pglite";
+
+const MIGRATION = readFileSync(join(process.cwd(), "supabase/migrations/20261205100000_accounts_per_platform_40.sql"), "utf8");
+
+let db: PGlite;
+let ws: string;
+
+const limits = async () =>
+  Object.fromEntries((await db.query<{ plan_id: string; n: number }>(`select plan_id, max_accounts_per_platform n from public.plan_entitlements`)).rows.map((r) => [r.plan_id, r.n]));
+
+// conta de planilha: fica ativa sem conexão e cada uma conta como uma (ver import-accounts.db.test.ts)
+const connect = (externalId: string) =>
+  db.query(
+    `insert into public.ad_accounts (workspace_id, platform_id, external_id, name, status, is_enabled, enabled_at, metadata)
+     values ($1, 'shopee', $2, 'Loja', 'active', true, now(), '{"source":"import"}'::jsonb)`,
+    [ws, externalId],
+  );
+
+beforeAll(async () => {
+  db = await freshDb();
+  const ins = seeder(db);
+  await seedCatalog(db, ins);
+  await ins("platforms", { id: "shopee", name: "Shopee Ads", kind: "ads", min_plan_id: "pro" });
+  // o catálogo como estava antes desta mudança: Básico 1, Padrão 3, Avançado 3, Personalizado 10
+  await db.exec(`update public.plan_entitlements set max_accounts_per_platform = 3 where plan_id = 'pro'`);
+  for (const [id, name, rank, n] of [["base", "Básico", 1, 1], ["avancado", "Avançado", 3, 3], ["personalizado", "Personalizado", 4, 10]] as const) {
+    await ins("plans", { id, name, rank });
+    await db.exec(`insert into public.plan_entitlements select (jsonb_populate_record(null::public.plan_entitlements, to_jsonb(e) || '{"plan_id": "${id}", "max_accounts_per_platform": ${n}}')).* from public.plan_entitlements e where e.plan_id = 'pro'`);
+  }
+  const user = await createUser(db, "dono@exemplo.com");
+  ws = (await fullWorkspace(db, ins, { userId: user, name: "Agência", slug: "agencia" })).id as string;
+  await db.query(`update public.subscriptions set plan_id = 'avancado' where workspace_id = $1`, [ws]);
+}, 120_000);
+
+describe("contas de cada plataforma por workspace: Avançado e Personalizado com 40", () => {
+  it("antes da migration, o Avançado para na 3ª conta", async () => {
+    for (let n = 1; n <= 3; n++) await connect(`loja-${n}`);
+    await expect(connect("loja-4")).rejects.toMatchObject({ message: "limit:accounts", hint: "Seu plano permite 3 contas de cada plataforma por projeto." });
+  });
+
+  it("a migration leva o Avançado e o Personalizado a 40 e não mexe no Básico nem no Padrão", async () => {
+    await db.exec(MIGRATION);
+    expect(await limits()).toEqual({ base: 1, pro: 3, avancado: 40, personalizado: 40 });
+    // rodar de novo não muda nada
+    await db.exec(MIGRATION);
+    expect(await limits()).toEqual({ base: 1, pro: 3, avancado: 40, personalizado: 40 });
+  });
+
+  it("o banco fica com os mesmos números do código (ENTITLEMENTS)", async () => {
+    const now = await limits();
+    for (const tier of ["base", "pro", "avancado", "personalizado"] as const) expect(now[tier]).toBe(ENTITLEMENTS[tier].maxAccountsPerPlatform);
+  });
+
+  it("depois dela, o Avançado liga até 40 contas da mesma plataforma no workspace e recusa a 41ª", async () => {
+    for (let n = 4; n <= 40; n++) await connect(`loja-${n}`);
+    expect(await count(db, `public.ad_accounts where workspace_id = $1 and platform_id = 'shopee' and is_enabled`, [ws])).toBe(40);
+    await expect(connect("loja-41")).rejects.toMatchObject({ message: "limit:accounts", hint: "Seu plano permite 40 contas de cada plataforma por projeto." });
+  });
+});

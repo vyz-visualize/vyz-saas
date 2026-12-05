@@ -44,7 +44,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       },
       {
         q: "Quantos workspaces cabem em cada plano?",
-        a: `O Básico vai até ${PLAN_PROJECTS.base} workspaces, ${ENTITLEMENTS.base.maxDashboards} dashboards e ${membersLabel("base")}. O Padrão vai até ${PLAN_PROJECTS.pro} workspaces e ${ENTITLEMENTS.pro.maxDashboards} dashboards, com ${membersLabel("pro")} dividindo os mesmos workspaces. O Avançado tem workspaces ilimitados, ${ENTITLEMENTS.avancado.maxDashboards} dashboards e ${membersLabel("avancado")}. Marca própria ou algo sob medida? O plano Personalizado é sob consulta, com um especialista.`,
+        a: `O Básico vai até ${PLAN_PROJECTS.base} workspaces (clientes), ${ENTITLEMENTS.base.maxDashboards} dashboards e ${membersLabel("base")}. O Padrão vai até ${PLAN_PROJECTS.pro} workspaces e ${ENTITLEMENTS.pro.maxDashboards} dashboards, com ${membersLabel("pro")} dividindo os mesmos workspaces. O Avançado tem workspaces ilimitados, ${ENTITLEMENTS.avancado.maxDashboards} dashboards e ${membersLabel("avancado")}. Marca própria ou algo sob medida? O plano Personalizado é sob consulta, com um especialista.`,
       },
       {
         q: "E se eu passar do limite de workspaces?",
@@ -52,7 +52,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       },
       {
         q: "Quantas contas cabem em cada workspace?",
-        a: `No Básico, 1 conta de cada plataforma por workspace. No Padrão e no Avançado, até ${ENTITLEMENTS.pro.maxAccountsPerPlatform}. No Meta, as contas da mesma Business Manager contam como uma.`,
+        a: `Cada workspace é um cliente. No Básico, 1 conta de cada plataforma por cliente. No Padrão, até ${ENTITLEMENTS.pro.maxAccountsPerPlatform}. No Avançado, até ${ENTITLEMENTS.avancado.maxAccountsPerPlatform}. No Meta, as contas da mesma Business Manager contam como uma.`,
       },
     ],
   },
