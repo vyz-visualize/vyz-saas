@@ -11,6 +11,24 @@ export const GRANT_MONTHS = [1, 3, 6, 12, 0] as const;
 /** Projetos (contas) de cada plano; o banco aceita de 1 a 30. */
 export const projectsOf = (tier: GrantTier) => (tier === "personalizado" ? UNLIMITED_PROJECTS : PLAN_PROJECTS[tier]);
 
+/**
+ * Assinatura cobrada de verdade num provedor (Stripe ou loja). A simulada (provider "mock") também
+ * guarda um id, mas não cobra ninguém: o painel Interno pode trocar e tirar.
+ */
+export const isPaidSubscription = (s: { provider: string; provider_subscription_id: string | null }): boolean => !!s.provider_subscription_id && s.provider !== "mock";
+
+/**
+ * A organização que a linha do painel mostra: de que a pessoa é dona (a padrão do perfil primeiro,
+ * depois a mais antiga); sem nenhuma, a de maior papel. `others` = as outras de que ela é dona.
+ */
+export function pickOrgs<M extends { workspaceId: string; role: string; createdAt: string }>(memberships: M[], defaultWorkspaceId: string | null | undefined): { primary: M | null; others: M[] } {
+  const rank = (role: string) => (role === "owner" ? 0 : role === "admin" ? 1 : 2);
+  const sorted = [...memberships].sort((a, b) => rank(a.role) - rank(b.role) || a.createdAt.localeCompare(b.createdAt));
+  const owned = sorted.filter((m) => m.role === "owner");
+  const primary = owned.find((m) => m.workspaceId === defaultWorkspaceId) ?? sorted[0] ?? null;
+  return { primary, others: owned.filter((m) => m !== primary) };
+}
+
 /** "gratis" = conta criada sem comprar, no teste de 7 dias (provider "trial"). */
 export type UserStatus = "ativo" | "gratis" | "teste" | "inativado" | "sem_plano" | "parou_no_pagamento";
 
@@ -24,6 +42,8 @@ export type AdminUserRow = {
   signIns: number;
   banned: boolean;
   workspace: { id: string; name: string; role: string } | null;
+  /** Outras organizações de que a pessoa também é dona, cada uma com o plano dela (o plano é da organização, não da pessoa). */
+  otherOrgs?: { id: string; name: string; planId: string | null }[];
   plan: { id: string; tier: string; status: string; provider: string; periodEnd: string | null; courtesy: boolean; /** Organização de teste (checkout simulado): fora de receita e métricas. */ test?: boolean } | null;
   /** Pedido aberto (escolheu o plano e parou no pagamento). */
   openCheckout: { id: string; planId: string | null; createdAt: string } | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countSignIns, grantPeriodEnd, workspaceSlug, matchesUser, projectsOf, statusOf, type AdminUserRow } from "./users";
+import { countSignIns, grantPeriodEnd, isPaidSubscription, pickOrgs, workspaceSlug, matchesUser, projectsOf, statusOf, type AdminUserRow } from "./users";
 
 const base: AdminUserRow = {
   id: "u1",
@@ -25,6 +25,36 @@ describe("gerenciador de usuários", () => {
 
   it("projetos por plano dentro do limite do banco (1 a 30)", () => {
     expect([projectsOf("base"), projectsOf("pro"), projectsOf("avancado"), projectsOf("personalizado")]).toEqual([3, 5, 200, 200]);
+  });
+
+  it("assinatura simulada (mock) não é paga, mesmo com id do provedor: o painel pode trocar", () => {
+    expect(isPaidSubscription({ provider: "mock", provider_subscription_id: "mock_sub_1" })).toBe(false);
+    expect(isPaidSubscription({ provider: "mock", provider_subscription_id: null })).toBe(false);
+    expect(isPaidSubscription({ provider: "trial", provider_subscription_id: null })).toBe(false);
+    expect(isPaidSubscription({ provider: "stripe", provider_subscription_id: "sub_1" })).toBe(true);
+  });
+
+  it("dona de duas organizações: mostra a padrão do perfil e lista a outra", () => {
+    const ms = [
+      { workspaceId: "novo", role: "owner", createdAt: "2026-11-23" },
+      { workspaceId: "antigo", role: "owner", createdAt: "2026-11-06" },
+      { workspaceId: "de-outro", role: "member", createdAt: "2026-10-01" },
+    ];
+    expect(pickOrgs(ms, "novo").primary?.workspaceId).toBe("novo");
+    expect(pickOrgs(ms, "novo").others.map((m) => m.workspaceId)).toEqual(["antigo"]);
+    // sem padrão (ou padrão de que não é dona): a mais antiga de que é dona
+    expect(pickOrgs(ms, null).primary?.workspaceId).toBe("antigo");
+    expect(pickOrgs(ms, "de-outro").primary?.workspaceId).toBe("antigo");
+    expect(pickOrgs(ms, null).others.map((m) => m.workspaceId)).toEqual(["novo"]);
+  });
+
+  it("sem organização própria: a de maior papel, e nenhuma outra", () => {
+    const ms = [
+      { workspaceId: "a", role: "viewer", createdAt: "2026-01-01" },
+      { workspaceId: "b", role: "admin", createdAt: "2026-02-01" },
+    ];
+    expect(pickOrgs(ms, "a")).toEqual({ primary: ms[1], others: [] });
+    expect(pickOrgs([], null)).toEqual({ primary: null, others: [] });
   });
 
   it("prazo: meses somados; 0 = sem prazo (100 anos)", () => {

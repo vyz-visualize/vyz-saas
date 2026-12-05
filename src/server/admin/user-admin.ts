@@ -6,7 +6,7 @@ import "server-only";
 
 import postgres from "postgres";
 import { isTestSubscription } from "@/server/billing/simulated";
-import { countSignIns, grantPeriodEnd, workspaceSlug, projectsOf, type ActionResult, type AdminUserRow, type GrantTier } from "@/features/admin/users";
+import { countSignIns, grantPeriodEnd, isPaidSubscription, pickOrgs, workspaceSlug, projectsOf, type ActionResult, type AdminUserRow, type GrantTier } from "@/features/admin/users";
 import type { Json } from "@/lib/supabase/database.types";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import { applyPlan, loadPlan, planCode, readTokens, refuseReason, renderPlan, type Db } from "./account-deletion";
@@ -26,8 +26,8 @@ export async function loadAdminUsers(): Promise<AdminUserRow[]> {
     if (data.users.length < 1000) break;
   }
   const [profiles, members, subs, checkouts, events] = await Promise.all([
-    db.from("profiles").select("id, full_name"),
-    db.from("workspace_members").select("user_id, role, workspace_id, workspaces(name)"),
+    db.from("profiles").select("id, full_name, default_workspace_id"),
+    db.from("workspace_members").select("user_id, role, workspace_id, created_at, workspaces(name)"),
     db.from("subscriptions").select("workspace_id, plan_id, status, provider, provider_subscription_id, current_period_end, metadata, created_at").not("status", "in", "(canceled,incomplete_expired)"),
     db.from("checkout_sessions").select("id, user_id, plan_id, created_at").eq("status", "open").order("created_at", { ascending: false }),
     db.from("auth_events").select("user_id").in("event", ["sign_in", "oauth_sign_in"]).limit(100_000),
@@ -37,17 +37,20 @@ export async function loadAdminUsers(): Promise<AdminUserRow[]> {
   const nameOf = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
   const signIns = countSignIns(events.data ?? []);
   const subOf = new Map((subs.data ?? []).map((s) => [s.workspace_id, s]));
-  const rank = (role: string) => (role === "owner" ? 0 : role === "admin" ? 1 : 2);
-  const wsOf = new Map<string, { id: string; name: string; role: string }>();
-  for (const m of [...(members.data ?? [])].sort((a, b) => rank(a.role) - rank(b.role))) {
-    if (!wsOf.has(m.user_id)) wsOf.set(m.user_id, { id: m.workspace_id, name: (m.workspaces as { name: string } | null)?.name ?? "", role: m.role });
+  const defaultOf = new Map((profiles.data ?? []).map((p) => [p.id, p.default_workspace_id]));
+  const membersOf = new Map<string, { workspaceId: string; role: string; createdAt: string; name: string }[]>();
+  for (const m of members.data ?? []) {
+    const list = membersOf.get(m.user_id) ?? [];
+    list.push({ workspaceId: m.workspace_id, role: m.role, createdAt: m.created_at, name: (m.workspaces as { name: string } | null)?.name ?? "" });
+    membersOf.set(m.user_id, list);
   }
   const openOf = new Map<string, { id: string; planId: string | null; createdAt: string }>();
   for (const c of checkouts.data ?? []) if (c.user_id && !openOf.has(c.user_id)) openOf.set(c.user_id, { id: c.id, planId: c.plan_id, createdAt: c.created_at });
 
   return users
     .map((u): AdminUserRow => {
-      const ws = wsOf.get(u.id) ?? null;
+      const { primary, others } = pickOrgs(membersOf.get(u.id) ?? [], defaultOf.get(u.id));
+      const ws = primary ? { id: primary.workspaceId, name: primary.name, role: primary.role } : null;
       const s = ws ? subOf.get(ws.id) : undefined;
       const meta = (s?.metadata ?? {}) as Record<string, unknown>;
       return {
@@ -59,6 +62,7 @@ export async function loadAdminUsers(): Promise<AdminUserRow[]> {
         signIns: signIns.get(u.id) ?? 0,
         banned: !!u.banned_until && Date.parse(u.banned_until) > Date.now(),
         workspace: ws,
+        otherOrgs: others.map((o) => ({ id: o.workspaceId, name: o.name, planId: subOf.get(o.workspaceId)?.plan_id ?? null })),
         plan: s
           ? { id: s.plan_id, tier: s.plan_id, status: s.status, provider: s.provider, periodEnd: s.current_period_end, courtesy: meta.cortesia === true || meta.cortesia_upgrade === true, test: isTestSubscription(s.metadata) }
           : null,
@@ -89,22 +93,24 @@ async function createWorkspaceFor(db: ReturnType<typeof createAdminSupabase>, us
   return ws.id;
 }
 
-/** Workspace em que a pessoa é dona (o primeiro). */
-async function ownedWorkspace(db: ReturnType<typeof createAdminSupabase>, userId: string): Promise<string | null> {
-  const { data, error } = await db.from("workspace_members").select("workspace_id").eq("user_id", userId).eq("role", "owner").limit(1);
+/** Organizações de que a pessoa é dona, da mais antiga para a mais nova. */
+async function ownedWorkspaces(db: ReturnType<typeof createAdminSupabase>, userId: string): Promise<string[]> {
+  const { data, error } = await db.from("workspace_members").select("workspace_id").eq("user_id", userId).eq("role", "owner").order("created_at");
   if (error) throw error;
-  return data?.[0]?.workspace_id ?? null;
+  return (data ?? []).map((m) => m.workspace_id);
 }
 
 /**
  * Plano de cortesia. Sem workspace e com pedido aberto, conclui o pedido como cortesia
- * (cria o workspace) e zera a fatura. Com assinatura paga de verdade num provedor, recusa.
+ * (cria o workspace) e zera a fatura. Vale para todas as organizações de que a pessoa é dona:
+ * o plano é da organização, e quem tem duas ficava com uma liberada e a outra não. A que tem
+ * assinatura paga de verdade num provedor fica como está (a simulada, "mock", é trocada).
  */
 export async function grantPlan(userId: string, tier: GrantTier, months: number, actor: string): Promise<ActionResult> {
   try {
     const db = createAdminSupabase();
-    let ws = await ownedWorkspace(db, userId);
-    if (!ws) {
+    let owned = await ownedWorkspaces(db, userId);
+    if (!owned.length) {
       const { data: open, error } = await db
         .from("checkout_sessions")
         .select("id")
@@ -117,11 +123,11 @@ export async function grantPlan(userId: string, tier: GrantTier, months: number,
       const checkoutId = open?.[0]?.id;
       if (!checkoutId) {
         // nunca chegou ao checkout: cria o workspace (a pessoa passa pelas boas-vindas no próximo login)
-        ws = await createWorkspaceFor(db, userId);
+        owned = [await createWorkspaceFor(db, userId)];
       } else {
         const { data: created, error: fErr } = await db.rpc("fulfill_checkout", { p_checkout_id: checkoutId, p_provider_customer_id: `cortesia-${userId}` });
         if (fErr) throw fErr;
-        ws = created as string;
+        owned = [created as string];
         // cortesia não é receita
         const inv = await db.from("invoices").update({ subtotal_cents: 0, total_cents: 0, amount_paid_cents: 0, description: "Cortesia" }).eq("checkout_session_id", checkoutId);
         if (inv.error) throw inv.error;
@@ -133,46 +139,56 @@ export async function grantPlan(userId: string, tier: GrantTier, months: number,
     const now = new Date();
     const end = grantPeriodEnd(months, now).toISOString();
     const stamp = { cortesia: true, liberado_por: actor, liberado_em: now.toISOString() };
-    const { data: live, error: lErr } = await db
-      .from("subscriptions")
-      .select("id, provider, provider_subscription_id, metadata")
-      .eq("workspace_id", ws)
-      .in("status", LIVE as never)
-      .limit(1);
-    if (lErr) throw lErr;
-    const sub = live?.[0];
-    if (sub?.provider_subscription_id)
-      return { ok: false, message: `Esta conta tem assinatura paga (${sub.provider}). Troque ou cancele o plano no provedor; liberar aqui deixaria o banco diferente da cobrança.` };
-    if (sub) {
-      const { error } = await db
+    let done = 0;
+    const paid: string[] = [];
+    for (const ws of owned) {
+      const { data: live, error: lErr } = await db
         .from("subscriptions")
-        .update({
+        .select("id, provider, provider_subscription_id, metadata")
+        .eq("workspace_id", ws)
+        .in("status", LIVE as never)
+        .limit(1);
+      if (lErr) throw lErr;
+      const sub = live?.[0];
+      if (sub && isPaidSubscription(sub)) {
+        paid.push(sub.provider);
+        continue;
+      }
+      if (sub) {
+        const { error } = await db
+          .from("subscriptions")
+          .update({
+            plan_id: tier,
+            status: "active",
+            accounts_quantity: projectsOf(tier),
+            current_period_end: end,
+            cancel_at_period_end: false,
+            // cortesia por cima do teste grátis: deixa de ser teste (sem a trava de só Meta Ads e 1 conta)
+            ...(sub.provider === "trial" ? { provider: "mock" as const, trial_end: null } : {}),
+            metadata: { ...((sub.metadata ?? {}) as Record<string, Json>), ...stamp },
+          })
+          .eq("id", sub.id);
+        if (error) throw error;
+      } else {
+        const { error } = await db.from("subscriptions").insert({
+          workspace_id: ws,
           plan_id: tier,
           status: "active",
+          interval: months > 0 && months < 12 ? "month" : "year",
           accounts_quantity: projectsOf(tier),
+          provider: "mock",
+          current_period_start: now.toISOString(),
           current_period_end: end,
-          cancel_at_period_end: false,
-          // cortesia por cima do teste grátis: deixa de ser teste (sem a trava de só Meta Ads e 1 conta)
-          ...(sub.provider === "trial" ? { provider: "mock" as const, trial_end: null } : {}),
-          metadata: { ...((sub.metadata ?? {}) as Record<string, Json>), ...stamp },
-        })
-        .eq("id", sub.id);
-      if (error) throw error;
-    } else {
-      const { error } = await db.from("subscriptions").insert({
-        workspace_id: ws,
-        plan_id: tier,
-        status: "active",
-        interval: months > 0 && months < 12 ? "month" : "year",
-        accounts_quantity: projectsOf(tier),
-        provider: "mock",
-        current_period_start: now.toISOString(),
-        current_period_end: end,
-        metadata: stamp,
-      });
-      if (error) throw error;
+          metadata: stamp,
+        });
+        if (error) throw error;
+      }
+      done++;
     }
-    return { ok: true, message: "Plano liberado. A pessoa vê o acesso no próximo carregamento da página." };
+    if (!done) return { ok: false, message: `Esta conta tem assinatura paga (${paid[0]}). Troque ou cancele o plano no provedor; liberar aqui deixaria o banco diferente da cobrança.` };
+    const where = done > 1 ? `Plano liberado nas ${done} organizações da pessoa.` : "Plano liberado.";
+    const kept = paid.length ? ` ${paid.length === 1 ? "Uma organização tem" : `${paid.length} organizações têm`} assinatura paga e ${paid.length === 1 ? "ficou" : "ficaram"} como estava.` : "";
+    return { ok: true, message: `${where}${kept} A pessoa vê o acesso no próximo carregamento da página.` };
   } catch (err) {
     return { ok: false, message: `Não deu para liberar: ${msg(err)}` };
   }
@@ -182,16 +198,18 @@ export async function grantPlan(userId: string, tier: GrantTier, months: number,
 export async function removePlan(userId: string): Promise<ActionResult> {
   try {
     const db = createAdminSupabase();
-    const ws = await ownedWorkspace(db, userId);
-    if (!ws) return { ok: false, message: "A pessoa não é dona de nenhuma organização." };
-    const { data: live, error } = await db
+    const owned = await ownedWorkspaces(db, userId);
+    if (!owned.length) return { ok: false, message: "A pessoa não é dona de nenhuma organização." };
+    const { data: all, error } = await db
       .from("subscriptions")
       .select("id, provider, provider_subscription_id")
-      .eq("workspace_id", ws)
+      .in("workspace_id", owned)
       .in("status", LIVE as never);
     if (error) throw error;
-    if (!live?.length) return { ok: false, message: "Não há plano ativo para tirar." };
-    if (live.some((s) => s.provider_subscription_id)) return { ok: false, message: "Assinatura paga: cancele no provedor (Stripe ou loja). O site atualiza sozinho pelo webhook." };
+    if (!all?.length) return { ok: false, message: "Não há plano ativo para tirar." };
+    // a paga se cancela no provedor; a de cortesia e a simulada saem aqui, em todas as organizações da pessoa
+    const live = all.filter((s) => !isPaidSubscription(s));
+    if (!live.length) return { ok: false, message: "Assinatura paga: cancele no provedor (Stripe ou loja). O site atualiza sozinho pelo webhook." };
     const now = new Date().toISOString();
     const { error: uErr } = await db
       .from("subscriptions")
@@ -201,7 +219,8 @@ export async function removePlan(userId: string): Promise<ActionResult> {
         live.map((s) => s.id),
       );
     if (uErr) throw uErr;
-    return { ok: true, message: "Plano retirado. O acesso cai no próximo carregamento." };
+    const kept = all.length > live.length ? " A assinatura paga continua: cancele no provedor." : "";
+    return { ok: true, message: `Plano retirado. O acesso cai no próximo carregamento.${kept}` };
   } catch (err) {
     return { ok: false, message: `Não deu para tirar o plano: ${msg(err)}` };
   }
