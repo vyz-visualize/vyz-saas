@@ -221,6 +221,31 @@ export async function addDashboardCustomPage(dashboardId: string, name: string):
   }
 }
 
+/**
+ * Oculta ou mostra uma página do dashboard (member; todos os planos), direto do painel de edição.
+ * Grava na hora. A última página visível não se oculta: o dashboard precisa de uma aba.
+ */
+export async function setDashboardPageHidden(dashboardId: string, page: string, hidden: boolean): Promise<ActionResult> {
+  try {
+    if (!Id.safeParse(dashboardId).success) throw appError("dashboard:not_found");
+    const session = await authorize("member");
+    const current = await getDashboard(dashboardId);
+    if (!current) throw appError("dashboard:not_found");
+    const id = current.allPages.find((p) => p === page);
+    if (!id) throw appError("validation", "Página não encontrada neste dashboard.");
+    const rest = current.hiddenPages.filter((p) => p !== id);
+    const next = hidden ? [...rest, id] : rest;
+    if (current.allPages.every((p) => next.includes(p))) throw appError("validation", "O dashboard precisa de pelo menos uma página visível.");
+    const db = await createServerSupabase();
+    unwrap(await db.rpc("set_dashboard_pages", pagesArgs(dashboardId, current.allPages, next, current.pageTitles)));
+    await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: hidden ? "dashboard.page_hidden" : "dashboard.page_shown", entityType: "dashboard", entityId: dashboardId, metadata: { page: id } });
+    return { ok: true, data: undefined };
+  } catch (err) {
+    unstable_rethrow(err);
+    return toActionError(err);
+  }
+}
+
 /** Salva as métricas escolhidas de uma plataforma do dashboard (member). Vale em todos os planos. */
 export async function saveDashboardMetricPrefs(dashboardId: string, scope: MetricScope, value: ScopePrefs): Promise<ActionResult> {
   try {

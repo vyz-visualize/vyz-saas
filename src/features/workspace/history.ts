@@ -91,6 +91,8 @@ const ACTIVITY_LABEL: Record<string, string> = {
   "dashboard.logo_removed": "Tirou a logo de um dashboard",
   "dashboard.metrics_changed": "Alterou as métricas do dashboard",
   "dashboard.page_added": "Criou uma página personalizada no dashboard",
+  "dashboard.page_hidden": "Ocultou uma página do dashboard",
+  "dashboard.page_shown": "Mostrou de novo uma página do dashboard",
   "dashboard.template_changed": "Trocou o modelo do dashboard",
   "dashboard.template_search": "Buscou um modelo de dashboard",
   "dashboard.updated": "Editou o dashboard",

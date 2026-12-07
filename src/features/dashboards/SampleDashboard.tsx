@@ -12,7 +12,7 @@ import type { CreativesData, CreativesTab, SampleExtraMetric } from "@/features/
 import type { Tier } from "@/features/pricing/entitlements";
 import type { PageId } from "@/features/templates/types";
 import type { Brand } from "@/features/workspace/workspace";
-import { saveDashboardLayout, saveDashboardMetricPrefs, saveDashboardCreativeCards } from "@/server/dashboards/actions";
+import { saveDashboardLayout, setDashboardPageHidden, saveDashboardMetricPrefs, saveDashboardCreativeCards } from "@/server/dashboards/actions";
 import { askLayout } from "@/server/dashboards/ask";
 import { connectLaunchSheet, disconnectLaunchSheet, saveDashboardCover, uploadDashboardCover } from "@/server/dashboards/cover-actions";
 import type { CoverData } from "@/server/dashboards/cover";
@@ -170,6 +170,16 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       saveMetrics={canEdit ? saveDashboardMetricPrefs : undefined}
       saveCards={canEdit ? saveDashboardCreativeCards : undefined}
       saveLayout={canEdit ? saveDashboardLayout : undefined}
+      hidePage={
+        canEdit
+          ? async (id, page, hidden) => {
+              const r = await setDashboardPageHidden(id, page, hidden);
+              // a lista de abas vem do servidor: atualiza para a página sumir das abas
+              if (r.ok) router.refresh();
+              return r;
+            }
+          : undefined
+      }
       askLayout={canEdit ? askLayout : undefined}
       canArrange={canEdit && canArrange}
       actions={

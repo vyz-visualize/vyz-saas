@@ -109,6 +109,8 @@ type BodyProps = {
   printing?: boolean;
   /** Dashboard salvo que pode ser personalizado (member+ no painel). */
   customizeId?: string;
+  /** Oculta uma página do dashboard na hora (o painel de edição). */
+  hidePage?: (dashboardId: string, page: string, hidden: boolean) => Promise<{ ok: true } | { ok: false; error: { message: string } }>;
   saveMetrics?: SaveMetricPrefs;
   /** Grava as métricas dos cards de criativo (visuais próprios). */
   saveCards?: SaveCreativeCards;
@@ -174,7 +176,7 @@ export function sampleLayout(layout: PageLayout, visible: readonly string[]): Pa
 }
 
 /** Cabeçalho, abas, período e a página ativa. Mesmo miolo no painel e no link público. */
-export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
+export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
   // para adicionar o primeiro gráfico): no link público e para quem só vê, ela fica fora das abas.
@@ -352,6 +354,21 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       return extra ? { text: formatLive(extra.value, extra.format) } : null;
     },
     kpiPlace: "nesta aba",
+    // ocultar a página aberta: grava na hora e abre a próxima aba visível
+    page: customizeId && hidePage
+      ? {
+          canHide: tabs.length > 1,
+          hide: async () => {
+            if (!hidePage) return "Ocultar a página não está disponível aqui.";
+            const r = await hidePage(customizeId, active, true);
+            if (!r.ok) return r.error.message;
+            const next = tabs.find((p) => p !== active);
+            if (next) setPage(next as PageId);
+            return null;
+          },
+          manageHref: backHref ? `/painel/dashboards/${customizeId}/editar?aba=paginas` : undefined,
+        }
+      : undefined,
     settingsHref: customizeId && backHref ? `/painel/dashboards/${customizeId}/editar` : undefined,
     kpiNote: pageKpis.filter((r) => r.length).length > 1 ? "Ocultar ou adicionar vale para todas as abas com cards." : undefined,
     noKpis: !activeKpis?.length,

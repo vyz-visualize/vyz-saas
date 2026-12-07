@@ -174,6 +174,8 @@ export type EditorInput = {
   settingsHref?: string;
   /** "Pedir ao Vyz": a pessoa escreve o que quer ver e a aba ganha os blocos (só em aba com grade). */
   ask?: AskHost;
+  /** A página aberta: ocultar do dashboard (grava na hora) e o atalho para ordem e páginas novas. */
+  page?: { canHide: boolean; hide: () => Promise<string | null>; manageHref?: string };
 };
 
 /** O que o painel mostra: o resumo da aba ou uma das listas de adicionar. */
@@ -470,22 +472,75 @@ export function MetricTray({ state }: { state: EditorState }) {
 
 // ---- partes do painel ------------------------------------------------------------------------------
 
-/** Uma seção do resumo: título à esquerda, contador (o limite) à direita, uma frase curta embaixo. */
-function Section({ title, meta, counter, note, action, children }: { title: string; meta?: ReactNode; counter?: boolean; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+/** Uma seção do resumo: um cartão com título à esquerda, contador (o limite) à direita e uma frase curta embaixo. */
+function Section({ id, title, meta, counter, note, action, children }: { id?: string; title: string; meta?: ReactNode; counter?: boolean; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 px-4 py-4">
-      <div className="flex min-h-7 items-center gap-2">
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+    <section data-editor-section={id} className="flex scroll-mt-14 flex-col gap-3 rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--card)_70%,transparent)] p-4">
+      <div className="flex min-h-7 flex-wrap items-center gap-2">
+        <h3 className="text-[14.5px] font-bold tracking-tight">{title}</h3>
         {action}
         {meta != null && (
-          <span data-metric-counter={counter ? "" : undefined} className="ml-auto text-[12px] font-medium text-fg-2 tnum">
+          <span data-metric-counter={counter ? "" : undefined} className="ml-auto rounded-full bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] px-2 py-0.5 text-[11.5px] font-medium text-fg-2 tnum">
             {meta}
           </span>
         )}
       </div>
-      {note && <p className="-mt-1.5 text-[11.5px] leading-snug text-fg-2">{note}</p>}
+      {note && <p className="-mt-1 text-[12px] leading-relaxed text-fg-2">{note}</p>}
       {children}
     </section>
+  );
+}
+
+/** A mini navegação do painel: um atalho por seção, sempre no topo (com várias seções, ninguém se perde). */
+function SectionNav({ items }: { items: { id: string; label: string }[] }) {
+  const go = (id: string) => document.querySelector<HTMLElement>(`[data-editor-section="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (items.length < 2) return null;
+  return (
+    <nav aria-label="Seções do editor" className="sticky top-0 z-10 -mx-4 mb-1 flex gap-1 overflow-x-auto border-b border-line bg-[color-mix(in_srgb,var(--accent)_13%,var(--bg))] px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map((it) => (
+        <button key={it.id} type="button" onClick={() => go(it.id)} className="h-7 shrink-0 rounded-full px-3 text-[12px] font-medium whitespace-nowrap text-fg-2 outline-none transition-colors hover:bg-[color-mix(in_srgb,var(--fg)_8%,transparent)] hover:text-fg focus-visible:ring-2 focus-visible:ring-accent">
+          {it.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** A página aberta: ocultar do dashboard (grava na hora) e o atalho para ordem e páginas novas. */
+function PageSection({ name, page }: { name: string; page: NonNullable<EditorInput["page"]> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Section id="pagina" title="Página" note="Ocultar tira esta página das abas, do link do cliente e do PDF. Ela continua no dashboard para você mostrar de novo.">
+      <div className="flex items-center gap-2 rounded-[12px] border border-line bg-bg/40 py-2 pr-1.5 pl-3">
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>
+        <button
+          type="button"
+          disabled={!page.canHide || busy}
+          title={page.canHide ? "Ocultar do dashboard" : "O dashboard precisa de pelo menos uma página visível"}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            const e = await page.hide();
+            setBusy(false);
+            if (e) setError(e);
+          }}
+          className={ROW_OFF}
+        >
+          <EyeOff size={13} aria-hidden /> {busy ? "Ocultando…" : "Ocultar página"}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="rounded-[10px] bg-error-soft px-3 py-1.5 text-[12px] text-error-fg">
+          {error}
+        </p>
+      )}
+      {page.manageHref && (
+        <Link href={page.manageHref} className={`${BAR_BUTTON} self-start`}>
+          <Settings2 size={14} aria-hidden /> Ordem, páginas ocultas e novas
+        </Link>
+      )}
+    </Section>
   );
 }
 
@@ -594,11 +649,26 @@ function HomeView({ state, ask }: { state: EditorState; ask: AskState }) {
   const full = visibleKpis.length >= max;
   const hasColumns = metrics.catalog.some((m) => !!m.column);
 
-  return (
-    <div className="divide-y divide-line">
-      {blocks && screens != null && <ScreenStatus screens={screens} arrange={arrange} />}
+  const nav = [
+    ...(input.page ? [{ id: "pagina", label: "Página" }] : []),
+    { id: "cards", label: "Cards" },
+    ...(blocks ? [{ id: "graficos", label: "Gráficos" }] : []),
+    ...(hasColumns ? [{ id: "colunas", label: "Colunas" }] : []),
+    { id: "mais", label: "Mais" },
+  ];
 
-      <Section title="Cards" meta={noKpis || stripHidden ? undefined : `${visibleKpis.length} de ${max}${kpiPlace ? ` ${kpiPlace}` : ""}`} counter note={noKpis || stripHidden ? undefined : kpiNote}>
+  return (
+    <div className="flex flex-col gap-3 px-4 pb-4">
+      <SectionNav items={nav} />
+      {blocks && screens != null && (
+        <div className="-mx-4">
+          <ScreenStatus screens={screens} arrange={arrange} />
+        </div>
+      )}
+
+      {input.page && <PageSection name={input.pageName ?? "Esta página"} page={input.page} />}
+
+      <Section id="cards" title="Cards" meta={noKpis || stripHidden ? undefined : `${visibleKpis.length} de ${max}${kpiPlace ? ` ${kpiPlace}` : ""}`} counter note={noKpis || stripHidden ? undefined : kpiNote}>
         {noKpis ? (
           <div className="rounded-[12px] border border-dashed border-line p-3 text-center">
             <p data-metric-counter className="text-[12.5px] font-semibold">
@@ -649,6 +719,7 @@ function HomeView({ state, ask }: { state: EditorState; ask: AskState }) {
 
       {blocks && (
         <Section
+          id="graficos"
           title="Gráficos e tabelas"
           meta={`${blocks.shown.length} na aba`}
           note={arrange ? "Arraste um bloco pelo título para mudar de lugar e pelo canto para mudar o tamanho." : arrange === false ? "Mudar de lugar e de tamanho é do plano Avançado." : undefined}
@@ -688,7 +759,7 @@ function HomeView({ state, ask }: { state: EditorState; ask: AskState }) {
       )}
 
       {hasColumns && (
-        <button type="button" data-columns-row onClick={() => setView("columns")} className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left outline-none hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset">
+        <button type="button" data-columns-row data-editor-section="colunas" onClick={() => setView("columns")} className="flex w-full scroll-mt-14 items-center gap-2.5 rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--card)_70%,transparent)] p-4 text-left outline-none hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset">
           <Columns3 size={15} aria-hidden className="shrink-0 text-fg-2" />
           <span className="flex-1 text-[13.5px] font-semibold">Colunas das tabelas</span>
           <span className="text-[12px] font-medium text-fg-2 tnum">
@@ -698,7 +769,7 @@ function HomeView({ state, ask }: { state: EditorState; ask: AskState }) {
         </button>
       )}
 
-      <div className="flex flex-wrap gap-2 px-4 py-3.5">
+      <div data-editor-section="mais" className="flex scroll-mt-14 flex-wrap gap-2 pt-1">
         <button type="button" onClick={metrics.restore} disabled={metrics.pending} title="Volta os cards, as colunas e a disposição do modelo (vale depois do Salvar)" className={BAR_BUTTON}>
           <RotateCcw size={14} aria-hidden /> Restaurar padrão
         </button>

@@ -19,15 +19,17 @@ import { createServerSupabase } from "@/server/supabase/server";
 
 export const metadata: Metadata = { title: "Editar dashboard" };
 
-export default function Page({ params }: PageProps<"/painel/dashboards/[id]/editar">) {
+export default function Page({ params, searchParams }: PageProps<"/painel/dashboards/[id]/editar">) {
   return (
     <Suspense fallback={<div className="h-[70dvh] animate-pulse rounded-card bg-card motion-reduce:animate-none" aria-busy="true" aria-label="Carregando" />}>
-      <Editar params={params} />
+      <Editar params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Editar({ params }: { params: PageProps<"/painel/dashboards/[id]/editar">["params"] }) {
+async function Editar({ params, searchParams }: { params: PageProps<"/painel/dashboards/[id]/editar">["params"]; searchParams: PageProps<"/painel/dashboards/[id]/editar">["searchParams"] }) {
+  // ?aba=paginas: vem do painel de edição do dashboard (atalho de ordem e páginas)
+  const aba = (await searchParams).aba;
   await connection();
   const { id } = await params;
   const session = await requireWorkspace({ minRole: "member", next: `/painel/dashboards/${id}/editar` });
@@ -63,6 +65,7 @@ async function Editar({ params }: { params: PageProps<"/painel/dashboards/[id]/e
   const project = dashboard.projectId ? session.projects?.find((p) => p.id === dashboard.projectId) : undefined;
   return (
     <DashboardEditor
+      initialTab={aba === "paginas" ? "paginas" : undefined}
       dashboard={dashboard}
       sources={sources}
       tier={session.access.tier ?? "base"}
