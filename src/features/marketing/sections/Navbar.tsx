@@ -8,8 +8,6 @@ import { scrollToId, stopScroll } from "@/components/motion/SmoothScroll";
 import { btn } from "@/components/ui/styles";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { hasDemoVideo, VIDEO_SECTION_ID } from "@/features/marketing/video";
-import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
-import { MSG_SPECIALIST, waLink } from "@/lib/whatsapp";
 
 // "Por dentro" só com o vídeo configurado
 const LINKS = [
@@ -126,10 +124,6 @@ export function Navbar() {
                   Entrar
                 </a>
               )}
-              <a href={waLink(MSG_SPECIALIST)} target="_blank" rel="noopener noreferrer" className={btn.small} data-track="whatsapp_click" data-track-origem="menu">
-                <WhatsAppIcon size={16} />
-                Falar com especialista
-              </a>
               <ThemeToggle />
             </span>
             <button
@@ -204,12 +198,10 @@ export function Navbar() {
                 </m.li>
               ))}
             </ul>
-            <a href={signedName ? "/painel" : "/entrar"} onClick={() => setOpen(false)} className={`${btn.secondary} mt-auto mb-3 w-full`}>
-              {signedName ? `Olá, ${signedName} · Ir para o painel` : "Entrar"}
-            </a>
-            <div className="flex items-center gap-3">
-              <a href={waLink(MSG_SPECIALIST)} target="_blank" rel="noopener noreferrer" className={`${btn.primary} flex-1`} data-track="whatsapp_click" data-track-origem="menu_celular">
-                <WhatsAppIcon /> Falar com especialista
+            {/* o WhatsApp saiu do menu: é o botão flutuante do site (WhatsAppFloat) */}
+            <div className="mt-auto flex items-center gap-3">
+              <a href={signedName ? "/painel" : "/entrar"} onClick={() => setOpen(false)} className={`${btn.secondary} flex-1`}>
+                {signedName ? `Olá, ${signedName} · Ir para o painel` : "Entrar"}
               </a>
               <ThemeToggle className="size-12" />
             </div>

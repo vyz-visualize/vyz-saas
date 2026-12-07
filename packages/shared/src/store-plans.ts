@@ -72,7 +72,7 @@ export const STORE_PLAN_HIGHLIGHTS: Record<StorePlanTier, string[]> = {
   ],
   avancado: [
     "Workspaces ilimitados (clientes)",
-    "Até 40 contas de cada plataforma por cliente",
+    "Até 20 contas de cada plataforma por cliente",
     "Até 40 dashboards",
     "Usuários ilimitados",
     "Tudo do Padrão",

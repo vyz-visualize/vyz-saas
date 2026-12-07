@@ -135,6 +135,7 @@ const ACCOUNTS: ProjectAccountsData = {
     { id: P3, name: "Imobiliária Vista do Parque Empreendimentos" },
   ],
   maxAccountsPerPlatform: 3,
+  tier: "pro",
   canManage: true,
   canSync: true,
   mock: false,
@@ -219,6 +220,8 @@ export const SCREENS_WORKSPACE: Record<string, Screen> = {
       ),
   },
   "workspace-contas": { path: `/painel/workspaces/${P1}/contas`, node: () => withHeader(<WorkspaceAccounts data={ACCOUNTS} projectId={P1} projectName="Loja Aurora" />) },
+  // Avançado no limite de contas de uma plataforma: aparece o convite do plano personalizado
+  "workspace-contas-limite": { path: `/painel/workspaces/${P1}/contas`, node: () => withHeader(<WorkspaceAccounts data={{ ...ACCOUNTS, tier: "avancado", maxAccountsPerPlatform: 2 }} projectId={P1} projectName="Loja Aurora" />) },
   "workspace-contas-vazio": { path: `/painel/workspaces/${P1}/contas`, node: () => withHeader(<WorkspaceAccounts data={{ ...ACCOUNTS, accounts: [] }} projectId={P1} projectName="Loja Aurora" />) },
   // vagas pelo plano do seletor: Básico 1 de 1 (convite bloqueado); Padrão e Avançado, ilimitados
   "workspace-pessoas": {

@@ -71,7 +71,7 @@ export const UNLIMITED_MEMBERS = 1000;
 export const ENTITLEMENTS: Record<Tier, Entitlements> = {
   base: { dashboardTemplates: dashCount("base"), landingTemplates: lpCount("base"), platforms: "all", pages: "base", creatives: "list", whiteLabel: false, audio: "none", customDashboards: false, agentChat: true, agentVoice: false, todo: "basic", whatsappReports: false, autoOptimize: false, maxDashboards: 3, maxLandingPages: 1, maxMembers: 1, maxAccountsPerPlatform: 1 },
   pro: { dashboardTemplates: dashCount("pro"), landingTemplates: lpCount("pro"), platforms: "all", pages: "pro", creatives: "gallery", whiteLabel: false, audio: "none", customDashboards: false, agentChat: true, agentVoice: false, todo: "basic", whatsappReports: false, autoOptimize: false, maxDashboards: 10, maxLandingPages: 3, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 3 },
-  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: false, audio: "soon", customDashboards: false, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
+  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: false, audio: "soon", customDashboards: false, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 20 },
   personalizado: { dashboardTemplates: dashCount("personalizado"), landingTemplates: lpCount("personalizado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: true, agentChat: true, agentVoice: true, todo: "full", whatsappReports: true, autoOptimize: false, maxDashboards: 100, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
 };
 
@@ -113,7 +113,7 @@ export function templateCountsLabel(tier: Tier): string {
   return `${e.dashboardTemplates} visuais de dashboard · ${e.landingTemplates} de landing page`;
 }
 
-/** Como o limite de contas aparece na tela: "1 conta de cada plataforma por cliente"; "Até 40 contas de cada plataforma por cliente". */
+/** Como o limite de contas aparece na tela: "1 conta de cada plataforma por cliente"; "Até 20 contas de cada plataforma por cliente". */
 export function accountsLabel(tier: Tier): string {
   const n = ENTITLEMENTS[tier].maxAccountsPerPlatform;
   return n === 1 ? "1 conta de cada plataforma por cliente" : `Até ${n} contas de cada plataforma por cliente`;
