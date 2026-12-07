@@ -39,10 +39,10 @@ export function CoverDialog({ open, onClose, cover }: { open: boolean; onClose: 
   ];
 
   return (
-    <Modal open={open} onClose={onClose} title="Capa do dashboard">
+    <Modal open={open} onClose={onClose} title="Imagem de fundo e capa">
       <div className="space-y-5">
         <section className="space-y-2">
-          <h3 className="text-[13px] font-medium">Imagem do empreendimento</h3>
+          <h3 className="text-[13px] font-medium">Imagem de fundo</h3>
           <div className="flex items-center gap-3">
             <div className="grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-card border border-line bg-field">
               {value.image ? (

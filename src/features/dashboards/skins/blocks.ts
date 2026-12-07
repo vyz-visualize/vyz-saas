@@ -118,6 +118,10 @@ export const isFramedSkin = (skin: SkinId | undefined): boolean => !!skin && FRA
 export const COVER_SKINS: SkinId[] = ["fachada"];
 export const hasCoverSkin = (skin: SkinId | undefined): boolean => !!skin && COVER_SKINS.includes(skin);
 
+/** Visuais que põem a logo do cliente dentro do desenho (ao lado do título), e não na barra de cima. */
+export const LOGO_SKINS: SkinId[] = ["fachada"];
+export const drawsLogo = (skin: SkinId | undefined): boolean => !!skin && LOGO_SKINS.includes(skin);
+
 /**
  * Abas que o próprio visual desenha (não ficam gravadas no dashboard: todo dashboard do visual
  * tem, inclusive os que já existiam). Entram logo depois da primeira aba.

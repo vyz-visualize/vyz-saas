@@ -26,6 +26,8 @@ import { projectHref } from "@/features/workspace/nav";
 import { saveDashboardLayout, saveDashboardMetricPrefs, updateDashboard } from "@/server/dashboards/actions";
 import { askLayout } from "@/server/dashboards/ask";
 import { removeDashboardLogo, uploadDashboardLogo } from "@/server/dashboards/logo-actions";
+import type { DashboardCover } from "../cover";
+import { CoverSetting } from "./CoverSetting";
 import { removeBrandLogo, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
 import { DashboardBody } from "../DashboardBody";
 import { pageLayout } from "../data";
@@ -69,9 +71,11 @@ type Props = {
   preview: { realData?: Dataset; linkedPlatforms?: PlatformId[]; sourceExtras?: SourceExtras };
   /** Logo do workspace (cliente) do dashboard: entra no lugar da logo da empresa; troca nos Ajustes dele. */
   clientLogo?: { url: string; workspace: string; href: string } | null;
+  /** Só nos visuais com capa (Fachada): a imagem de fundo salva, para trocar por aqui. */
+  cover?: DashboardCover;
 };
 
-export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null }: Props) {
+export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null, cover }: Props) {
   const router = useRouter();
   const t = anyDashboardTemplate(dashboard.templateId);
   const initial = useMemo(() => draftFrom(dashboard), [dashboard]);
@@ -431,6 +435,12 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                     <SettingsFields draft={draft} save={save} placeholderName={t.name} errors={error?.fields} />
                   </div>
                 </Panel>
+
+                {cover && (
+                  <Panel title="Imagem de fundo" text="A imagem que aparece na capa deste visual, atrás dos blocos. Troque pela foto ou pelo recorte do seu cliente.">
+                    <CoverSetting dashboardId={dashboard.id} initial={cover} />
+                  </Panel>
+                )}
 
                 <Panel title="Logo deste dashboard" text="Ponha a logo do seu cliente. Ela aparece no topo deste dashboard, no link que você compartilha e no PDF. Vale em todos os planos.">
                   <div className="space-y-2">

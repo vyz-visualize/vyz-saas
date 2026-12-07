@@ -43,6 +43,8 @@ export type SkinProps = {
   screen?: boolean;
   /** Barra da tela (voltar para a lista): o visual encaixa no topo dele, com a paleta dele. */
   bar?: React.ReactNode;
+  /** Logo do cliente (do dashboard, do workspace ou da empresa), para os visuais que a desenham junto do título (LOGO_SKINS). */
+  logo?: string;
   /** Capa (visuais com capa, como o Fachada): a imagem e o endereço. Com onChange, a pessoa troca ali mesmo. */
   cover?: CoverControl;
   /** Planilha do lançamento (o funil de vendas que as plataformas não enxergam). */

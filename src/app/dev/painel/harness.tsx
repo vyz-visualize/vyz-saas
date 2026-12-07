@@ -26,6 +26,8 @@ import { Upsell } from "@/features/workspace/Upsell";
 import { PlanPage } from "@/features/workspace/PlanPage";
 import { WorkspaceProvider } from "@/features/workspace/WorkspaceProvider";
 import type { BillingOverview } from "@/server/billing/queries";
+import { NO_COVER } from "@/features/dashboards/cover";
+import { DashboardLoading } from "@/features/dashboards/DashboardLoading";
 import { DataHarness } from "../dados/harness";
 import { benchPreviews } from "./preview-bench";
 import { SCREENS_DADOS } from "./screens-dados";
@@ -288,12 +290,14 @@ const SCREENS: Record<string, Screen> = {
   configuracoes: { path: "/painel/configuracoes", node: () => <SettingsPage data={SETTINGS} /> },
   // tela cheia do dashboard (FocusShell): o conteúdo é o da bancada /dev/dados
   dashboard: { path: "/painel/dashboards/d1", node: () => <DataHarness /> },
+  // a espera do dashboard (página e dados): silhueta com brilho e barra de progresso
+  carregando: { path: "/painel/dashboards/d1", node: () => <DashboardLoading /> },
   interno: { path: "/painel/interno", node: () => <AdminDashboard report={REPORT} /> },
   usuarios: { path: "/painel/interno/usuarios", node: () => <UsersManager users={USERS} /> },
   // editor do dashboard (aba "Marca e ajustes": logo do cliente por dashboard); salvar não funciona sem banco
   editor: {
     path: "/painel/dashboards/d1/editar",
-    node: (tier) => (
+    node: (tier, _role, params) => (
       <DashboardEditor
         dashboard={{ ...DASHBOARDS[0], accounts: {}, margin: null, metricPrefs: {}, layout: {}, metricGoals: [], logoUrl: null } as DashboardDetail}
         sources={[]}
@@ -303,6 +307,8 @@ const SCREENS: Record<string, Screen> = {
         canArrange={tier === "avancado"}
         workspaceBrand={{ color: "#4B5320", logoUrl: null, hideVyz: false, canEdit: true }}
         preview={{}}
+        // ?capa=1: como num visual com capa (Fachada), com o painel da imagem de fundo
+        cover={params?.get("capa") === "1" ? NO_COVER : undefined}
       />
     ),
   },

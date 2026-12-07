@@ -59,7 +59,7 @@ import { platformCardCount, PlatformTray } from "./layout/LayoutEditor";
 import { KPIS_ID, kindOf, METRIC_CARDS_MAX, readingOrder, type DashboardLayout } from "./layout/model";
 import { useDashboardLayout, type SaveLayout } from "./layout/useDashboardLayout";
 import { SkinView } from "./skins";
-import { hasCoverSkin, isFramedSkin, isSkinPage, skinTabs } from "./skins/blocks";
+import { drawsLogo, hasCoverSkin, isFramedSkin, isSkinPage, skinTabs } from "./skins/blocks";
 import type { MonthReport } from "./skins/shared";
 import type { MmmReadinessData } from "@/features/mmm/readiness";
 import { resultNotice } from "@/features/metrics/result-notice";
@@ -439,6 +439,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         note={nav ? skinNote : undefined}
         screen={nav && screen}
         bar={nav ? skinBar : undefined}
+        logo={nav && screen && drawsLogo(t.skin) ? spec.brand?.logo : undefined}
         cover={hasCoverSkin(t.skin) ? (nav ? capa.cover : { value: capa.cover.value }) : undefined}
         sheet={hasCoverSkin(t.skin) ? (nav ? capa.sheet : { ...capa.sheet, connect: undefined, disconnect: undefined }) : undefined}
         grid={{
@@ -552,8 +553,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         Dashboards
       </Link>
       )}
-      {/* a logo do cliente (do dashboard, do workspace ou da empresa) no topo do visual */}
-      {spec.brand?.logo && (
+      {/* a logo do cliente (do dashboard, do workspace ou da empresa) no topo do visual; alguns visuais a desenham junto do título */}
+      {spec.brand?.logo && !drawsLogo(t?.skin) && (
         // eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre
         <img src={spec.brand.logo} alt="Logo" className="h-8 w-auto max-w-[150px] shrink-0 object-contain" />
       )}
