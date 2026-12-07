@@ -10,6 +10,7 @@
 import { EyeOff, GripVertical, X } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -143,7 +144,13 @@ export function GridCanvas({
   // Na edição a grade fica na altura padrão, mas mede a tela do mesmo jeito: marca onde cada tela termina.
   const fitting = fit && wide && !editing;
   const free = useFitHeight(ref, fit && wide, FIT_BOTTOM);
-  const pages = fitting && free != null ? paginate(items, free, compactBlock) : null;
+  // a aba não cabe na tela sem cortar o que os blocos mostram: cada bloco fica no tamanho do
+  // conteúdo e a página rola (melhor rolar do que esconder números). Vale até a tela ou os
+  // blocos mudarem.
+  const naturalKey = `${free ?? ""}|${items.map((i) => `${i.id}:${i.x}:${i.y}:${i.w}:${i.h}`).join(",")}`;
+  const [natural, setNatural] = useState<{ key: string; heights: number[]; passes: number } | null>(null);
+  const naturalRows = fitting && natural?.key === naturalKey ? natural.heights : null;
+  const pages = fitting && free != null && !naturalRows ? paginate(items, free, compactBlock) : null;
   const marks = editing && free != null ? screenBreaks(items, free, compactBlock) : null;
   const screens = marks?.screens ?? null;
   const setScreens = editor?.setScreens;
@@ -158,7 +165,34 @@ export function GridCanvas({
   const fitted = screen?.heights ?? null;
   const shown = screen?.items ?? items;
   const paged = !!pages && pages.length > 1;
-  const tops = fitted ? rowTops(fitted) : editing ? rowTops(editRows(items, rows, compactBlock)) : null;
+  const tops = naturalRows ? rowTops(naturalRows) : fitted ? rowTops(fitted) : editing ? rowTops(editRows(items, rows, compactBlock)) : null;
+  useLayoutEffect(() => {
+    const host = ref.current;
+    if (!fitting || !host || (!naturalRows && (!fitted || !screen))) return;
+    // no encaixe, os blocos da tela aberta; já no tamanho do conteúdo, todos (até nada ficar cortado)
+    const checked = naturalRows ? items : (screen?.items ?? []);
+    const need = new Map<string, number>();
+    let cut = false;
+    for (const it of checked) {
+      const el = host.querySelector<HTMLElement>(`[data-block="${CSS.escape(it.id)}"]`);
+      if (!el) continue;
+      const { need: n, hidden } = blockNeed(el);
+      need.set(it.id, n);
+      const h = el.getBoundingClientRect().height;
+      // lista comprida num bloco de bom tamanho rola dentro dele (como sempre); corte é bloco baixo
+      // demais para o que mostra, ou conteúdo escondido sem rolagem
+      if (n > h + 4 && (h < CUT_MIN_HEIGHT || hidden || naturalRows)) cut = true;
+    }
+    if (!cut) return;
+    // poucas passadas: um bloco que cresce junto com a altura dele não pode prender a tela num laço
+    const passes = naturalRows ? (natural?.passes ?? 0) : 0;
+    if (passes >= 3) return;
+    const next = naturalHeights(items, need).map((h, r) => Math.max(h, naturalRows?.[r] ?? 0));
+    if (naturalRows && next.every((h, r) => h <= (naturalRows[r] ?? 0) + 2)) return;
+    // medir o que o navegador desenhou e redesenhar: é o caso do layout effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNatural({ key: naturalKey, heights: next, passes: passes + 1 });
+  }, [fitting, naturalRows, natural?.passes, fitted, screen, items, naturalKey, ref]);
   // Page Down / Page Up passam de tela (a rodinha do mouse não)
   useScreenKeys(paged, pageIdx, pages?.length ?? 1, setPage);
   // onde cada tela nova começa, a grade da edição abre um respiro (como a quebra de página de um editor de texto)
@@ -318,6 +352,7 @@ export function GridCanvas({
       ) : (
         <div
           className="relative"
+          data-grid-natural={naturalRows ? "" : undefined}
           style={{ height: rowTop(tops ? tops.length - 1 : rows) - GAP }}
           onDragOver={dragOver}
           onDragLeave={(e) => {
@@ -482,4 +517,39 @@ function Cells({ cols, rows, unit, rowTop }: { cols: number; rows: number; unit:
       ))}
     </div>
   );
+}
+
+/** Abaixo disso, um bloco que não mostra tudo conta como cortado (a aba passa a rolar). */
+const CUT_MIN_HEIGHT = 300;
+
+/**
+ * Altura que o conteúdo do bloco pede: o que rola dentro dele e o que passa do pé dele.
+ * hidden: o que passa do pé fica escondido, sem rolagem (visuais que cortam por dentro).
+ */
+function blockNeed(el: HTMLElement): { need: number; hidden: boolean } {
+  const box = el.getBoundingClientRect();
+  const inner = el.firstElementChild as HTMLElement | null;
+  const scrolls = !!inner && inner.scrollHeight > inner.clientHeight + 4;
+  let need = inner ? inner.scrollHeight : el.clientHeight;
+  let deep = 0;
+  for (const n of el.querySelectorAll<HTMLElement>("*")) {
+    if (n.childElementCount > 0 || !n.textContent?.trim()) continue;
+    const r = n.getBoundingClientRect();
+    if (r.height > 0) deep = Math.max(deep, r.bottom - box.top + 12);
+  }
+  need = Math.ceil(Math.max(need, deep));
+  return { need, hidden: !scrolls && deep > box.height + 4 };
+}
+
+/** Fileiras no tamanho do conteúdo: cada uma com pelo menos ROW e o que o bloco mais alto dela pede. */
+export function naturalHeights(items: PageGrid, need: ReadonlyMap<string, number>): number[] {
+  const rows = gridRows(items);
+  const heights = Array.from({ length: rows }, () => ROW);
+  for (const it of items) {
+    const n = need.get(it.id);
+    if (n == null) continue;
+    const per = (n + GAP) / it.h;
+    for (let r = it.y; r < it.y + it.h; r++) heights[r] = Math.max(heights[r], per);
+  }
+  return heights;
 }

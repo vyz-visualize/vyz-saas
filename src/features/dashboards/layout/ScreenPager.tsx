@@ -26,15 +26,13 @@ export function ScreenPager({ count, index, onChange, labels }: { count: number;
                 <button
                   type="button"
                   aria-current={i === index ? "page" : undefined}
-                  title={names.join(" · ")}
+                  // o nome é o do primeiro bloco da tela; a lista inteira fica na dica (o "+N" confundia)
+                  title={names.length > 1 ? `Nesta tela: ${names.join(", ")}` : undefined}
                   onClick={() => onChange(i)}
                   className={`flex h-8 max-w-[220px] min-w-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${i === index ? "bg-accent text-on-accent" : "text-fg hover:bg-surface-2"}`}
                 >
                   <span className="tnum opacity-70">{i + 1}</span>
-                  <span className="truncate">
-                    {name}
-                    {names.length > 1 ? ` +${names.length - 1}` : ""}
-                  </span>
+                  <span className="truncate">{name}</span>
                 </button>
               </li>
             );

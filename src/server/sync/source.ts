@@ -41,7 +41,7 @@ export interface SyncSource {
   readonly kind: "mock" | "live";
   /** Entidades e fatos diários da conta no intervalo (inclusive). */
   /** breakdowns: false pula as quebras da Meta (elas vêm uma vez por dia; as do banco ficam). */
-  fetch(account: SyncAccount & { platform: SyncPlatform }, range: SyncRange, opts?: { breakdowns?: boolean }): Promise<AccountDataset>;
+  fetch(account: SyncAccount & { platform: SyncPlatform }, range: SyncRange, opts?: { breakdowns?: boolean; /** Métricas por anúncio deste período (maior que o da rodada), na carga única que repõe o que faltou. */ adRange?: SyncRange }): Promise<AccountDataset>;
   /** Só as quebras (carga única de 90 dias das contas que ainda não têm nenhuma). Só a Meta real. */
   fetchBreakdowns?(account: SyncAccount & { platform: SyncPlatform }, range: SyncRange): Promise<{ rows: AccountDataset["breakdownDaily"]; dimensions: NonNullable<AccountDataset["breakdownDimensions"]> }>;
   /** Orgânico (Instagram e Página do Facebook). */
@@ -91,7 +91,7 @@ export const mockSource: SyncSource = {
 export const liveSource: SyncSource = {
   kind: "live",
   async fetch(account, range, opts) {
-    if (account.platform === "meta") return fetchMetaDataset(account, range, { breakdowns: opts?.breakdowns });
+    if (account.platform === "meta") return fetchMetaDataset(account, range, { breakdowns: opts?.breakdowns, adRange: opts?.adRange });
     if (account.platform === "google") return fetchGoogleDataset(account, range);
     if (account.platform === "tiktok") return fetchTikTokDataset(account, range);
     if (account.platform === "linkedin") return fetchLinkedInDataset(account, range);

@@ -6,7 +6,7 @@ import "server-only";
 // Docs: developers.facebook.com/docs/marketing-api/insights
 
 import type { AccountDataset } from "@/features/sync/dataset";
-import type { SyncRange } from "@/features/sync/dates";
+import { addDays, dayNumber, type SyncRange } from "@/features/sync/dates";
 import { metaAuthParams } from "@/server/integrations/meta-auth";
 import { fetchJson, SYNC_CACHE_SECONDS } from "@/server/integrations/providers/http";
 import { getValidAccessToken } from "@/server/integrations/tokens";
@@ -113,13 +113,59 @@ export async function fetchMetaBreakdowns(account: SyncAccount, range: SyncRange
   return { rows: parts.flatMap((p) => p.rows), dimensions: parts.filter((p) => p.ok).map((p) => p.dim) };
 }
 
+/** O intervalo em janelas de até `size` dias, na ordem (a última pode ser menor). */
+export function rangeWindows(range: { from: string; to: string }, size: number): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (let from = range.from; dayNumber(from) <= dayNumber(range.to); from = addDays(from, size)) {
+    const to = addDays(from, size - 1);
+    out.push({ from, to: dayNumber(to) > dayNumber(range.to) ? range.to : to });
+  }
+  return out;
+}
+
+/** Janela das métricas por anúncio: conta com milhares de anúncios estoura o pedido de 90 dias de uma vez. */
+const AD_WINDOW_DAYS = 7;
+const AD_PARALLEL = 3;
+
+/**
+ * Métricas por anúncio em janelas de uma semana, uma de cada vez. A janela que falhar é pedida
+ * dia a dia; o dia que ainda falhar fica de fora (com aviso no log). Antes era um pedido só do
+ * período inteiro, e numa conta grande ele falhava inteiro em silêncio: a galeria de criativos
+ * ficava vazia mesmo com anúncios no ar.
+ */
+async function adInsights(fetchRange: (r: { from: string; to: string }) => Promise<MetaInsight[]>, range: SyncRange): Promise<MetaInsight[]> {
+  let lost = 0;
+  const one = async (w: { from: string; to: string }): Promise<MetaInsight[]> => {
+    try {
+      return await fetchRange(w);
+    } catch {
+      const days: MetaInsight[] = [];
+      for (const d of rangeWindows(w, 1)) {
+        try {
+          days.push(...(await fetchRange(d)));
+        } catch (err) {
+          lost++;
+          if (lost === 1) console.warn("[vyz] Meta: métricas dos anúncios de um dia ficaram de fora", err instanceof Error ? err.message.slice(0, 300) : err);
+        }
+      }
+      return days;
+    }
+  };
+  // três janelas por vez: rápido o bastante para a sincronização e leve para o limite da Meta
+  const windows = rangeWindows(range, AD_WINDOW_DAYS);
+  const out: MetaInsight[] = [];
+  for (let i = 0; i < windows.length; i += AD_PARALLEL) out.push(...(await Promise.all(windows.slice(i, i + AD_PARALLEL).map(one))).flat());
+  if (lost) console.warn(`[vyz] Meta: ${lost} dia(s) sem as métricas dos anúncios`);
+  return out;
+}
+
 /** Dados da conta. Com { breakdowns: false }, sem as quebras (que podem ir numa rodada à parte). */
-export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, opts: { breakdowns?: boolean } = {}): Promise<AccountDataset> {
+export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, opts: { breakdowns?: boolean; adRange?: SyncRange } = {}): Promise<AccountDataset> {
   const token = await getValidAccessToken(account.connectionId);
   const act = actOf(account);
   const timeRange = JSON.stringify({ since: range.from, until: range.to });
-  const insights = (level: string, fields: string) =>
-    all<MetaInsight>(`${act}/insights`, { level, fields, time_range: timeRange, time_increment: "1", action_attribution_windows: '["7d_click","1d_view"]' }, token, `Meta: insights ${level}`);
+  const insights = (level: string, fields: string, r: { from: string; to: string } = range) =>
+    all<MetaInsight>(`${act}/insights`, { level, fields, time_range: r === range ? timeRange : JSON.stringify({ since: r.from, until: r.to }), time_increment: "1", action_attribution_windows: '["7d_click","1d_view"]' }, token, `Meta: insights ${level}`);
 
   // quebras da conta (Público e abas da Meta), em paralelo com o resto
   const breakdownsP = opts.breakdowns === false ? Promise.resolve({ rows: [], dimensions: [] as MetaBreakdownDimension[] }) : fetchMetaBreakdowns(account, range, token);
@@ -138,7 +184,7 @@ export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, o
       "anúncios",
     ),
     insights("campaign", `campaign_id,${INSIGHT_FIELDS}`),
-    optional(insights("ad", `ad_id,${INSIGHT_FIELDS},${AD_EXTRA_FIELDS}`), "métricas dos anúncios"),
+    adInsights((r) => insights("ad", `ad_id,${INSIGHT_FIELDS},${AD_EXTRA_FIELDS}`, r), opts.adRange ?? range),
     insights("account", "date_start,reach"),
   ]);
 

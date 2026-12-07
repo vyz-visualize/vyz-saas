@@ -87,3 +87,13 @@ export function failureMessage(technical: string | null, generic: string): strin
   }
   return generic;
 }
+
+/**
+ * Carga única das métricas por anúncio da Meta: a conta que gastou nos últimos 90 dias e não tem
+ * nenhuma linha por anúncio nesse período (a busca do período inteiro falhava em contas grandes)
+ * pede as dos 90 dias uma vez, em janelas de uma semana. Sem isso, a galeria de criativos fica
+ * vazia até a janela de 7 dias da rodada diária encher.
+ */
+export function needsAdBackfill(a: { trigger: "initial" | "scheduled" | "manual"; platform: string; isMock: boolean; hasAdRows: boolean; hasRecentSpend: boolean }): boolean {
+  return a.trigger !== "initial" && a.platform === "meta" && !a.isMock && !a.hasAdRows && a.hasRecentSpend;
+}

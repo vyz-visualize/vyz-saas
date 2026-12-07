@@ -215,7 +215,7 @@ export function PulsoSkin({
     >
       <SkinBar palette={PAGE} bar={bar} className="px-4 pt-3 @[700px]:px-5" />
       <div
-        className={`grid overflow-hidden ${screen ? "flex-1" : "rounded-[28px] border"} ${ownPage ? "" : closed ? "@[1000px]:grid-cols-[minmax(0,1fr)_64px]" : "@[1000px]:grid-cols-[minmax(0,1fr)_300px]"}`}
+        className={`grid overflow-clip ${screen ? "flex-1" : "rounded-[28px] border"} ${ownPage ? "" : closed ? "@[1000px]:grid-cols-[minmax(0,1fr)_64px]" : "@[1000px]:grid-cols-[minmax(0,1fr)_300px]"}`}
         style={{ background: C.frame, borderColor: C.line }}
       >
         <div className={`flex min-w-0 gap-5 p-4 @[700px]:p-5 ${screen ? "pb-[var(--screen-pb,7rem)] @[700px]:pb-[var(--screen-pb,7rem)]" : ""}`}>
@@ -226,7 +226,7 @@ export function PulsoSkin({
             className={`hidden w-[88px] shrink-0 flex-col items-center gap-2 rounded-[26px] py-4 text-white @[700px]:flex ${screen ? "max-h-full" : "sticky top-4 max-h-[calc(100dvh-2rem)] self-start"}`}
             style={{ background: C.side }}
           >
-            <nav aria-label="Páginas" data-tour="abas" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto overscroll-contain px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <nav aria-label="Páginas" data-tour="abas" className={`flex min-h-0 w-full flex-1 flex-col items-center ${pages.length > 8 ? "gap-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)]" : "gap-1.5"} overflow-y-auto overscroll-contain px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
               {pages.map((p) => {
                 const Icon = PAGE_ICON[p] ?? BarChart3;
                 const on = p === active;
@@ -237,7 +237,7 @@ export function PulsoSkin({
                     title={pageName(p)}
                     onClick={() => onPage?.(p)}
                     aria-current={on ? "page" : undefined}
-                    className="flex w-full shrink-0 flex-col items-center gap-1 rounded-[14px] px-1 py-2 text-[9.5px] leading-tight transition-colors"
+                    className={`flex w-full shrink-0 flex-col items-center gap-1 rounded-[14px] px-1 ${pages.length > 8 ? "py-1.5" : "py-2"} text-[9.5px] leading-tight transition-colors`}
                     style={on ? { background: C.sideActive, boxShadow: "0 6px 20px rgba(123,92,255,.45)" } : { color: "rgb(255 255 255 / 0.72)" }}
                   >
                     <Icon size={18} aria-hidden />
