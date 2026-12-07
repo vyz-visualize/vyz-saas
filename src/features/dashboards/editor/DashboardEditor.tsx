@@ -5,10 +5,10 @@
 // Recursos, Metas e Marca e ajustes. Tudo fica no rascunho até o Salvar; quem grava
 // é o servidor (updateDashboard), que confere plano, páginas e contas de novo.
 
-import { ArrowDown, GripVertical, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, GripVertical, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { ColorField } from "@/components/ui/ColorField";
 import { FileInput } from "@/components/ui/FileInput";
@@ -22,6 +22,7 @@ import { availableIn, canUse, TIER_LABEL, type Tier } from "@/features/pricing/e
 import { composePages, FEATURES, featureFits, type FeatureId } from "@/features/templates/dashboards/composed";
 import { anyDashboardTemplate, REAL_DATA_PLATFORMS, usesAccounts } from "@/features/templates/live";
 import { PAGES } from "@/features/templates/pages";
+import { projectHref } from "@/features/workspace/nav";
 import { saveDashboardLayout, saveDashboardMetricPrefs, updateDashboard } from "@/server/dashboards/actions";
 import { askLayout } from "@/server/dashboards/ask";
 import { removeDashboardLogo, uploadDashboardLogo } from "@/server/dashboards/logo-actions";
@@ -98,10 +99,30 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, pending]);
 
+  // "Adicionar mais contas" abre a página de contas em outra guia: ao voltar para esta, a lista se atualiza
+  const addingAccounts = useRef(false);
+  useEffect(() => {
+    const back = () => {
+      if (!addingAccounts.current) return;
+      addingAccounts.current = false;
+      router.refresh();
+    };
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, [router]);
+
   if (!t) return <p className="text-fg-2">Template não encontrado.</p>;
   const composed = !!t.composed;
   const pickAccounts = usesAccounts(t);
   const linkable = sources.filter((s) => t.sources.includes(s.platformId) || isGenericAdPlatform(s.platformId)).filter((s) => (REAL_DATA_PLATFORMS as readonly string[]).includes(s.platformId) || isGenericAdPlatform(s.platformId));
+  // no editor aparecem só as contas ligadas (ativas). A desativada que este dashboard já usa continua, para dar para tirar.
+  const listed = linkable.filter((s) => s.isEnabled || initial.accountIds.includes(s.id) || draft.accountIds.includes(s.id));
+  const accountsHref = dashboard.projectId ? projectHref(dashboard.projectId, "contas") : "/painel/contas";
+  const moreAccounts = (label: string, className: string) => (
+    <a href={accountsHref} target="_blank" rel="noopener noreferrer" onClick={() => (addingAccounts.current = true)} className={className}>
+      {label} <ArrowUpRight size={14} aria-hidden />
+    </a>
+  );
   const platforms = platformsOf(draft.accountIds, sources);
   const features = featuresOf(draft.pages);
   const profile = t.profile;
@@ -262,35 +283,30 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto p-4">
             {tab === "contas" && (
               <Panel title="Contas" text={pickAccounts ? "Os números das contas marcadas são somados. Trocar as contas monta as páginas de novo." : "Este modelo usa dados de exemplo e não lê contas."}>
-                {pickAccounts && (linkable.length === 0 ? (
+                {pickAccounts && (listed.length === 0 ? (
                   <div className="space-y-2 rounded-control border border-dashed border-line p-3 text-[13.5px]">
                     <p className="text-fg-2">Nenhuma conta conectada ainda.</p>
-                    <Link href="/painel/contas" className={btn.small}>
-                      Conectar em Contas
-                    </Link>
+                    {moreAccounts("Conectar em Contas", btn.small)}
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {[...new Set(linkable.map((s) => s.platformId))].map((pid) => (
+                    {[...new Set(listed.map((s) => s.platformId))].map((pid) => (
                       <section key={pid} className="space-y-2">
                         <h3 className="flex items-center gap-2 text-[13px] font-semibold">
                           <PlatformIcon id={pid} size={22} />
                           {PLATFORMS[pid].name}
-                          <span className="font-normal text-fg-2 tnum">{linkable.filter((s) => s.platformId === pid && draft.accountIds.includes(s.id)).length || ""}</span>
+                          <span className="font-normal text-fg-2 tnum">{listed.filter((s) => s.platformId === pid && draft.accountIds.includes(s.id)).length || ""}</span>
                         </h3>
                         <ul className="space-y-1.5">
-                          {linkable
+                          {listed
                             .filter((s) => s.platformId === pid)
                             .map((a) => {
-                              const linked = initial.accountIds.includes(a.id);
-                              const off = !a.isEnabled && !linked;
                               return (
-                                <li key={a.id} className={`rounded-control border border-line bg-bg p-2.5 ${off ? "opacity-70" : ""}`}>
+                                <li key={a.id} className="rounded-control border border-line bg-bg p-2.5">
                                   <Checkbox
                                     label={<span className="font-medium">{a.name}</span>}
-                                    hint={[a.businessName, a.isEnabled ? (a.lastSyncedAt ? "ativa" : "ativa · importando") : linked ? "desativada · os dados já importados continuam" : "desativada · ative em Contas"].filter(Boolean).join(" · ")}
+                                    hint={[a.businessName, a.isEnabled ? (a.lastSyncedAt ? "ativa" : "ativa · importando") : "desativada · os dados já importados continuam"].filter(Boolean).join(" · ")}
                                     checked={draft.accountIds.includes(a.id)}
-                                    disabled={off}
                                     onChange={(on) => setAccounts(on ? [...draft.accountIds, a.id] : draft.accountIds.filter((x) => x !== a.id))}
                                   />
                                 </li>
@@ -300,6 +316,9 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                       </section>
                     ))}
                     {draft.accountIds.length === 0 && <p className="text-[12.5px] text-fg-2">Sem conta marcada, o dashboard mostra dados de exemplo.</p>}
+                    <p className="border-t border-line pt-3 text-[13px] text-fg-2">
+                      Falta alguma conta? {moreAccounts("Adicionar mais contas", "inline-flex items-center gap-1 font-semibold text-accent underline-offset-4 hover:underline")}
+                    </p>
                   </div>
                 ))}
               </Panel>
