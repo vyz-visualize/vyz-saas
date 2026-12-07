@@ -257,7 +257,7 @@ export async function syncAdAccount(adAccountId: string, trigger: SyncTrigger, o
       rowsWritten = written.days + written.posts;
       byTable = { organic_daily: written.days, organic_posts: written.posts };
     } else {
-      const ads = { ...current, platform: current.platform as Exclude<typeof current.platform, "instagram" | "facebook" | "ga4" | "rdstation" | "hubspot" | "pipedrive" | "kommo"> };
+      const ads = { ...current, platform: current.platform as Exclude<typeof current.platform, "instagram" | "facebook" | "ga4" | "rdstation" | "hubspot" | "pipedrive" | "kommo" | "salesforce"> };
       // as quebras da Meta uma vez por dia (e na primeira sincronização da conta); a conta que ainda
       // não tem nenhuma pede, uma vez, as dos últimos 90 dias (se houver vaga nesta rodada)
       const candidate = !!source.fetchBreakdowns && needsBreakdownBackfill({ trigger, platform: ads.platform, isMock: current.isMock, hasBreakdownRows: false, hasRecentSpend: true });

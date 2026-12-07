@@ -129,8 +129,8 @@ function connectState(role: MemberRole, connected: boolean): ConnectState {
   }
   return {
     platforms,
-    providers: ["meta", "google", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo"],
-    loginReady: ["meta", "google", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo"],
+    providers: ["meta", "google", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"],
+    loginReady: ["meta", "google", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"],
     limit: { accountsQuantity: 15, billableAccounts: connected ? 5 : 0, maxAccountsPerPlatform: 3 },
     projects: connected ? PROJECTS : [],
     canManage: role === "owner" || role === "admin",

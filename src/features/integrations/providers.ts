@@ -4,7 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 
-export const PROVIDER_IDS = ["meta", "google", "ga4", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo"] as const;
+export const PROVIDER_IDS = ["meta", "google", "ga4", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** Os dois logins principais: aparecem sempre (onboarding, início, tela de contas). */
@@ -193,6 +193,19 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada conta do Kommo conta como 1 conta do plano.",
     groupLabel: "Conta",
     permissions: [{ scope: "crm", label: "Ler leads e contatos", detail: "Leads, etapas do funil e valores ganhos para cruzar com a mídia. Só leitura." }],
+  },
+  salesforce: {
+    id: "salesforce",
+    platformId: "salesforce",
+    name: "Salesforce",
+    category: "crm",
+    loginName: "login do Salesforce",
+    loginGender: "m",
+    accountNoun: "organização do Salesforce",
+    accountGender: "f",
+    planRule: "Cada organização do Salesforce conta como 1 conta do plano.",
+    groupLabel: "Organização",
+    permissions: [{ scope: "api", label: "Ler oportunidades e leads", detail: "Oportunidades, etapas do funil e valores ganhos para cruzar com a mídia. Só leitura." }],
   },
 };
 

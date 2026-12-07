@@ -17,6 +17,7 @@ import { linkedinProvider } from "./providers/linkedin";
 import { graph, metaProvider } from "./providers/meta";
 import { account, bearer } from "./providers/oauth2";
 import { PIPEDRIVE_API_TOKEN, pipedriveProvider } from "./providers/pipedrive";
+import { salesforceInstance, salesforceProvider } from "./providers/salesforce";
 import { TIKTOK_API, tiktokData, tiktokProvider, type TiktokEnvelope } from "./providers/tiktok";
 import { ProviderError, type DiscoveredAccount, type OAuthTokens, type ProviderProfile } from "./providers/types";
 
@@ -39,6 +40,8 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
       return checkPipedrive(fields.token ?? "");
     case "kommo":
       return checkKommo(fields);
+    case "salesforce":
+      return checkSalesforce(fields);
     default:
       throw appError("validation", "Esta plataforma ainda não aceita conexão por token.");
   }
@@ -274,5 +277,29 @@ async function checkKommo(fields: Record<string, string>): Promise<TokenCheck> {
     return { tokens: { accessToken: packed, expiresAt: jwtExpiry(token), scopes: ["crm", TOKEN_SCOPE] }, profile: asToken(profile), accounts };
   } catch (err) {
     throw platformError(err, "Kommo");
+  }
+}
+
+// ---- Salesforce ------------------------------------------------------------------------------
+
+async function checkSalesforce(fields: Record<string, string>): Promise<TokenCheck> {
+  const typed = (fields.domain ?? "").trim();
+  required(typed, "domain", "Cole o endereço da organização (Instance Url), como https://suaempresa.my.salesforce.com.");
+  let instance: string;
+  try {
+    instance = salesforceInstance(typed);
+  } catch {
+    throw fieldError("O endereço precisa ser o da sua organização no Salesforce, como https://suaempresa.my.salesforce.com.", "domain");
+  }
+  const token = cleanToken(fields.token ?? "");
+  if (token.length < 40 || !token.includes("!")) throw fieldError("Esse não parece o Access Token do Salesforce (começa com 00D e tem um ! no meio). Copie de novo, inteiro (passo 2).");
+  const packed = `${instance}|${token}`;
+  const sf = salesforceProvider();
+  try {
+    const [profile, accounts] = await Promise.all([sf.fetchProfile(packed), sf.listAccounts(packed)]);
+    return { tokens: { accessToken: packed, scopes: ["api", TOKEN_SCOPE] }, profile: asToken(profile), accounts };
+  } catch (err) {
+    if (err instanceof ProviderError && err.status === 401) throw fieldError("O Salesforce recusou o token: ele venceu ou a sessão foi encerrada. Rode sf org display de novo e cole o token novo.");
+    throw platformError(err, "Salesforce");
   }
 }

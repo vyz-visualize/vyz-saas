@@ -13,6 +13,7 @@ import "server-only";
 //   Pipedrive: developers.pipedrive.com/docs/api/v1 (Deals, Stages, Persons)
 //   RD Station CRM v2: developers.rdstation.com/reference (crm-v2: deals, pipelines, contacts)
 //   Kommo: developers.kommo.com/reference (leads list com filter[created_at], leads/pipelines)
+//   Salesforce: REST API, SOQL em Opportunity, OpportunityStage e Lead
 
 import { buildCrmDays, crmInstant, crmNumber, type CrmDataset, type CrmDealInput, type CrmDealStatus, type CrmPlatform } from "@/features/sync/crm";
 import type { SyncRange } from "@/features/sync/dates";
@@ -21,6 +22,7 @@ import { fetchJson } from "@/server/integrations/providers/http";
 import { kommoDomain } from "@/server/integrations/providers/kommo";
 import { bearer } from "@/server/integrations/providers/oauth2";
 import { pipedriveAuth } from "@/server/integrations/providers/pipedrive";
+import { salesforceAuth, SALESFORCE_API_VERSION } from "@/server/integrations/providers/salesforce";
 import { ProviderError } from "@/server/integrations/providers/types";
 import { getValidAccessToken } from "@/server/integrations/tokens";
 import type { SyncAccount } from "../source";
@@ -49,6 +51,7 @@ export async function fetchCrmDataset(account: SyncAccount & { platform: CrmPlat
     account.platform === "hubspot" ? await hubspot(token, range)
     : account.platform === "pipedrive" ? await pipedrive(token, range)
     : account.platform === "kommo" ? await kommo(token, range)
+    : account.platform === "salesforce" ? await salesforce(token, range)
     : await rdstation(token, range);
   const daily = buildCrmDays({ range, timeZone: account.timezone, leads: collected.leads, deals: collected.deals });
   return { platform: account.platform, accountExternalId: account.externalId, range: { from: range.from, to: range.to }, daily };
@@ -309,4 +312,57 @@ async function kommo(packed: string, range: SyncRange): Promise<Collected> {
   });
   // no Kommo o "lead" é o próprio negócio: cada lead criado no período conta como lead novo
   return { leads: created.map((d) => crmInstant(d.created_at)), deals };
+}
+
+// ---- Salesforce (REST API, SOQL) -------------------------------------------------------------
+
+type SfOpp = { Id: string; Amount?: number | null; StageName?: string | null; IsClosed?: boolean; IsWon?: boolean; CreatedDate?: string; CloseDate?: string | null };
+type SfPage<T> = { records?: T[]; nextRecordsUrl?: string; done?: boolean };
+
+/** Instante do Salesforce ("2024-01-02T10:00:00.000+0000") ou data ("2024-01-02"). */
+const sfInstant = (v: string | null | undefined) => crmInstant(v ? v.replace(/([+-]\d{2})(\d{2})$/, "$1:$2") : v);
+/** Literal de data e hora do SOQL (UTC, sem aspas). */
+const soqlDateTime = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const soqlDate = (d: Date) => d.toISOString().slice(0, 10);
+
+async function salesforceAll<T>(packed: string, soql: string, label: string): Promise<T[]> {
+  const { base, token } = salesforceAuth(packed);
+  const out: T[] = [];
+  let next: string | undefined = `/services/data/${SALESFORCE_API_VERSION}/query?q=${encodeURIComponent(soql)}`;
+  for (let page = 0; next && page < MAX_PAGES; page++) {
+    // o nextRecordsUrl é um caminho da mesma instância
+    if (!next.startsWith("/services/data/")) break;
+    const res: SfPage<T> = await fetchJson<SfPage<T>>(`${base}${next}`, { headers: bearer(token), label, rejectCode: "provedor_recusou", timeoutMs: 30_000 });
+    out.push(...(res.records ?? []));
+    next = res.done ? undefined : res.nextRecordsUrl;
+  }
+  return out;
+}
+
+async function salesforce(packed: string, range: SyncRange): Promise<Collected> {
+  const { from, to } = bounds(range);
+  const fields = "Id, Amount, StageName, IsClosed, IsWon, CreatedDate, CloseDate";
+  const stages = await optional("Salesforce: etapas", new Map<string, number>(), async () => {
+    const rows = await salesforceAll<{ MasterLabel?: string; ApiName?: string; SortOrder?: number }>(packed, "SELECT MasterLabel, ApiName, SortOrder FROM OpportunityStage WHERE IsActive = true", "Salesforce: etapas");
+    const m = new Map<string, number>();
+    for (const s of rows) {
+      if (s.ApiName) m.set(s.ApiName, s.SortOrder ?? 0);
+      if (s.MasterLabel) m.set(s.MasterLabel, s.SortOrder ?? 0);
+    }
+    return m;
+  });
+  const created = await salesforceAll<SfOpp>(packed, `SELECT ${fields} FROM Opportunity WHERE CreatedDate >= ${soqlDateTime(from)} AND CreatedDate <= ${soqlDateTime(to)}`, "Salesforce: oportunidades");
+  const wonInRange = await optional("Salesforce: ganhos do período", [] as SfOpp[], () =>
+    salesforceAll<SfOpp>(packed, `SELECT ${fields} FROM Opportunity WHERE IsWon = true AND CloseDate >= ${soqlDate(from)} AND CloseDate <= ${soqlDate(to)}`, "Salesforce: ganhos"),
+  );
+  const leads = await optional("Salesforce: leads", [] as (Date | null)[], async () =>
+    (await salesforceAll<{ CreatedDate?: string }>(packed, `SELECT CreatedDate FROM Lead WHERE CreatedDate >= ${soqlDateTime(from)} AND CreatedDate <= ${soqlDateTime(to)}`, "Salesforce: leads")).map((l) => sfInstant(l.CreatedDate)),
+  );
+  const deals = dedupe([created, wonInRange].map((l) => l.map((d) => ({ ...d, id: d.Id })))).map((d): CrmDealInput => {
+    const status: CrmDealStatus = d.IsWon ? "won" : d.IsClosed ? "lost" : "open";
+    const stage = d.StageName?.trim() || "(sem etapa)";
+    // CloseDate é a data prevista enquanto a oportunidade está aberta: só vale como fechamento quando fechou
+    return { createdAt: sfInstant(d.CreatedDate), closedAt: d.IsClosed ? sfInstant(d.CloseDate) : null, status, stage, stageOrder: stages.get(stage) ?? 0, value: crmNumber(d.Amount) };
+  });
+  return { leads, deals };
 }

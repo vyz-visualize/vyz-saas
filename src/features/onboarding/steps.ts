@@ -87,6 +87,7 @@ export const EXTRA_PLATFORMS: readonly { id: string; name: string; provider?: Pr
   { id: "hubspot", name: "HubSpot", provider: "hubspot" },
   { id: "pipedrive", name: "Pipedrive", provider: "pipedrive" },
   { id: "kommo", name: "Kommo", provider: "kommo" },
+  { id: "salesforce", name: "Salesforce", provider: "salesforce" },
   { id: "planilha", name: "Planilha (Google Sheets ou CSV)", later: "Depois, em Contas" },
   // decisão de 10/11/2026: "Em breve" mesmo com o login pronto no código (app ainda não criado)
   { id: "mercado", name: "Mercado Ads", provider: "mercado", soon: true },

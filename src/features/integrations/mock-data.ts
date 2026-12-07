@@ -32,6 +32,7 @@ export const MOCK_NOTICE: Record<ProviderId, string> = {
   hubspot: NOTICE_OTHER,
   pipedrive: NOTICE_OTHER,
   kommo: NOTICE_OTHER,
+  salesforce: NOTICE_OTHER,
   meta: "Login e contas simulados. A conexão real com o Meta precisa do app aprovado (ads_read e business_management), da configuração do Login for Business e das credenciais no servidor.",
   google:
     "Login e contas simulados. A conexão real com o Google precisa do cliente OAuth com a tela de consentimento verificada para o Google Ads, do developer token e das credenciais no servidor.",
@@ -48,6 +49,7 @@ export const MOCK_PROFILES: Record<ProviderId, MockProfile> = {
   hubspot: { id: "mock-hubspot-4512345", ...ANA },
   pipedrive: { id: "mock-pipedrive-991203", ...ANA },
   kommo: { id: "mock-kommo-3041122", ...ANA },
+  salesforce: { id: "mock-salesforce-0055g00000", ...ANA },
   meta: { id: "mock-meta-1029384756", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
   google: { id: "mock-google-2093847561", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
 };
@@ -67,6 +69,7 @@ export const MOCK_ACCOUNTS: Record<ProviderId, MockAccount[]> = {
   hubspot: one("4512345", "Loja Exemplo · HubSpot"),
   pipedrive: one("1234567", "Loja Exemplo · Pipedrive"),
   kommo: one("lojaexemplo", "Loja Exemplo · Kommo"),
+  salesforce: one("00D5g000000LOJA", "Loja Exemplo · Salesforce"),
   meta: [
     { externalId: "act_1029384756", name: "Loja Exemplo · Vendas", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },
     { externalId: "act_5647382910", name: "Loja Exemplo · Remarketing", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },

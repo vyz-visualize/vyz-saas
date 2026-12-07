@@ -16,6 +16,7 @@ import { metaProvider } from "./meta";
 import { mockProvider } from "./mock";
 import { pipedriveProvider } from "./pipedrive";
 import { rdstationProvider } from "./rdstation";
+import { salesforceProvider } from "./salesforce";
 import { tiktokProvider } from "./tiktok";
 import type { OAuthProvider } from "./types";
 
@@ -30,6 +31,7 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   hubspot: hubspotProvider,
   pipedrive: pipedriveProvider,
   kommo: kommoProvider,
+  salesforce: salesforceProvider,
 };
 
 /** Variáveis que ligam cada login real (as duas precisam estar preenchidas). */
@@ -44,6 +46,7 @@ const CREDENTIALS: Record<ProviderId, [keyof ServerEnv, keyof ServerEnv]> = {
   hubspot: ["HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_SECRET"],
   pipedrive: ["PIPEDRIVE_CLIENT_ID", "PIPEDRIVE_CLIENT_SECRET"],
   kommo: ["KOMMO_CLIENT_ID", "KOMMO_CLIENT_SECRET"],
+  salesforce: ["SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET"],
 };
 
 /** O login real deste provedor tem credenciais no servidor (no modo simulado, todos aparecem). */

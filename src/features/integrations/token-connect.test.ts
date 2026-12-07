@@ -42,7 +42,7 @@ describe("conexão por token", () => {
   });
 
   it("token em todas as plataformas com API e conferência pronta; Google Ads e RD Station seguem só pelo login", () => {
-    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "hubspot", "kommo", "linkedin", "meta", "pipedrive", "tiktok"]);
+    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "hubspot", "kommo", "linkedin", "meta", "pipedrive", "salesforce", "tiktok"]);
     expect(tokenGuide("google")).toBeNull();
     expect(tokenGuide("rdstation")).toBeNull();
     for (const g of Object.values(TOKEN_GUIDES)) {

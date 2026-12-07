@@ -13,6 +13,7 @@ export type PlatformId =
   | "hubspot"
   | "pipedrive"
   | "kommo"
+  | "salesforce"
   | "crm"
   | "youtube"
   | "mercado"
@@ -188,6 +189,14 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     tier: "base",
     fields: [{ key: "account", label: "Subdomínio da conta", kind: "text", placeholder: "minhaempresa (de minhaempresa.kommo.com)" }],
   },
+  salesforce: {
+    id: "salesforce",
+    name: "Salesforce",
+    short: "Salesforce",
+    kind: "crm",
+    tier: "base",
+    fields: [{ key: "account", label: "ID da organização", kind: "text", placeholder: "00D5g000000XXXX", hint: "Melhor conectar pelo token do Salesforce, em Contas." }],
+  },
   x: {
     id: "x",
     name: "X Ads",
@@ -234,6 +243,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "hubspot",
   "pipedrive",
   "kommo",
+  "salesforce",
   "crm",
   "youtube",
   "mercado",

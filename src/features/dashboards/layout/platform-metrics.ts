@@ -122,6 +122,11 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     api: "Kommo API v4 (login OAuth)",
     metrics: [m("leads", "contacts"), m("qualified", "leads · pipeline"), m("conversions", "leads · status 142"), m("revenue", "leads · price")],
   },
+  salesforce: {
+    status: "soon",
+    api: "Salesforce REST API (token)",
+    metrics: [m("leads", "Lead"), m("qualified", "Opportunity · aberta"), m("conversions", "Opportunity · IsWon"), m("revenue", "Opportunity · Amount")],
+  },
   x: { status: "soon", api: "X Ads API (stats)", metrics: [m("spend", "billed_charge_local_micro"), m("impressions", "impressions"), m("clicks", "clicks"), m("ctr", "clicks ÷ impressions")] },
   spotify: { status: "soon", api: "Spotify Ads API", metrics: [m("spend", "spend"), m("impressions", "impressions"), m("clicks", "clicks")] },
   globo: { status: "soon", api: "Globo Ads", metrics: [] },

@@ -46,6 +46,7 @@ const BADGES: Record<string, { bg: string; fg?: string; text: string }> = {
   rdstation: { bg: "#1A2F5A", text: "RD" },
   pipedrive: { bg: "#017737", text: "P" },
   kommo: { bg: "#339DC7", text: "K" },
+  salesforce: { bg: "#00A1E0", text: "SF" },
   globo: { bg: "#E30613", text: "g" },
   chatgpt: { bg: "#10A37F", text: "AI" },
 };
