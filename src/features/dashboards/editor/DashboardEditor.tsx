@@ -235,7 +235,8 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
   // páginas que valem para as contas e os recursos (modelos novos); recursos ficam na aba deles
   const fitting = composed ? new Set<string>([...composePages(platforms, features), ...draft.pages]) : null;
   const featureIds = new Set<string>(FEATURES.map((f) => f.id));
-  const pageChoices = pageOptions(t, pagesTier).filter((o) => (!fitting || fitting.has(o.id)) && !(composed && featureIds.has(o.id)));
+  // o comparativo de criativos virou aba de Criativos (pelo plano): a página antiga não é mais uma escolha
+  const pageChoices = pageOptions(t, pagesTier).filter((o) => (!fitting || fitting.has(o.id)) && !(composed && (featureIds.has(o.id) || o.id === "criativos-ao-vivo")));
 
   // KPIs que aparecem nos cards das páginas escolhidas (as metas por métrica partem deles)
   const kpis = [...new Set(draft.pages.flatMap((p) => pageLayout(t, p).kpis.map((k) => k.metric)))] as MetricId[];
@@ -353,6 +354,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
             saveLayout={saveLayout}
             askLayout={askLayout}
             canArrange={canArrange}
+            creativesAccess={{ tier, upsell: true }}
           />
         </div>
 

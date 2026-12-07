@@ -42,7 +42,7 @@ import {
   type LayoutItem,
   type PageGrid,
 } from "./model";
-import { useFitHeight } from "./useFitHeight";
+import { FIT_BOTTOM, useFitHeight } from "./useFitHeight";
 import { ScreenPager, useScreenKeys } from "./ScreenPager";
 
 export type Block = { label: string; node: ReactNode };
@@ -88,8 +88,6 @@ type Props = {
   contain?: boolean;
 };
 
-/** Respiro entre o pé da grade e o pé da tela, no encaixe. */
-export const FIT_BOTTOM = 16;
 /** Na edição, o cabeçalho de cada bloco (nome, largura, ocultar) fica por cima do conteúdo. */
 const EDIT_HEADER = 36;
 /** Na edição, o respiro onde uma tela nova começa: a linha e o selo ficam nele, sem cobrir nenhum bloco. */

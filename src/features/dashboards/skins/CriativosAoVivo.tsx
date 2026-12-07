@@ -4,9 +4,12 @@
 // duelo entre dois criativos com a confiança estatística da diferença de CTR e o alerta de
 // fadiga (frequência alta). Os números são os do período, da última sincronização: nada de
 // "ao vivo" (as contas sincronizam algumas vezes por dia).
+// Nos dashboards com contas ligadas, é o miolo da aba Comparativo da página de Criativos.
+// Cada criativo aparece com a imagem dele (vídeo: a capa), não só com o nome: no ranking, no
+// duelo e na fadiga. Sem imagem (ou se o link dela expirou), a miniatura neutra.
 
 import { CreativeImage, isVideoFormat } from "../widgets/CreativeImage";
-import { Clock, Flame, Trophy } from "lucide-react";
+import { Clock, Flame, ImageOff, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   decimal,
@@ -26,6 +29,23 @@ import { CardMetricsButton, cardValue, CreativeDetailModal, useCardPrefs } from 
 import { cardLabel, cardShort, fromDataset, metricsFor, type CardCreative } from "@/features/analytics/creatives/card-metrics";
 
 type Sort = "cpa" | "ctr" | "conv";
+
+/** A imagem do criativo (vídeo: a capa, com o play). Sem imagem: a miniatura neutra. */
+function AdImage({ c, className, compact = false }: { c: { imageUrl?: string | null; format: string } | null | undefined; className: string; compact?: boolean }) {
+  return (
+    <CreativeImage
+      src={c?.imageUrl}
+      video={isVideoFormat(c?.format)}
+      compact={compact}
+      className={className}
+      fallback={
+        <span className="absolute inset-0 grid place-items-center bg-surface-2 text-fg-2" data-sem-imagem>
+          <ImageOff size={compact ? 14 : 22} aria-hidden />
+        </span>
+      }
+    />
+  );
+}
 
 /** "atualizado às 14:05" no fuso da conta (sem a hora, nada). */
 export function syncedAtLabel(syncedAt: string | undefined, timeZone = "America/Sao_Paulo"): string | null {
@@ -166,16 +186,8 @@ export function CriativosAoVivoSkin({ ctx, periodLabel, grid, syncedAt, timeZone
                       >
                         {i === 0 && (sort !== "cpa" || c.cpa !== null) ? <Trophy size={13} /> : i + 1}
                       </span>
-                      {/* com dados reais, a imagem do anúncio ao lado do nome (a amostra não tem imagem) */}
-                      {c.imageUrl && (
-                        <CreativeImage
-                          src={c.imageUrl}
-                          video={isVideoFormat(c.format)}
-                          compact
-                          className="size-9 shrink-0 rounded-[8px]"
-                          fallback={<span className="block size-full bg-accent-soft" />}
-                        />
-                      )}
+                      {/* a imagem do anúncio ao lado do nome (sem imagem, a miniatura neutra) */}
+                      <AdImage c={c} compact className="size-12 shrink-0 rounded-[8px]" />
                       <span className="min-w-0 flex-1">
                         <button type="button" onClick={() => setDetail(c.id)} className="block max-w-full truncate text-left text-[12.5px] font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent" title={`${c.name}: ver todas as métricas`}>
                           {c.name}
@@ -197,26 +209,29 @@ export function CriativosAoVivoSkin({ ctx, periodLabel, grid, syncedAt, timeZone
           ),
           "s-duelo": (
             <Panel title="Duelo de criativos">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 {[
-                  [a, setA],
-                  [b, setB],
-                ].map(([c, set], k) => (
-                  <select
-                    key={k}
-                    value={(c as typeof a)?.id}
-                    onChange={(e) =>
-                      (set as (v: string) => void)(e.target.value)
-                    }
-                    className="h-9 min-w-0 rounded-control border border-line bg-bg px-2 text-[12px]"
-                    aria-label={k === 0 ? "Criativo A" : "Criativo B"}
-                  >
-                    {live.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
+                  { c: a, set: setA },
+                  { c: b, set: setB },
+                ].map(({ c, set }, k) => (
+                  <div key={k} className="min-w-0" data-duelo-lado={k === 0 ? "a" : "b"}>
+                    {/* a peça escolhida, com a cor dela nas barras de baixo: o duelo mostra a imagem, não só o nome */}
+                    <span className="mb-2 block rounded-[12px] p-[3px]" style={{ background: SERIES[k] }}>
+                      <AdImage c={c} className="aspect-[4/3] w-full rounded-[9px]" />
+                    </span>
+                    <select
+                      value={c?.id}
+                      onChange={(e) => set(e.target.value)}
+                      className="h-9 w-full min-w-0 rounded-control border border-line bg-bg px-2 text-[12px]"
+                      aria-label={k === 0 ? "Criativo A" : "Criativo B"}
+                    >
+                      {live.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 ))}
               </div>
               {pa && pb && (
@@ -326,9 +341,10 @@ export function CriativosAoVivoSkin({ ctx, periodLabel, grid, syncedAt, timeZone
                   {fatigued.slice(0, 4).map((c) => (
                     <li
                       key={c.id}
-                      className="flex items-center justify-between gap-2 text-[12px]"
+                      className="flex items-center gap-2 text-[12px]"
                     >
-                      <span className="min-w-0 truncate">{c.name}</span>
+                      <AdImage c={c} compact className="size-8 shrink-0 rounded-[6px]" />
+                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
                       <span className="shrink-0 rounded-full bg-error-soft px-2 py-0.5 text-[11px] text-error-fg tnum">
                         freq. {decimal(c.frequency, 1)}
                       </span>

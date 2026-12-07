@@ -6,12 +6,9 @@
 // Conteúdo. Com as contas ligadas, os números são os
 // reais; sem elas, a amostra (o mesmo desenho).
 
-import { useRef, type ReactNode } from "react";
 import { LineChart } from "@/components/charts/LineChart";
 import { FitChart } from "@/components/charts/FitChart";
 import { StageFunnel } from "@/components/charts/StageFunnel";
-import { FIT_BOTTOM } from "./layout/GridCanvas";
-import { useFitHeight } from "./layout/useFitHeight";
 import type { DateRange, Kpi, LiveDashboardData } from "@/features/analytics/types";
 import { OrganicContent, OrganicOverview } from "@/features/analytics/organic/OrganicPages";
 import type { OrganicView } from "@/features/analytics/organic";
@@ -35,21 +32,8 @@ export type SourceExtras = {
   organic: { instagram?: OrganicView; facebook?: OrganicView; all?: OrganicView };
 };
 
-/**
- * Encaixe na altura da tela (16:9, sem rolar a página), como a grade dos blocos: a moldura
- * fica com a altura livre e o miolo se divide nela; o que não cabe rola dentro do bloco.
- */
-// @container: os cards e as colunas se ajustam à largura da página (sem ele, ficam 2 por linha e enormes)
-export function FitFrame({ fit, children }: { fit: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const h = useFitHeight(ref, fit, FIT_BOTTOM);
-  const on = fit && h != null && h > 240;
-  return (
-    <div ref={ref} data-fit-on={on ? "" : undefined} style={on ? { height: h } : undefined} className={`@container ${on ? "flex min-h-0 flex-col overflow-hidden" : ""}`}>
-      {children}
-    </div>
-  );
-}
+// o encaixe na altura da tela (sem rolar a página) mora em layout/FitFrame.tsx
+export { FitFrame } from "./layout/FitFrame";
 
 const PURCHASE: readonly Profile[] = ["ecommerce", "marketplace", "executivo"];
 const inRange = (d: string, r: DateRange) => d >= r.from && d <= r.to;

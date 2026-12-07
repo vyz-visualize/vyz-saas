@@ -33,6 +33,7 @@ const click = async (el: Element | null | undefined) => {
   await act(async () => (el as HTMLElement).click());
 };
 const button = (text: string, scope: ParentNode = document) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
+const tabLabels = () => [...host.querySelectorAll('nav[aria-label="Criativos"] a')].map((a) => a.textContent);
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -56,13 +57,65 @@ describe("página por plano", () => {
     expect(host.textContent).toContain("Veja seus criativos em galeria, com preview e ranking");
     expect(host.textContent).toContain("Liberar no Padrão");
     expect(host.querySelector('a[href*="/painel/plano"]')).toBeTruthy();
-    expect(host.textContent).not.toContain("Comparativo");
+    // o Comparativo é uma aba de Criativos: sem o plano, aparece travada (com o cadeado), e nada dele vem na Galeria
+    expect(tabLabels()).toEqual(["Galeria", "Comparativo"]);
+    expect(host.querySelector('nav[aria-label="Criativos"] a[href*="criativos=comparativo"] [aria-label="recurso de outro plano"]')).toBeTruthy();
+    expect(host.textContent).not.toContain("Compare criativos lado a lado");
   });
 
   it("Básico no link compartilhado: lista, sem amostra", async () => {
     await mount(createElement(CreativesPage, { data: cut({ tier: "base", upsell: false }) }));
     expect(host.textContent).toContain("Criativos do período");
     expect(host.textContent).not.toContain("Liberar");
+    // uma aba só: a barra das abas nem aparece
+    expect(host.querySelector('nav[aria-label="Criativos"]')).toBeNull();
+  });
+
+  it("Padrão no painel: a aba Comparativo abre travada, com a amostra e o caminho para liberar", async () => {
+    await mount(createElement(CreativesPage, { data: cut({ tier: "pro", tab: "comparativo", upsell: true }) }));
+    expect(tabLabels()).toEqual(["Galeria", "Comparativo"]);
+    expect(host.querySelector('nav[aria-label="Criativos"] a[aria-current="page"]')?.textContent).toBe("Comparativo");
+    expect(host.textContent).toContain("Compare criativos lado a lado");
+    expect(host.textContent).toContain("Liberar no Avançado");
+    // só a amostra: nenhum anúncio do cliente na tela
+    expect(host.querySelectorAll("article")).toHaveLength(0);
+    expect(host.textContent).not.toContain("anúncios com entrega");
+  });
+
+  it("Padrão no link compartilhado: pedir o Comparativo cai na Galeria, sem oferta", async () => {
+    await mount(createElement(CreativesPage, { data: cut({ tier: "pro", tab: "comparativo", upsell: false }) }));
+    expect(host.querySelector('nav[aria-label="Criativos"]')).toBeNull();
+    expect(host.querySelector("[data-criativos-aba]")?.getAttribute("data-criativos-aba")).toBe("galeria");
+    expect(host.textContent).not.toContain("Liberar");
+  });
+
+  it("Avançado: o Comparativo é uma aba dentro de Criativos e abre com os anúncios", async () => {
+    await mount(createElement(CreativesPage, { data: cut({ tier: "avancado", tab: "comparativo", upsell: true }) }));
+    expect(host.querySelector("[data-criativos-aba]")?.getAttribute("data-criativos-aba")).toBe("comparativo");
+    expect(host.querySelector('nav[aria-label="Criativos"] a[aria-current="page"]')?.textContent).toBe("Comparativo");
+    expect(host.querySelectorAll("[data-comparativo] article")).toHaveLength(2);
+  });
+
+  it("Conteúdo: aba de Criativos quando o dashboard tem o orgânico", async () => {
+    const content = createElement("p", { "data-posts": "" }, "Posts do período");
+    await mount(createElement(CreativesPage, { data: cut({ tier: "avancado", upsell: true }), content, kpis: createElement("p", null, "Cards da página") }));
+    expect(tabLabels()).toEqual(["Galeria", "Comparativo", "Conteúdo"]);
+    expect(host.querySelector('nav[aria-label="Criativos"] a[href*="criativos=conteudo"]')).toBeTruthy();
+    // na Galeria: os cards da página em cima e nada do conteúdo
+    expect(host.textContent).toContain("Cards da página");
+    expect(host.querySelector("[data-posts]")).toBeNull();
+    await act(async () => root.unmount());
+    await mount(createElement(CreativesPage, { data: cut({ tier: "base", tab: "conteudo", upsell: false }), content, kpis: createElement("p", null, "Cards da página") }));
+    expect(tabLabels()).toEqual(["Galeria", "Conteúdo"]);
+    expect(host.querySelector("[data-posts]")?.textContent).toBe("Posts do período");
+    expect(host.textContent).not.toContain("Cards da página");
+    expect(host.textContent).not.toContain("Criativos do período");
+  });
+
+  it("sem o orgânico no dashboard, pedir o Conteúdo cai na Galeria", async () => {
+    await mount(createElement(CreativesPage, { data: cut({ tier: "avancado", tab: "conteudo" }) }));
+    expect(tabLabels()).toEqual(["Galeria", "Comparativo"]);
+    expect(host.querySelector("[data-criativos-aba]")?.getAttribute("data-criativos-aba")).toBe("galeria");
   });
 
   it("Avançado: abas com URL própria", async () => {
@@ -156,6 +209,37 @@ describe("comparativo", () => {
     const sales = data.compare.find((x) => x.objective === "OUTCOME_SALES")!;
     await mount(createElement(CompareView, { data: withAds([leads.id, sales.id]) }));
     expect(host.querySelector('[role="note"]')?.textContent).toContain("não para eleger um vencedor");
+  });
+
+  it("cada anúncio aparece com a imagem dele: no card, na tabela e na evolução (sem imagem, a miniatura)", async () => {
+    const pics = { ...data, compare: data.compare.map((x) => (x.id === a.id ? { ...x, thumbnailUrl: "https://exemplo.test/a.jpg" } : x.id === b.id ? { ...x, thumbnailUrl: null } : x)) };
+    await mount(createElement(CompareView, { data: { ...pics, initialAds: [a.id, b.id] } }));
+    const [cardA, cardB] = [...host.querySelectorAll("article")];
+    // o card: a imagem grande, que abre ampliada
+    expect(cardA.querySelector("[data-imagem-criativo] img")?.getAttribute("src")).toBe("https://exemplo.test/a.jpg");
+    expect(cardA.querySelector("[data-imagem-criativo]")?.getAttribute("aria-label")).toBe(`Ampliar a imagem de ${a.name}`);
+    // sem imagem (ou vídeo sem capa): a miniatura neutra, nunca um espaço vazio
+    expect(cardB.querySelector("[data-imagem-criativo] img")).toBeNull();
+    expect(cardB.querySelector("[data-imagem-criativo] svg")).toBeTruthy();
+    // a tabela: a imagem de cada anúncio em cima da coluna dele
+    const heads = [...host.querySelectorAll("table thead tr:first-child th")].slice(1);
+    expect(heads).toHaveLength(2);
+    expect(heads[0].querySelector("img")?.getAttribute("src")).toBe("https://exemplo.test/a.jpg");
+    expect(heads[1].querySelector("svg")).toBeTruthy();
+    // a imagem do primeiro aparece também fora do card e da tabela (legenda da evolução)
+    expect(host.querySelectorAll('img[src="https://exemplo.test/a.jpg"]').length).toBeGreaterThanOrEqual(3);
+    await click(cardA.querySelector("[data-imagem-criativo]"));
+    expect(cardA.querySelector("dialog img")?.getAttribute("src")).toBe("https://exemplo.test/a.jpg");
+  });
+
+  it("quem escolhe o anúncio vê a imagem de cada opção", async () => {
+    const pics = { ...data, compare: data.compare.map((x) => ({ ...x, thumbnailUrl: `https://exemplo.test/${x.id}.jpg` })) };
+    await mount(createElement(CompareView, { data: { ...pics, initialAds: [a.id, b.id] } }));
+    await click(button("Adicionar card (até 3)", host));
+    await click(button("Escolher", host));
+    const options = [...document.querySelectorAll("[data-opcao-anuncio]")];
+    expect(options).toHaveLength(pics.compare.length);
+    for (const o of options) expect(o.querySelector("img")?.getAttribute("src")).toBe(`https://exemplo.test/${o.getAttribute("data-opcao-anuncio")}.jpg`);
   });
 
   it("anúncio de outra conta na URL é ignorado", async () => {

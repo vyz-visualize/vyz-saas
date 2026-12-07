@@ -7,6 +7,9 @@
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 
+/** Respiro entre o pé da grade e o pé da tela, no encaixe. */
+export const FIT_BOTTOM = 16;
+
 function scroller(el: HTMLElement): HTMLElement | null {
   for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
     const o = getComputedStyle(n).overflowY;

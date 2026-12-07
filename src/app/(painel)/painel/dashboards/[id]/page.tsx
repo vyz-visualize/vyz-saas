@@ -7,6 +7,7 @@ import { LockedPages } from "@/features/dashboards/LockedPages";
 import { EmptyState } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { parseCreativesQuery } from "@/features/analytics/creatives/query";
+import { creativesLanding } from "@/features/analytics/creatives/tabs";
 import { parseFilters } from "@/features/analytics/filters";
 import { sampleCreatives, sampleExtras } from "@/features/analytics/creatives/sample";
 import { LiveDashboard, LiveDashboardSkeleton } from "@/features/analytics/LiveDashboard";
@@ -93,7 +94,8 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   // a logo: a do próprio dashboard, senão a do workspace (cliente) dele, senão a da organização
   const clientLogo = (d.projectId && session.projects?.find((p) => p.id === d.projectId)?.logoUrl) || null;
   const brand = { color: color ?? "", logo: pickDashboardLogo(d.logoUrl, clientLogo, ws.brandLogoUrl) ?? undefined, hideVyz: whiteLabel && (ws.hideVyzBrand || !!d.brand?.hideVyz) };
-  const q = parseCreativesQuery(query);
+  // o link antigo de uma página que hoje mora em Criativos (?pagina=conteudo) abre Criativos na aba certa
+  const q = creativesLanding(d.pages, parseCreativesQuery(query));
   const access = { tier: session.access.tier, tab: q.tab, ads: q.ads, upsell: true };
   const actions = canEdit ? <DashboardActions dashboard={{ id: d.id, name: d.name, live: d.live }} period={period} pages={d.pages.length} editInPlace /> : undefined;
 
@@ -174,6 +176,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
         creatives={
           template && !realData ? sampleCreatives(template, { name: d.name, client: d.client, settings: d.settings }, d.pages, access, { period, customDays, filters }) : undefined
         }
+        creativesAccess={{ tier: access.tier, upsell: true, tab: q.tab }}
         extraMetrics={template && !realData ? sampleExtras(template, { name: d.name, client: d.client, settings: d.settings }, { period, customDays, filters }) : undefined}
       />
       {/* no modelo que toma a tela toda, a vitrine ganha de volta o respiro da página (globals.css) */}

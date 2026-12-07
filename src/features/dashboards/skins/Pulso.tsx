@@ -309,7 +309,7 @@ export function PulsoSkin({
                   {/* Criativos: a fila de decisão (escalar, manter, pausar), com as métricas escolhidas nos cards */}
                   {active === "criativos" && cards && cards.level !== "list" ? (
                     <SkinPage palette={PAGE}>
-                      <SkinCreatives kind="pulso" list={cards.source} data={cards.data} kpis={cards.kpis} />
+                      <SkinCreatives kind="pulso" list={cards.source} kpis={cards.kpis} nav={cards.nav} other={cards.other} fit={cards.fit} />
                     </SkinPage>
                   ) : (
                     <>

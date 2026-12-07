@@ -173,7 +173,7 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
               {active === "funil" && <NoturnoFunnel ctx={pageCtx ?? ctx} accent={P.accent} />}
               {active === "criativos" && cards && cards.level !== "list" ? (
                 <SkinPage palette={P}>
-                  <SkinCreatives kind="noturno" list={cards.source} data={cards.data} kpis={cards.kpis} />
+                  <SkinCreatives kind="noturno" list={cards.source} kpis={cards.kpis} nav={cards.nav} other={cards.other} fit={cards.fit} />
                 </SkinPage>
               ) : (
                 <SkinPage palette={P}>{children}</SkinPage>

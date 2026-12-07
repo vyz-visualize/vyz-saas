@@ -802,7 +802,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
                   </div>
                 )}
                 <SkinPage palette={P} className="fachada-page [--radius-card:20px] [&_.m-in]:rounded-[20px] [&_.m-in]:shadow-[inset_0_1px_0_rgb(255_255_255/0.7)]">
-                  {active === "criativos" && cards && cards.level !== "list" ? <SkinCreatives kind="fachada" list={cards.source} data={cards.data} kpis={cards.kpis} /> : children}
+                  {active === "criativos" && cards && cards.level !== "list" ? <SkinCreatives kind="fachada" list={cards.source} kpis={cards.kpis} nav={cards.nav} other={cards.other} fit={cards.fit} /> : children}
                 </SkinPage>
               </>
             ) : (

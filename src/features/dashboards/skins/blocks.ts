@@ -2,6 +2,7 @@
 // colunas. A moldura do desenho (fundo, menu, topo) fica fixa; estes blocos são o que
 // a pessoa move e redimensiona no Personalizar. Puro: painel e servidor usam igual.
 
+import { navPages } from "@/features/analytics/creatives/tabs";
 import type { PageId, SkinId } from "@/features/templates/types";
 import type { PageGrid } from "../layout/model";
 
@@ -81,9 +82,10 @@ export const SKIN_BLOCKS: Record<SkinId, SkinBlock[]> = {
     c("s-stat1", "Conversões no período", 3, 0, 3, 4),
     c("s-stat2", "CTR dos criativos", 6, 0, 3, 4),
     c("s-stat3", "Custo por resultado", 9, 0, 3, 4),
-    b("s-ranking", "Ranking de criativos", 0, 4, 7, 22),
-    b("s-duelo", "Duelo de criativos", 7, 4, 5, 14),
-    b("s-fadiga", "Fadiga de criativo", 7, 18, 5, 8),
+    // o duelo é mais alto: mostra a imagem dos dois criativos em cima das barras
+    b("s-ranking", "Ranking de criativos", 0, 4, 7, 28),
+    b("s-duelo", "Duelo de criativos", 7, 4, 5, 20),
+    b("s-fadiga", "Fadiga de criativo", 7, 24, 5, 8),
   ],
   previsao: [
     c("s-stat0", "Previstas no mês", 0, 0, 3, 4),
@@ -135,8 +137,10 @@ const SKIN_PAGES: Partial<Record<SkinId, readonly { page: PageId; when?: (d: { p
 
 export const isSkinPage = (skin: SkinId | undefined, page: PageId): boolean => !!skin && !!SKIN_PAGES[skin]?.some((o) => o.page === page);
 
-/** As abas do dashboard com as do visual (depois da primeira). Sem os dados, todas as que o visual pode ter. */
-export function skinTabs(skin: SkinId | undefined, pages: readonly PageId[], data?: { products: readonly unknown[] }): PageId[] {
+/** As abas do dashboard com as do visual (depois da primeira), sem as páginas que moram dentro de Criativos. Sem os dados, todas as que o visual pode ter. */
+export function skinTabs(skin: SkinId | undefined, all: readonly PageId[], data?: { products: readonly unknown[] }): PageId[] {
+  // as páginas que hoje são abas de dentro de Criativos (Conteúdo, Comparativo de criativos) não viram aba do dashboard
+  const pages = navPages(all);
   const own = ((skin && SKIN_PAGES[skin]) || []).filter((o) => !pages.includes(o.page) && (!data || !o.when || o.when(data))).map((o) => o.page);
   if (!own.length || !pages.length) return [...pages];
   return [pages[0], ...own, ...pages.slice(1)];

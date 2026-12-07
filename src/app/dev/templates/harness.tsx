@@ -6,9 +6,12 @@
 //   /dev/templates?visual=lavanda              visual (os rascunhos aparecem marcados)
 //     &objetivo=ecommerce                      objetivo (números do topo e funil)
 //     &contas=meta,google,ga4                  contas ligadas (decidem as abas)
-//     &recursos=previsao,mmm                   recursos ligados (metas, comparativo, criativos-ao-vivo, previsao, mmm)
+//     &recursos=previsao,mmm                   recursos ligados (metas, comparativo, previsao, mmm)
 //     &plano=avancado                          base | pro | avancado (o Personalizar move blocos só no Avançado)
 //     &pagina=visao-geral                      aba aberta
+//     &criativos=comparativo                   aba de dentro de Criativos: comparativo | conteudo (sem nada, a galeria; `aba=` também vale)
+//     &dados=reais                             Criativos como nos dashboards com contas ligadas (sem a página por plano do servidor)
+//     &imagens=1                               criativos com imagem (de mentira), como nas contas reais; sem isso, a miniatura da amostra
 //     &ocultar=1                               investimento oculto (como no link compartilhado)
 //     &barra=0                                 sem a barra da bancada (nem no hover)
 //     &link=1                                  como no link compartilhado (/r/<token>): tela toda, sem o painel
@@ -27,9 +30,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { parseCreativesQuery } from "@/features/analytics/creatives/query";
 import { sampleCreatives } from "@/features/analytics/creatives/sample";
+import { creativesLanding } from "@/features/analytics/creatives/tabs";
+import type { CreativesData } from "@/features/analytics/types";
 import { DashboardBody } from "@/features/dashboards/DashboardBody";
-import { DEFAULT_SETTINGS } from "@/features/dashboards/data";
+import { datasetFor, DEFAULT_SETTINGS } from "@/features/dashboards/data";
 import { canArrangeLayout } from "@/features/dashboards/layout/model";
 import { ENTITLEMENTS, TIER_LABEL, type Tier } from "@/features/pricing/entitlements";
 import { askLayout } from "@/server/dashboards/ask";
@@ -61,6 +67,21 @@ const BENCH_BLOCKS = [
   { id: "c:rank:campaigns:conversions:desc", x: 7, y: 4, w: 5, h: 12 },
 ];
 
+/** Imagem de mentira de um anúncio (só para ver a tela com imagem, como nas contas reais). */
+const BENCH_TONES = [["#1f6f4a", "#e9f5ee"], ["#7a3e9d", "#f3e8fb"], ["#b4532a", "#fdeee6"], ["#1d5fa8", "#e6f0fb"], ["#8a6d1b", "#fbf4dc"]];
+function benchImage(seed: string, title: string): string {
+  const n = [...seed].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const [ink, paper] = BENCH_TONES[n % BENCH_TONES.length];
+  const text = title.replace(/[<>&"']/g, "").slice(0, 22);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="${paper}"/><circle cx="${120 + (n % 160)}" cy="190" r="120" fill="${ink}" opacity=".18"/><rect x="60" y="110" width="280" height="200" rx="24" fill="${ink}"/><circle cx="200" cy="210" r="46" fill="${paper}"/><rect x="40" y="350" width="320" height="26" rx="13" fill="${ink}"/><rect x="40" y="392" width="210" height="18" rx="9" fill="${ink}" opacity=".45"/><text x="40" y="460" font-family="Arial" font-weight="700" font-size="22" fill="${ink}">${text}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+const withImages = (c: CreativesData): CreativesData => ({
+  ...c,
+  gallery: c.gallery.map((g) => ({ ...g, thumbnailUrl: benchImage(g.id, g.name) })),
+  compare: c.compare.map((a) => ({ ...a, thumbnailUrl: benchImage(a.id, a.name) })),
+});
+
 export function TemplatesBench() {
   const router = useRouter();
   const pathname = usePathname();
@@ -84,7 +105,15 @@ export function TemplatesBench() {
   const pageTitles = useMemo(() => Object.fromEntries(customNames.map((n, i) => [CUSTOM_PAGE_IDS[i], n])), [customNames]);
   const pages = useMemo(() => visiblePages([...composePages(accounts, features), ...customNames.map((_, i) => CUSTOM_PAGE_IDS[i])], list(hiddenKey, "")).visible, [accounts, features, customNames, hiddenKey]);
   const layout = useMemo(() => (q.get("blocos") === "1" && customNames.length ? { [CUSTOM_PAGE_IDS[0]]: BENCH_BLOCKS } : undefined), [q, customNames]);
-  const page = (pages.includes(q.get("pagina") as PageId) ? q.get("pagina") : pages[0]) as PageId;
+  // a aba de dentro de Criativos e o link antigo de uma página que virou aba (?pagina=conteudo)
+  const cq = useMemo(() => {
+    const parsed = parseCreativesQuery(Object.fromEntries(q.entries()));
+    const aba = q.get("aba");
+    return creativesLanding(pages, { ...parsed, tab: aba === "comparativo" || aba === "conteudo" ? aba : parsed.tab });
+  }, [q, pages]);
+  const page = (cq.page && pages.includes(cq.page) ? cq.page : pages[0]) as PageId;
+  const real = q.get("dados") === "reais";
+  const images = q.get("imagens") === "1";
   const t = dashboardTemplate(composedId(visual, objective));
 
   const set = (key: string, value: string | null) => {
@@ -97,10 +126,17 @@ export function TemplatesBench() {
   const toggle = (key: string, current: string[], item: string) => set(key, (current.includes(item) ? current.filter((x) => x !== item) : [...current, item]).join(","));
 
   const spec = { templateId: t?.id ?? "", name: t?.name ?? "", client: "Loja Verde", pages, pageTitles, layout, settings: DEFAULT_SETTINGS, brand: { color: "", logo: withLogo ? BENCH_LOGO : undefined, hideVyz: q.get("semvyz") === "1" } };
-  const creatives = useMemo(
-    () => (t ? sampleCreatives(t, { name: spec.name, client: spec.client, settings: DEFAULT_SETTINGS }, pages, { tier: plan, tab: q.get("aba") === "comparativo" ? "comparativo" : "galeria" }, { period: "30d", customDays: 30, hideSpend }) : undefined),
-    [t, spec.name, spec.client, pages, plan, q, hideSpend],
-  );
+  const creatives = useMemo(() => {
+    if (!t || real) return undefined;
+    const c = sampleCreatives(t, { name: spec.name, client: spec.client, settings: DEFAULT_SETTINGS }, pages, { tier: plan, tab: cq.tab, ads: cq.ads, upsell: !asLink }, { period: "30d", customDays: 30, hideSpend });
+    return c && images ? withImages(c) : c;
+  }, [t, real, images, spec.name, spec.client, pages, plan, cq, hideSpend, asLink]);
+  // como nas contas ligadas: os criativos do próprio dashboard, com a imagem de cada anúncio
+  const dataset = useMemo(() => {
+    if (!t || !real || !images) return undefined;
+    const ds = datasetFor({ templateId: t.id, name: spec.name, client: spec.client, settings: DEFAULT_SETTINGS }, 30);
+    return { ...ds, creatives: ds.creatives.map((c, i) => (i % 5 === 4 ? c : { ...c, imageUrl: benchImage(c.id, c.name) })) };
+  }, [t, real, images, spec.name, spec.client]);
   const isDraft = DRAFT_VISUALS.some((v) => v.id === visual);
 
   const bar = (
@@ -168,7 +204,7 @@ export function TemplatesBench() {
   const body = t ? (
     <DashboardBody
       // remonta ao trocar de modelo, contas ou plano: o estado do Personalizar começa do zero
-      key={`${t.id}|${pages.join()}|${plan}|${hideSpend}|${asLink}`}
+      key={`${t.id}|${pages.join()}|${plan}|${hideSpend}|${asLink}|${real}|${images}`}
       spec={spec}
       hideSpend={hideSpend}
       initialPage={page}
@@ -180,6 +216,8 @@ export function TemplatesBench() {
       askLayout={askLayout}
       canArrange={!asLink && canArrangeLayout(plan)}
       creatives={creatives}
+      dataset={dataset}
+      creativesAccess={{ tier: plan, upsell: !asLink, tab: cq.tab }}
       {...(asLink ? { fullScreen: true, footnote: "Somente leitura · link válido até 31/12/2026" } : { backHref: "/dev/templates" })}
     />
   ) : (

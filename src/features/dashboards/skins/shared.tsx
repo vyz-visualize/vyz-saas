@@ -57,7 +57,7 @@ export type SkinProps = {
   syncedAt?: string;
   timeZone?: string;
   /** Criativos para os cards (com as métricas escolhidas): a galeria do servidor ou os do dashboard; o nível do plano e os dados completos (comparativo). */
-  cards?: { source: CardCreative[]; level: "list" | "gallery" | "compare" | null; data?: CreativesData; /** A fileira de cards da aba Criativos (a padrão), acima do jeito do visual. */ kpis?: React.ReactNode };
+  cards?: { source: CardCreative[]; level: "list" | "gallery" | "compare" | null; data?: CreativesData; /** A fileira de cards da aba Criativos (a padrão), acima do jeito do visual. */ kpis?: React.ReactNode; /** As abas de dentro de Criativos (Galeria | Comparativo | Conteúdo). */ nav?: React.ReactNode; /** O miolo da aba aberta quando não é a Galeria (o Comparativo ou o Conteúdo); na Galeria, o jeito de cada visual. */ other?: React.ReactNode; /** Tela encaixada: a Galeria vira telas em vez de rolar a página. */ fit?: boolean };
   /** MMM: com dados reais, o que falta para o modelo de cada cliente (null: não deu para ler); na amostra, o exemplo. */
   mmm?:
     | {

@@ -67,14 +67,18 @@ export const LINKABLE_SOURCES: PlatformId[] = [...COMPOSED_SOURCES, ...API_AD_PL
 /** Todas as páginas que um modelo novo pode ter (o banco aceita só estas). */
 export const COMPOSED_PAGES: PageId[] = ["visao-geral", "meta-ads", "criativos", "publico", "google-ads", "termos", "site", "canais-site", "crm", "instagram", "pagina-facebook", "conteudo", "criativos-ao-vivo", "previsao", "mmm", "metas", "comparativo", "funil", "campanhas"];
 
-export type FeatureId = "metas" | "comparativo" | "criativos-ao-vivo" | "previsao" | "mmm";
+export type FeatureId = "metas" | "comparativo" | "previsao" | "mmm";
 export type Feature = { id: FeatureId; label: string; hint: string; tier: Exclude<Tier, "personalizado">; /** Plataformas que o recurso precisa (alguma delas). */ needs?: string[] };
 
-/** Recursos que a pessoa liga no novo dashboard, depois das plataformas. */
+/**
+ * Recursos que a pessoa liga no novo dashboard, depois das plataformas.
+ * O comparativo de criativos não é mais um recurso de ligar: é a aba Comparativo da página de
+ * Criativos, liberada pelo plano (ENTITLEMENTS.creatives). A página "criativos-ao-vivo" segue
+ * em COMPOSED_PAGES só para os dashboards já gravados com ela (creatives/tabs.ts).
+ */
 export const FEATURES: Feature[] = [
   { id: "metas", label: "Metas e pacing", hint: "Barras de progresso da verba e das conversões no mês, com a projeção.", tier: "pro", needs: ["meta", "google"] },
   { id: "comparativo", label: "Comparativo de períodos", hint: "Este período contra o anterior e o mesmo período do ano passado.", tier: "pro" },
-  { id: "criativos-ao-vivo", label: "Comparativo de criativos", hint: "Os anúncios lado a lado: o que entrega, o que cansou e o que escalar.", tier: "avancado", needs: ["meta"] },
   { id: "previsao", label: "Análise preditiva", hint: "Onde o mês fecha em investimento, conversões e custo, com a faixa de confiança.", tier: "avancado", needs: ["meta", "google"] },
   { id: "mmm", label: "Mix de mídia (MMM)", hint: "Mostra o que falta para o modelo do cliente e, com os dados completos, quanto cada canal contribui.", tier: "avancado", needs: ["meta", "google"] },
 ];
@@ -114,7 +118,7 @@ export const PAGE_PLATFORM: Partial<Record<PageId, PlatformId>> = { "meta-ads": 
  *   - Google Ads: página do Google (com mais fontes) e Termos de pesquisa;
  *   - GA4: Site e, com anúncios, a Força dos canais;
  *   - CRM (RD Station, HubSpot, Pipedrive, Kommo): a página do CRM, cruzada com a mídia;
- *   - Instagram e Página do Facebook: uma página cada, e Conteúdo (os posts);
+ *   - Instagram e Página do Facebook: uma página cada, e Conteúdo (os posts; com a página Criativos, ele aparece como aba dentro dela);
  *   - Recursos escolhidos (metas, comparativos, preditiva, MMM) antes do funil;
  *   - Funil do objetivo no fim.
  * Sem conta nenhuma: o básico de exemplo (Visão geral, Campanhas, Funil).

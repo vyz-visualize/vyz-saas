@@ -388,7 +388,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
               {(active === "publico" || active === "meta-ads") && <AreiaAudience ctx={pageCtx ?? ctx} accent={P.accent} />}
               {active === "criativos" && creativeCards && creativeCards.level !== "list" ? (
                 <SkinPage palette={P}>
-                  <SkinCreatives kind="areia" list={creativeCards.source} data={creativeCards.data} kpis={creativeCards.kpis} />
+                  <SkinCreatives kind="areia" list={creativeCards.source} kpis={creativeCards.kpis} nav={creativeCards.nav} other={creativeCards.other} fit={creativeCards.fit} />
                 </SkinPage>
               ) : (
                 <SkinPage palette={P}>{children}</SkinPage>

@@ -47,38 +47,53 @@ export function CardStats({ c, className = "" }: { c: CardCreative; className?: 
   );
 }
 
-/** Um card de criativo: a imagem, o nome, as métricas escolhidas e o post; clicar abre o detalhe. */
-export function CreativeCard({ c, aside, footer, className = "" }: { c: CardCreative; aside?: ReactNode; footer?: ReactNode; className?: string }) {
+/**
+ * Um card de criativo: a imagem, o nome, as métricas escolhidas e o post; clicar abre o detalhe.
+ * `fill`: o card ocupa a altura da fileira (galeria em telas, que não rola): a imagem estica e,
+ * na fileira baixa, o rodapé extra (curva, caminho, motivo) sai antes dos números.
+ */
+export function CreativeCard({ c, aside, footer, fill = false, className = "" }: { c: CardCreative; aside?: ReactNode; footer?: ReactNode; fill?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
-  return (
-    <>
-      <article
-        className={`flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[14px] border border-line bg-card text-fg transition-colors hover:border-fg-2/50 ${className}`}
-        onClick={(e) => {
-          if ((e.target as Element).closest("a, button")) return;
-          setOpen(true);
-        }}
-        data-criativo={c.id}
-      >
-        <Thumb seed={c.id} url={c.thumbnailUrl} label={c.name} badge={c.format} className="aspect-[16/10]" />
-        <div className="flex flex-1 flex-col gap-2 p-3">
-          <div className="flex min-w-0 items-start gap-2">
-            <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent" title={c.name}>
-              <span className="line-clamp-2 text-[12.5px] leading-snug font-semibold">{c.name}</span>
-              {c.campaignName && <span className="mt-0.5 block truncate text-[11px] text-fg-2">{c.campaignName}</span>}
-            </button>
-            {aside}
-          </div>
-          <CardStats c={c} />
-          {footer}
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-            <PostLink url={c.postUrl} short />
-            <button type="button" onClick={() => setOpen(true)} className="ml-auto text-[11px] font-medium whitespace-nowrap text-fg-2 underline-offset-2 hover:text-fg hover:underline">
-              Ver detalhe
-            </button>
+  const card = (
+    <article
+      className={`flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[14px] border border-line bg-card text-fg transition-colors hover:border-fg-2/50 ${className}`}
+      onClick={(e) => {
+        if ((e.target as Element).closest("a, button")) return;
+        setOpen(true);
+      }}
+      data-criativo={c.id}
+    >
+      {fill ? (
+        <div className="relative min-h-[72px] flex-1">
+          <div className="absolute inset-0">
+            <Thumb seed={c.id} url={c.thumbnailUrl} label={c.name} badge={c.format} className="size-full" />
           </div>
         </div>
-      </article>
+      ) : (
+        <Thumb seed={c.id} url={c.thumbnailUrl} label={c.name} badge={c.format} className="aspect-[16/10]" />
+      )}
+      <div className={`flex flex-col gap-2 p-3 ${fill ? "shrink-0" : "flex-1"}`}>
+        <div className="flex min-w-0 items-start gap-2">
+          <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent" title={c.name}>
+            <span className={`${fill ? "line-clamp-1" : "line-clamp-2"} text-[12.5px] leading-snug font-semibold`}>{c.name}</span>
+            {c.campaignName && <span className="mt-0.5 block truncate text-[11px] text-fg-2">{c.campaignName}</span>}
+          </button>
+          {aside}
+        </div>
+        <CardStats c={c} />
+        {footer && fill ? <div className="[@container(max-height:320px)]:hidden">{footer}</div> : footer}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+          <PostLink url={c.postUrl} short />
+          <button type="button" onClick={() => setOpen(true)} className="ml-auto text-[11px] font-medium whitespace-nowrap text-fg-2 underline-offset-2 hover:text-fg hover:underline">
+            Ver detalhe
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+  return (
+    <>
+      {fill ? <div className="h-full min-w-0 [container-type:size]">{card}</div> : card}
       <CreativeDetailModal c={c} open={open} onClose={() => setOpen(false)} />
     </>
   );

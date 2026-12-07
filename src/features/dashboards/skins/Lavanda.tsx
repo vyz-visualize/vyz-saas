@@ -832,7 +832,7 @@ export function LavandaSkin({
           // as abas anexas também são capítulos: o texto e o destaque, e o conteúdo embaixo
           <SkinPage palette={PAGE}>
             {active === "criativos" && cards && cards.level !== "list" ? (
-              <SkinCreatives kind="lavanda" list={cards.source} data={cards.data} kpis={cards.kpis} />
+              <SkinCreatives kind="lavanda" list={cards.source} kpis={cards.kpis} nav={cards.nav} other={cards.other} fit={cards.fit} />
             ) : (
               <AnnexChapter ctx={pageCtx ?? ctx} name={pageName(active)}>
                 {children}

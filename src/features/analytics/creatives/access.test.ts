@@ -50,12 +50,40 @@ describe("corte por plano", () => {
   });
 
   it("Padrão: galeria, sem os dias por anúncio", () => {
-    const { creatives } = cutCreatives(meta(), { tier: "pro", tab: "comparativo", ads: ["a", "b"], upsell: true }, ctx);
+    const { creatives } = cutCreatives(meta(), { tier: "pro", tab: "comparativo", ads: ["a", "b"] }, ctx);
     expect(creatives!.level).toBe("gallery");
     expect(creatives!.tab).toBe("galeria");
     expect(creatives!.gallery.length).toBeGreaterThan(5);
     expect(creatives!.compare).toEqual([]);
     expect(creatives!.initialAds).toEqual([]);
+  });
+
+  it("aba Comparativo sem o plano: no painel abre travada (a amostra), e os dados não saem do servidor", () => {
+    for (const tier of ["base", "pro"] as Tier[]) {
+      const { creatives, view } = cutCreatives(meta(), { tier, tab: "comparativo", ads: ["a", "b"], upsell: true }, ctx);
+      expect([tier, creatives!.tab]).toEqual([tier, "comparativo"]);
+      expect(creatives!.upsellTier).toBe(tier);
+      expect(creatives!.compare).toEqual([]);
+      expect(creatives!.initialAds).toEqual([]);
+      expect(JSON.stringify({ creatives, view })).not.toContain('"days"');
+    }
+  });
+
+  it("aba Comparativo sem o plano no link compartilhado: cai na galeria", () => {
+    for (const tier of ["base", "pro"] as Tier[]) {
+      const { creatives } = cutCreatives(meta(), { tier, tab: "comparativo", ads: ["a", "b"], upsell: false }, ctx);
+      expect([tier, creatives!.tab]).toEqual([tier, "galeria"]);
+      expect(creatives!.compare).toEqual([]);
+    }
+  });
+
+  it("aba Conteúdo: vale em qualquer plano e não leva os dias do comparativo", () => {
+    for (const tier of ["base", "pro", "avancado"] as Tier[]) {
+      const { creatives } = cutCreatives(meta(), { tier, tab: "conteudo", ads: ["a", "b"] }, ctx);
+      expect([tier, creatives!.tab]).toEqual([tier, "conteudo"]);
+      expect(creatives!.compare).toEqual([]);
+      expect(creatives!.initialAds).toEqual([]);
+    }
   });
 
   it("Avançado: os dias só vão na aba Comparativo", () => {
@@ -223,10 +251,12 @@ describe("endereço", () => {
     expect(parseCreativesQuery({ pagina: "criativos", criativos: "comparativo", anuncios: "a1,b2,a1,<x>,c3,d4" })).toEqual({ page: "criativos", tab: "comparativo", ads: ["a1", "b2", "c3"] });
     expect(parseCreativesQuery({}).tab).toBe("galeria");
     expect(parseCreativesQuery({ criativos: "outra" }).tab).toBe("galeria");
+    expect(parseCreativesQuery({ criativos: "conteudo" }).tab).toBe("conteudo");
   });
 
   it("mantém o período", () => {
     expect(creativesHref("periodo=7d", "comparativo", ["a", "b"])).toBe("?periodo=7d&pagina=criativos&criativos=comparativo&anuncios=a,b");
+    expect(creativesHref("periodo=7d&criativos=comparativo&anuncios=a", "conteudo")).toBe("?periodo=7d&criativos=conteudo&pagina=criativos");
     expect(creativesHref("periodo=7d&criativos=comparativo&anuncios=a", "galeria")).toBe("?periodo=7d&criativos=&pagina=criativos".replace("criativos=&", ""));
   });
 });
