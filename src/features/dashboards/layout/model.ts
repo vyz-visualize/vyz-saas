@@ -180,8 +180,8 @@ export const gridRows = (items: PageGrid) => items.reduce((a, i) => Math.max(a, 
 
 // ---- encaixe na tela (16:9, sem rolar a página) ------------------------------------------
 
-/** Fileira só de cards (KPI, métrica, número do visual) no aperto: o mínimo em que o card ainda cabe inteiro. */
-export const FIT_COMPACT_MIN = 25;
+/** Fileira só de cards (KPI, métrica, número do visual) no aperto: o mínimo em que o card ainda cabe inteiro (4 fileiras dão 96 px; o card pede 94). */
+export const FIT_COMPACT_MIN = 26;
 /** Os gráficos ficam com pelo menos isto por fileira antes de os cards voltarem à altura cheia (ROW). Acima de FIT_MIN_ROW: os cards cedem antes de a aba virar telas. */
 export const FIT_COMFORT_ROW = 24;
 /** Abaixo disso os gráficos ficam ilegíveis: a grade desiste de caber e a página volta a rolar. */

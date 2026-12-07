@@ -277,6 +277,55 @@ html.lenis body {
   overflow: clip;
 }
 
+/* ---- Carregando o dashboard (DashboardLoading) ---------------------- */
+/* Um brilho só atravessa a tela inteira: o fundo é preso à janela, então todas as peças
+   mostram o mesmo trecho da faixa ao mesmo tempo. */
+.sk {
+  background-color: color-mix(in srgb, var(--fg) 9%, transparent);
+  background-image: linear-gradient(100deg, transparent 38%, color-mix(in srgb, var(--fg) 11%, transparent) 50%, transparent 62%);
+  background-size: 220vw 100%;
+  background-attachment: fixed;
+  animation: sk-sweep 2s linear infinite;
+}
+/* As linhas dos gráficos se desenham, param um instante e recomeçam. */
+.sk-line {
+  color: color-mix(in srgb, var(--fg) 26%, transparent);
+  stroke-dasharray: 1;
+  animation: sk-draw 2.6s var(--ease, ease) infinite;
+}
+.sk-line.text-accent {
+  color: var(--accent);
+}
+@keyframes sk-sweep {
+  from {
+    background-position: -120vw 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes sk-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55%,
+  82% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .sk-line {
+    animation: none;
+  }
+}
+
 /* ---- Keyframes ------------------------------------------------------ */
 @keyframes fade-in {
   from {

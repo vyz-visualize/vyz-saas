@@ -1,10 +1,11 @@
 "use client";
 
 // "Gerando o dashboard": o VYZ animado, as etapas passando e a barra andando (para em 92%
-// até a página nova abrir). E o esqueleto da tela do dashboard, alinhado com ela.
+// até a página nova abrir). A espera da tela do dashboard fica em DashboardLoading.
 
 import { useEffect, useState } from "react";
 import { Mascot } from "@/features/agent/Mascot";
+import { DashboardLoading } from "./DashboardLoading";
 
 const STEPS = ["Lendo o objetivo e o visual", "Ligando as contas escolhidas", "Montando as páginas", "Desenhando os gráficos", "Abrindo o dashboard"];
 
@@ -37,46 +38,7 @@ export function BuildingDashboard({ title = "Montando o seu dashboard", seconds 
   );
 }
 
-/** Esqueleto da tela do dashboard: as mesmas faixas (topo, abas e controles, cards, blocos) na mesma grade. */
+/** A espera da página do dashboard (sessão e cadastro): a mesma tela da espera dos dados. */
 export function DashboardSkeleton() {
-  const bar = "rounded-control bg-line/50";
-  return (
-    <div className="animate-pulse space-y-3 motion-reduce:animate-none" aria-busy="true" aria-label="Carregando o dashboard">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-9 shrink-0 rounded-[10px] bg-line/60" />
-          <div className={`h-7 w-56 ${bar}`} />
-          <div className="hidden gap-1.5 md:flex">
-            <div className={`h-6 w-20 ${bar}`} />
-            <div className={`h-6 w-24 ${bar}`} />
-          </div>
-        </div>
-        <div className="hidden gap-2 md:flex">
-          <div className={`h-9 w-24 ${bar}`} />
-          <div className={`h-9 w-28 ${bar}`} />
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <div className="flex flex-1 gap-5 border-b border-line pb-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={`h-5 w-24 ${bar}`} />
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <div className={`h-10 w-52 ${bar}`} />
-          <div className={`h-10 w-32 ${bar}`} />
-          <div className={`h-10 w-40 ${bar}`} />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[112px] rounded-card bg-card" />
-        ))}
-      </div>
-      <div className="grid gap-3 lg:grid-cols-3" style={{ height: "max(320px, calc(100dvh - 380px))" }}>
-        <div className="rounded-card bg-card lg:col-span-2" />
-        <div className="rounded-card bg-card" />
-      </div>
-    </div>
-  );
+  return <DashboardLoading />;
 }

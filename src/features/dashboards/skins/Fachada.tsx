@@ -91,12 +91,11 @@ const OUTER = "linear-gradient(180deg, #c8c7c5 0%, #bfb3b0 62%, #b29490 100%)";
 const GLASS = "rounded-[26px] border border-white/60 bg-white/[0.56] shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_22px_44px_-30px_rgb(0_0_0/0.4)] backdrop-blur-2xl backdrop-saturate-[0.55]";
 const ROUND = "grid shrink-0 place-items-center rounded-full border border-white/60 bg-white/[0.45] shadow-[inset_0_1px_0_rgb(255_255_255/0.7)]";
 
-// Cards de número das abas padrão com mais respiro: 18 px de lado, 16 px em cima e embaixo,
-// rótulo sem a altura mínima de duas linhas (sobrava um vão entre o rótulo e o número).
+// Cards de número das abas padrão: cantos do visual e mais respiro dos lados. A altura fica a
+// padrão: a grade reserva a faixa dos cards pela altura deles (fitRows), e um card mais alto
+// que ela sai cortado embaixo.
 const FACHADA_PAGE_CSS = `
-.fachada-page .group\\/kpi { padding: 16px 18px 15px; border-radius: 20px; }
-.fachada-page .group\\/kpi > p:first-child { min-height: 0; margin-bottom: 10px; }
-.fachada-page .group\\/kpi > h3 { margin-bottom: 4px; }
+.fachada-page .group\\/kpi { padding-inline: 16px; border-radius: 20px; }
 .fachada-page [data-kpi-row], .fachada-page .grid:has(> .group\\/kpi) { gap: 10px; }
 `;
 
@@ -122,6 +121,12 @@ const PAGE_ICON: Partial<Record<PageId, LucideIcon>> = {
   campanhas: ListChecks,
 };
 
+/** A logo do cliente dentro do visual (ao lado do título das abas e em cima do nome, na capa). */
+function ClientLogo({ src, className = "" }: { src: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre
+  return <img src={src} alt="Logo" data-client-logo className={`w-auto shrink-0 object-contain object-left ${className}`} />;
+}
+
 /** A marca do canto: uma estrela de quatro pontas, na cor de destaque. */
 function Mark({ size = 18 }: { size?: number }) {
   return (
@@ -143,7 +148,7 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
 function Rail({ pages, active, onPage, sections }: { pages: PageId[]; active: PageId; onPage?: (p: PageId) => void; /** Na primeira aba: atalhos para as seções dela. */ sections?: { id: string; label: string; icon: LucideIcon }[] }) {
   return (
     // no largo, a barra de ícones fica no meio da altura da tela (coluna fixa da altura da tela, centralizada)
-    <div className="contents @[900px]:sticky @[900px]:top-0 @[900px]:flex @[900px]:h-[calc(100dvh-6rem)] @[900px]:w-10 @[900px]:shrink-0 @[900px]:items-center @[900px]:self-start">
+    <div className="contents @[900px]:sticky @[900px]:top-0 @[900px]:z-20 @[900px]:flex @[900px]:h-[calc(100dvh-6rem)] @[900px]:w-10 @[900px]:shrink-0 @[900px]:items-center @[900px]:self-start">
     <nav data-tour="abas" aria-label="Páginas do dashboard" className="flex min-w-0 shrink-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] @[900px]:max-h-full @[900px]:w-10 @[900px]:flex-col @[900px]:overflow-visible @[900px]:pb-0">
       {sections && sections.length > 1 && (
         <>
@@ -372,6 +377,8 @@ type CapaProps = {
   /** Período como etiqueta (galeria, PDF); com os controles do dashboard na tela, não aparece. */
   period?: string;
   onEdit?: () => void;
+  /** Logo do cliente, acima do nome dele. */
+  logo?: string;
   /** A imagem dentro do bloco (quando ela não pode ficar atrás da grade inteira). */
   art?: ReactNode;
 };
@@ -387,7 +394,7 @@ const PILL = "flex h-9 items-center gap-2 rounded-full border border-white/60 bg
  * encaixe da tela, a capa encolhe e o que não cabe sai (primeiro as campanhas, depois a
  * lista do funil) em vez de criar rolagem dentro do bloco.
  */
-function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnelSource, funnelValue, funnelUnit, platforms, sheet, period, onEdit, art }: CapaProps) {
+function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnelSource, funnelValue, funnelUnit, platforms, sheet, period, onEdit, logo, art }: CapaProps) {
   const [ref, size] = useElementSize<HTMLElement>();
   // no celular (bloco estreito) a capa cresce para baixo: destaques e funil sempre aparecem, um embaixo do outro
   const narrow = !!size && size.width < 700;
@@ -397,6 +404,7 @@ function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnel
     <section ref={ref} className="relative isolate flex h-full min-h-[330px] flex-col @[720px]:min-h-0">
       {art}
       <div className="relative z-10 flex min-h-0 max-w-full flex-1 flex-col justify-center pt-[150px] pl-1 @[720px]:max-w-[49%] @[720px]:pt-0 @[1100px]:pl-3">
+        {logo && <ClientLogo src={logo} className="mb-3 h-11 max-w-[190px] @[720px]:h-12" />}
         <p className="truncate text-[11.5px] font-medium tracking-[0.14em] text-fg-2 uppercase">{client}</p>
         <h1 className="mt-1.5 text-[34px] leading-[1.03] font-normal tracking-[-0.035em] text-balance @[720px]:text-[clamp(34px,4.3cqw,60px)]">{name}</h1>
         <p className="mt-2.5 max-w-[38ch] text-[13px] leading-snug text-fg-2">{subtitle}</p>
@@ -475,8 +483,11 @@ function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnel
       </div>
 
       {onEdit && (
-        <button type="button" onClick={onEdit} aria-label="Trocar a imagem e o endereço da capa" title="Trocar a imagem e o endereço da capa" className={`${ROUND} absolute top-1 right-1 size-10 text-fg outline-none transition-colors hover:bg-white/80 focus-visible:ring-2 focus-visible:ring-accent`}>
+        // com nome (e não só o ícone): é por aqui que se troca a imagem de fundo do visual
+        <button type="button" onClick={onEdit} title="Trocar a imagem de fundo e o endereço da capa" className={`${PILL} absolute top-1 right-1 h-10 font-medium text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] outline-none transition-colors hover:bg-white/80 focus-visible:ring-2 focus-visible:ring-accent`}>
           <ImagePlus size={16} strokeWidth={1.8} aria-hidden />
+          <span className="hidden @[520px]:inline">Trocar imagem de fundo</span>
+          <span className="sr-only @[520px]:hidden">Trocar imagem de fundo</span>
         </button>
       )}
     </section>
@@ -485,7 +496,7 @@ function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnel
 
 // ---- o visual -------------------------------------------------------------------------
 
-export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, cover, sheet, cards }: SkinProps) {
+export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, logo, cover, sheet, cards }: SkinProps) {
   const [dialog, setDialog] = useState<"capa" | "planilha" | null>(null);
   const hide = !!ctx.hideSpend;
   // com o Comparar desligado, as variações contra o período anterior saem
@@ -592,6 +603,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
         sheet={sheet?.connect ? { label: sheet.state.summary ? "Planilha ligada" : "Ligar a planilha do lançamento", onOpen: () => setDialog("planilha") } : launch ? { label: "Planilha do lançamento" } : undefined}
         period={controls ? undefined : periodLabel}
         onEdit={cover?.onChange ? () => setDialog("capa") : undefined}
+        logo={logo}
         art={artBehind ? undefined : <CoverArt cover={coverValue} inside />}
       />
     ),
@@ -760,11 +772,14 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
               <>
                 {/* nas outras abas: o nome da aba no lugar do título da capa */}
                 <header className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-                  <div className="min-w-0">
-                    <p className="truncate text-[11px] font-medium tracking-[0.14em] text-fg-2 uppercase">
-                      {client} · {name}
-                    </p>
-                    <h2 className="mt-0.5 truncate text-[26px] leading-tight font-normal tracking-[-0.03em]">{PAGES[active].name}</h2>
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    {logo && <ClientLogo src={logo} className="h-11 max-w-[170px]" />}
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-medium tracking-[0.14em] text-fg-2 uppercase">
+                        {client} · {name}
+                      </p>
+                      <h2 className="mt-0.5 truncate text-[26px] leading-tight font-normal tracking-[-0.03em]">{PAGES[active].name}</h2>
+                    </div>
                   </div>
                   {!(active === "criativos" && cards && cards.level !== "list") && <p className="hidden max-w-[46ch] text-right text-[12px] leading-snug text-fg-2 @[900px]:block">{PAGES[active].description}</p>}
                 </header>

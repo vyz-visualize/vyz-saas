@@ -7,12 +7,15 @@ import { btn } from "@/components/ui/styles";
 import type { PlatformId } from "@/features/accounts/platforms";
 import { DashboardEditor } from "@/features/dashboards/editor/DashboardEditor";
 import { canArrangeLayout } from "@/features/dashboards/layout/model";
+import { hasCoverSkin } from "@/features/dashboards/skins/blocks";
 import { datasetFromWarehouse } from "@/features/metrics/warehouse-dataset";
 import { anyDashboardTemplate } from "@/features/templates/live";
 import { hasRole } from "@/features/workspace/session";
 import { loadTemplateWarehouse } from "@/server/analytics/queries";
 import { requireWorkspace } from "@/server/auth/workspace";
+import { loadCoverData } from "@/server/dashboards/cover";
 import { getDashboard, listSourceOptions } from "@/server/dashboards/queries";
+import { createServerSupabase } from "@/server/supabase/server";
 
 export const metadata: Metadata = { title: "Editar dashboard" };
 
@@ -54,6 +57,8 @@ async function Editar({ params }: { params: PageProps<"/painel/dashboards/[id]/e
         )
       : undefined;
   const ws = session.workspace;
+  // visuais com capa: a imagem de fundo salva, para trocar pelo editor
+  const cover = hasCoverSkin(template?.skin) ? (await loadCoverData(await createServerSupabase(), dashboard.id, ws.id)).cover : undefined;
   // o workspace (cliente) do dashboard com logo própria: a prévia usa a dele
   const project = dashboard.projectId ? session.projects?.find((p) => p.id === dashboard.projectId) : undefined;
   return (
@@ -65,6 +70,7 @@ async function Editar({ params }: { params: PageProps<"/painel/dashboards/[id]/e
       whiteLabel={!!session.access.entitlements?.whiteLabel}
       canArrange={canArrangeLayout(session.access.tier)}
       workspaceBrand={{ color: ws.brandColor, logoUrl: ws.brandLogoUrl ?? null, hideVyz: !!ws.hideVyzBrand, canEdit: hasRole(session.role, "admin") }}
+      cover={cover}
       clientLogo={project?.logoUrl ? { url: project.logoUrl, workspace: project.name, href: `/painel/workspaces/${project.id}/ajustes` } : null}
       preview={{
         realData,

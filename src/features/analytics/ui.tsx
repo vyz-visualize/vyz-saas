@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { TrendSpark } from "@/components/charts/TrendSpark";
 import { decimal, pct } from "@/lib/format";
 import { EmptySlots, RemoveColumnButton, RemoveMetricButton, useKpiDropRow, useMetricEditor } from "@/features/dashboards/metric-edit-context";
+import { DashboardLoading } from "@/features/dashboards/DashboardLoading";
 import { HideMetricButton } from "@/features/dashboards/MetricActions";
 import { useColumnVisible, useMetricVisibility, useVisibleColumns } from "@/features/dashboards/metric-prefs-context";
 import { filterAria, filterTone, NotFilteredBadge, SectionBadge, useDashFilters } from "./filter-context";
@@ -480,18 +481,7 @@ export function DataTable<T>({
 
 // ---- carregando -------------------------------------------------------------------------------
 
-/** Esqueleto do dashboard (fallback do Suspense). */
+/** A espera dos dados do dashboard (fallback do Suspense), no painel e no link do cliente. */
 export function LiveDashboardSkeleton() {
-  return (
-    <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Carregando o dashboard">
-      <div className="h-8 w-64 rounded-control bg-line/60" />
-      <div className="h-10 w-full max-w-md rounded-control bg-line/40" />
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="h-[124px] rounded-card bg-card" />
-        ))}
-      </div>
-      <div className="h-[320px] rounded-card bg-card" />
-    </div>
-  );
+  return <DashboardLoading />;
 }
