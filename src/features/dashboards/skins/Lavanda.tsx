@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { PlatformId } from "@/features/accounts/platforms";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import { hasGoal } from "@/features/metrics/targets";
 import { ChartTheme, DailyChart, dayDates, SkinBar, SkinChrome, SkinPage, WeekBars, type SkinPalette } from "./bklit-blocks";
 import { BulletBar, WaterfallBars } from "./extras";
@@ -106,6 +106,8 @@ export function LavandaSkin({
   pageCtx,
   cards,
 }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   // "Mês anterior fechado": o mês inteiro contra o mês antes dele (não contra o trecho do período anterior)
   const monthOn = !!month?.active && !!month.before;
   const ctx = monthOn ? { ...baseCtx, prev: month!.before! } : baseCtx;
@@ -793,7 +795,7 @@ export function LavandaSkin({
                 }
               >
                 {p === active ? "+ " : ""}
-                {p === "visao-geral" ? REPORT_NAME : PAGES[p].name}
+                {p === "visao-geral" ? REPORT_NAME : pageName(p)}
               </button>
             ))}
           </nav>
@@ -832,7 +834,7 @@ export function LavandaSkin({
             {active === "criativos" && cards && cards.level !== "list" ? (
               <SkinCreatives kind="lavanda" list={cards.source} data={cards.data} kpis={cards.kpis} />
             ) : (
-              <AnnexChapter ctx={pageCtx ?? ctx} name={PAGES[active].name}>
+              <AnnexChapter ctx={pageCtx ?? ctx} name={pageName(active)}>
                 {children}
               </AnnexChapter>
             )}

@@ -44,6 +44,11 @@ describe("a primeira aba na prévia", () => {
     expect(previewTab(lavanda, ["funil", lavanda.pages[0]])).toEqual({ kind: "grid", page: "funil" });
   });
 
+  it("página personalizada na frente: sem prévia (a miniatura não desenha a grade dela)", () => {
+    expect(previewTab(vyz, ["personalizada-1", "visao-geral"])).toEqual({ kind: "none", page: "personalizada-1" });
+    expect(previewTab(lavanda, ["personalizada-1", lavanda.pages[0]])).toEqual({ kind: "none", page: "personalizada-1" });
+  });
+
   it("abas das fontes pedem a fonte ligada; recursos do Avançado ficam sem prévia", () => {
     expect(previewTab(vyz, ["site"])).toEqual({ kind: "source", page: "site" });
     for (const page of ["mmm", "previsao", "criativos-ao-vivo"] as PageId[]) expect(previewTab(vyz, [page]).kind).toBe("none");

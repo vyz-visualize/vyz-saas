@@ -102,6 +102,19 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 - quantidade: dashboards (`max_dashboards`: Básico 3, Padrão 10, Avançado 40, Personalizado 100), LPs publicadas (`max_landing_pages`: 1, 3, 10 e 10), usuários (`max_members`, membros + convites pendentes: Básico 1; nos outros, 1000 = ilimitado), workspaces (`max_projects`: Básico 3, Padrão 5, nulo = ilimitado no Avançado e no Personalizado; com número, vale o menor entre ele e `subscriptions.accounts_quantity`) e contas da mesma plataforma em cada workspace (`max_accounts_per_platform`: Básico 1, Padrão 3, Avançado e Personalizado 40; a coluna aceita de 1 a 50). Os valores vêm do código (`src/features/pricing/entitlements.ts` e `pricing.ts`) pelo `npm run db:catalog`;
 - plano mínimo de template e de página, e marca própria (sem a marca VYZ) só com `white_label` (Personalizado). Plataformas não têm plano mínimo: todas são do Básico. A logo do dashboard (`brand_logo_path`) não tem plano mínimo.
 
+### Páginas do dashboard: ocultas e personalizadas
+
+Migration `20261207100000_dashboard_pages_hidden_custom.sql`.
+
+- `dashboard_pages.hidden` (todos os planos): a página continua no dashboard e some das abas, do link e do PDF. Quem lê é o app (`toDashboard`); o banco só guarda.
+- `dashboard_pages.title`: o nome da página personalizada, de 1 a 40 caracteres, sem espaço nas pontas. Só as vagas `personalizada-N` têm nome e sempre têm (`dashboard_pages_title_custom_only`).
+- Cinco vagas em `dashboard_page_types` (`personalizada-1` a `personalizada-5`, plano mínimo `avancado`), espelho de `PAGES`. O plano é conferido pelo gatilho de sempre (`private.enforce_dashboard_page_rules`, `plan:page`); o limite por dashboard é o número de vagas, porque a chave `(dashboard_id, page_type_id)` não repete.
+- `public.set_dashboard_pages(p_dashboard_id, p_page_type_ids, p_hidden default '{}', p_titles default '{}')` troca as páginas pela diferença, numa transação: apaga as que saíram, atualiza as que ficam (posição, oculta e nome; só as linhas que mudam) e insere as novas. Ocultar, mostrar, renomear e reordenar não passam de novo pela regra do plano, então valem em qualquer plano e uma página de um plano anterior continua no dashboard; página nova passa. Recusa lista vazia (`dashboard:no_pages`), repetida (`dashboard:duplicate_page`), tudo oculto (`dashboard:no_visible_page`) e página personalizada nova sem nome (`dashboard:page_title`). Chamada só com os dois primeiros argumentos, mostra todas as páginas.
+- `authenticated` ganhou `update (hidden, title)` em `dashboard_pages`, por cima de `position` e `config`. As políticas de sempre decidem quem grava (member+).
+- Depois de aplicar: `npm run db:catalog` (grava as vagas a partir de `PAGES`; a migration já insere num banco que tem os planos) e `npm run db:types`.
+
+Testes: `src/server/dashboards/pages.db.test.ts` (PGlite, com as migrations reais).
+
 ### Preço anual
 
 O anual é o total exato do ano (`PLAN_YEAR` em `pricing.ts`: R$ 499,90, R$ 1.499,90 e R$ 2.999,90, os mesmos das lojas). O catálogo (`plan_prices`) e os itens do pedido guardam o valor por mês arredondado (R$ 41,66), e a cobrança usa o total. Por isso `fulfill_checkout` aceita no anual só a diferença desse arredondamento, menos de 12 centavos no ano; no mensal, o valor tem de fechar exato (migration `20261122090000_annual_exact_total.sql`).

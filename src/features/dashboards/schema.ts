@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type { MetricId } from "@/features/metrics/definitions";
 import { GOAL_METRICS, MAX_GOALS } from "./goals";
+import { CUSTOM_PAGE_NAME_MAX } from "@/features/templates/custom-pages";
 import { ATTRIBUTION_IDS, CUSTOM_DAYS_MAX, CUSTOM_DAYS_MIN, NAME_MAX } from "./model";
 
 const text = (max: number) => z.string().trim().max(max, `Use até ${max} caracteres.`);
@@ -20,7 +21,12 @@ export const dashboardFieldsSchema = z.object({
   period: z.enum(["7d", "30d", "mes", "custom"]),
   customDays: z.number().int().min(CUSTOM_DAYS_MIN).max(CUSTOM_DAYS_MAX),
   attribution: z.enum(ATTRIBUTION_IDS as [string, ...string[]]),
-  pages: z.array(z.string().max(40)).min(1, "Escolha pelo menos uma página.").max(20),
+  /** Todas as páginas do dashboard, na ordem (as ocultas também). */
+  pages: z.array(z.string().max(40)).min(1, "Escolha pelo menos uma página.").max(30),
+  /** Páginas ocultas (editor): continuam no dashboard, fora das abas. Sem o campo, ficam como estão. */
+  hiddenPages: z.array(z.string().max(40)).max(30).optional(),
+  /** Nome das páginas personalizadas (editor), por página. Sem o campo, ficam como estão. */
+  pageTitles: z.record(z.string().max(40), z.string().trim().min(1, "Dê um nome à página.").max(CUSTOM_PAGE_NAME_MAX, `Use até ${CUSTOM_PAGE_NAME_MAX} caracteres no nome da página.`)).optional(),
   /** Contas de anúncio (só templates com dados reais). */
   accountIds: z.array(z.uuid()).max(30),
   /** Marca própria do dashboard (Personalizado). */

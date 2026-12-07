@@ -6,7 +6,7 @@ import { ALL_DASHBOARD_TEMPLATES } from "@/features/templates/live";
 import { LANDING_TEMPLATES } from "@/features/templates/landing-pages";
 import { PAGES } from "@/features/templates/pages";
 import { STORE_PLAN_HIGHLIGHTS, STORE_PLAN_TIERS } from "@vyz/shared";
-import { accountsLabel, canUse, ENTITLEMENTS, isUnlimitedMemberLimit, LIMIT_ROWS, LIMIT_TIERS, membersLabel, planQuantities, templateCountsLabel, TIERS, UNLIMITED_MEMBERS, unlimitedMembers } from "./entitlements";
+import { accountsLabel, canAddCustomPages, canUse, ENTITLEMENTS, isUnlimitedMemberLimit, LIMIT_ROWS, LIMIT_TIERS, membersLabel, planQuantities, templateCountsLabel, TIERS, UNLIMITED_MEMBERS, unlimitedMembers } from "./entitlements";
 import { PLAN_TIPS } from "./plan-tips";
 
 const count = (tier: (typeof TIERS)[number], list: { tier: string }[]) => list.filter((t) => canUse(tier, t.tier as never)).length;
@@ -142,5 +142,20 @@ describe("clareza dos planos: quantidades primeiro e dicas", () => {
     // os mesmos termos de apps/mobile/scripts/audit-bundle.mjs
     const terms = ["Android", "Google Play", "Play Store", "Pix", "cartão", "cartao", "boleto", "assinar no site", "/assinar", "R$"];
     for (const t of STORE_PLAN_TIERS) for (const h of STORE_PLAN_HIGHLIGHTS[t]) for (const term of terms) expect(h).not.toContain(term);
+  });
+});
+
+describe("páginas personalizadas por plano", () => {
+  it("só o Avançado e o Personalizado criam; sem plano, não", () => {
+    expect((["base", "pro", "avancado", "personalizado"] as const).map((t) => canAddCustomPages(ENTITLEMENTS[t].pages))).toEqual([false, false, true, true]);
+    expect(canAddCustomPages(null)).toBe(false);
+    expect(canAddCustomPages(undefined)).toBe(false);
+  });
+
+  it("a comparação de planos mostra a linha, com dica", () => {
+    const row = LIMIT_ROWS.find((r) => r.label === "Páginas personalizadas")!;
+    expect(LIMIT_TIERS.map((t) => row.value(t))).toEqual(["não", "não", "até 5 por dashboard"]);
+    expect(row.tip).toBe(PLAN_TIPS.customPages);
+    expect(row.tip).not.toContain("—");
   });
 });

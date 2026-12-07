@@ -7,7 +7,7 @@ import "server-only";
 // visitas e o histórico são gravados depois da resposta.
 
 import { after } from "next/server";
-import type { DashboardDetail } from "@/features/dashboards/model";
+import { withoutHiddenPages, type DashboardDetail } from "@/features/dashboards/model";
 import type { Tier } from "@/features/pricing/entitlements";
 import { parsePlanDbId } from "@/features/pricing/pricing";
 import { isShareToken, linkStatus } from "@/features/share/links";
@@ -58,7 +58,8 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   // assinatura parada: o link não mostra dados até voltar
   if (!access.data?.has_access) return { kind: "unavailable" };
 
-  const dashboard = fromJoined(dash.data as unknown as JoinedDashboard);
+  // o cliente não recebe nada das páginas ocultas (nem as abas, nem o nome, nem os blocos delas)
+  const dashboard = withoutHiddenPages(fromJoined(dash.data as unknown as JoinedDashboard));
   const whiteLabel = !!access.data.white_label;
   // logo e cor valem em todos os planos: a logo do próprio dashboard, senão a do workspace (cliente)
   // dele, senão a da organização. A cor só deste dashboard e esconder a VYZ, no Personalizado.

@@ -75,7 +75,13 @@ export type PageId =
   | "previsao"
   | "mmm"
   // abas que o próprio visual desenha (não ficam gravadas no dashboard: todo dashboard do visual tem)
-  | "acoes-hoje";
+  | "acoes-hoje"
+  // páginas personalizadas (Avançado): vagas fixas; o nome e os blocos são de cada dashboard (templates/custom-pages.ts)
+  | "personalizada-1"
+  | "personalizada-2"
+  | "personalizada-3"
+  | "personalizada-4"
+  | "personalizada-5";
 
 export type BuildContext = { profile: Profile; sources: PlatformId[] };
 

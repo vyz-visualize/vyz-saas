@@ -4,6 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 import { canUse, type Tier } from "@/features/pricing/entitlements";
+import { isCustomPage, titlesFor, type PageTitles } from "@/features/templates/custom-pages";
 import { PAGE_LIBRARY, PAGES } from "@/features/templates/pages";
 import type { DashboardTemplate, PageId } from "@/features/templates/types";
 import { publicAssetUrl } from "@/lib/supabase/storage";
@@ -47,7 +48,8 @@ export type DashboardRow = {
   updated_at: string;
 };
 
-export type PageRow = { page_type_id: string; position: number };
+/** Página do dashboard no banco: `hidden` = oculta (fica só no editor); `title` = nome da página personalizada. */
+export type PageRow = { page_type_id: string; position: number; hidden?: boolean | null; title?: string | null };
 export type SourceRow = { id: string; name: string; platform_id: string; is_enabled: boolean };
 
 /** Conta ligada ao dashboard (só nome e estado: nada de token nem id externo). */
@@ -57,6 +59,15 @@ export type DashboardSource = { id: string; name: string; platformId: PlatformId
 export type DashboardDetail = Dashboard & {
   /** Lê os dados sincronizados (Meta/Google · E-commerce). */
   live: boolean;
+  /**
+   * Todas as páginas, na ordem do editor, com as ocultas. `pages` (do tipo Dashboard) traz só as
+   * visíveis: é o que o painel, o link público, o PDF e as prévias desenham.
+   */
+  allPages: PageId[];
+  /** Páginas ocultas (continuam no dashboard e no editor; somem das abas). */
+  hiddenPages: PageId[];
+  /** Nome de cada página personalizada (templates/custom-pages.ts). */
+  pageTitles: PageTitles;
   sources: DashboardSource[];
   /** Margem gravada (null = sem margem: equilíbrio no ROAS 1). */
   margin: number | null;
@@ -94,7 +105,10 @@ export function toSettings(row: Pick<DashboardRow, "goal_cents" | "margin" | "mo
 
 /** Linhas do banco → DTO. Páginas na ordem de position; contas por nome. */
 export function toDashboard(row: DashboardRow, pages: PageRow[], sources: SourceRow[]): DashboardDetail {
-  const ordered = [...pages].sort((a, b) => a.position - b.position).map((p) => p.page_type_id).filter((p): p is PageId => p in PAGES);
+  const rows = [...pages].sort((a, b) => a.position - b.position).filter((p) => p.page_type_id in PAGES);
+  const ordered = rows.map((p) => p.page_type_id as PageId);
+  const hiddenPages = visiblePages(ordered, rows.filter((p) => p.hidden).map((p) => p.page_type_id)).hidden;
+  const pageTitles = titlesFor(ordered, Object.fromEntries(rows.map((p) => [p.page_type_id, p.title])));
   const list: DashboardSource[] = sources
     .map((s) => ({ id: s.id, name: s.name, platformId: s.platform_id as PlatformId, isEnabled: s.is_enabled }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -107,7 +121,10 @@ export function toDashboard(row: DashboardRow, pages: PageRow[], sources: Source
     name: row.name,
     client: row.client_name,
     accounts,
-    pages: ordered,
+    pages: ordered.filter((p) => !hiddenPages.includes(p)),
+    allPages: ordered,
+    hiddenPages,
+    pageTitles,
     settings,
     brand: row.brand_color || row.hide_vyz_brand ? { color: row.brand_color ?? "", hideVyz: row.hide_vyz_brand } : undefined,
     createdAt: row.created_at,
@@ -149,6 +166,33 @@ export type PageOption = { id: PageId; locked: boolean; tier: Tier; soon: boolea
 export function pageOptions(t: DashboardTemplate, pagesTier: Tier): PageOption[] {
   const ids = [...t.pages, ...PAGE_LIBRARY.filter((p) => !t.pages.includes(p) && !PAGES[p].templateOnly)];
   return ids.map((id) => ({ id, tier: PAGES[id].tier, locked: !canUse(pagesTier, PAGES[id].tier), soon: !!PAGES[id].soon }));
+}
+
+/**
+ * As páginas que aparecem (as abas) e as ocultas de verdade, a partir da lista completa e do
+ * que foi marcado como oculto. Sempre sobra uma página visível: se tudo estiver oculto (o
+ * editor e o servidor não deixam chegar aí), nada fica oculto.
+ */
+export function visiblePages<T extends string>(all: readonly T[], hidden: readonly string[]): { visible: T[]; hidden: T[] } {
+  const off = all.filter((p) => hidden.includes(p));
+  if (off.length >= all.length) return { visible: [...all], hidden: [] };
+  return { visible: all.filter((p) => !off.includes(p)), hidden: off };
+}
+
+/**
+ * O dashboard como vai para quem só recebe o link (o cliente): das páginas ocultas não segue
+ * nada, nem o nome que a pessoa deu nem a disposição dos blocos.
+ */
+export function withoutHiddenPages(d: DashboardDetail): DashboardDetail {
+  if (d.hiddenPages.length === 0) return d;
+  const layout: DashboardLayout = {};
+  for (const p of d.pages) if (d.layout[p]) layout[p] = d.layout[p];
+  return { ...d, allPages: d.pages, hiddenPages: [], pageTitles: titlesFor(d.pages, d.pageTitles), layout };
+}
+
+/** O nome da página na tela: o que a pessoa deu (página personalizada) ou o do catálogo. */
+export function pageName(page: PageId, titles?: PageTitles | null): string {
+  return (isCustomPage(page) && titles?.[page]) || PAGES[page]?.name || page;
 }
 
 /** Páginas pedidas que valem (existem no template e cabem no plano), sem repetir, na ordem pedida. */

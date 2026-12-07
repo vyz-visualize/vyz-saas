@@ -16,7 +16,7 @@ const DASHBOARD_COLUMNS =
 
 // Páginas e contas embutidas: uma ida ao banco por lista.
 export const DASHBOARD_SELECT = `${DASHBOARD_COLUMNS},
-  pages:dashboard_pages!dashboard_pages_workspace_id_dashboard_id_fkey(page_type_id, position),
+  pages:dashboard_pages!dashboard_pages_workspace_id_dashboard_id_fkey(page_type_id, position, hidden, title),
   sources:dashboard_sources!dashboard_sources_workspace_id_dashboard_id_fkey(account:ad_accounts!dashboard_sources_workspace_id_ad_account_id_fkey(id, name, platform_id, is_enabled))`;
 
 export type JoinedDashboard = DashboardRow & { pages: PageRow[]; sources: { account: SourceRow | null }[] };

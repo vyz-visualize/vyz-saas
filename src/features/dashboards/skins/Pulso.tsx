@@ -37,7 +37,7 @@ import {
 import { useMemo, useState } from "react";
 import type { DayRow } from "@/features/metrics/source";
 import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import type { PageId } from "@/features/templates/types";
 import { ChartTheme, dayDates, FlowLines, SkinBar, SkinChrome, SkinPage, Spark, type SkinPalette } from "./bklit-blocks";
 import { BulletBar, MoveTag, PacingChart } from "./extras";
@@ -126,6 +126,8 @@ export function PulsoSkin({
   pageCtx,
   cards,
 }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   // "Ações de hoje": a aba do próprio visual (a lateral some, a aba é ela por inteiro)
   const ownPage = active === "acoes-hoje" && !children;
   const closed = useAttentionClosed();
@@ -232,14 +234,14 @@ export function PulsoSkin({
                   <button
                     key={p}
                     type="button"
-                    title={PAGES[p].name}
+                    title={pageName(p)}
                     onClick={() => onPage?.(p)}
                     aria-current={on ? "page" : undefined}
                     className="flex w-full shrink-0 flex-col items-center gap-1 rounded-[14px] px-1 py-2 text-[9.5px] leading-tight transition-colors"
                     style={on ? { background: C.sideActive, boxShadow: "0 6px 20px rgba(123,92,255,.45)" } : { color: "rgb(255 255 255 / 0.72)" }}
                   >
                     <Icon size={18} aria-hidden />
-                    <span className="line-clamp-2 w-full text-center break-words">{PAGES[p].name}</span>
+                    <span className="line-clamp-2 w-full text-center break-words">{pageName(p)}</span>
                   </button>
                 );
               })}
@@ -281,7 +283,7 @@ export function PulsoSkin({
                       className="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-[12px] font-medium whitespace-nowrap"
                       style={on ? { background: C.purple, borderColor: "transparent", color: "#fff" } : { background: C.card, borderColor: C.line, color: C.fg2 }}
                     >
-                      <Icon size={14} aria-hidden /> {PAGES[p].name}
+                      <Icon size={14} aria-hidden /> {pageName(p)}
                     </button>
                   );
                 })}

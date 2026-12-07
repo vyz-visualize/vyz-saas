@@ -26,6 +26,14 @@ describe("recompose", () => {
     expect(recompose(t, "base", [], ["meta", "google"], ["mmm"])).not.toContain("mmm");
   });
 
+  it("páginas personalizadas ficam onde a pessoa pôs, mesmo trocando as contas", () => {
+    const mine: PageId[] = ["personalizada-1", ...composePages(["meta", "google"]), "personalizada-2"];
+    const out = recompose(t, "personalizado", mine, ["google"], []);
+    expect(out[0]).toBe("personalizada-1");
+    expect(out.at(-1)).toBe("personalizada-2");
+    expect(out.filter((p) => !p.startsWith("personalizada-"))).toEqual(composePages(["google"]));
+  });
+
   it("recursos ligados saem das páginas", () => {
     expect(featuresOf(["visao-geral", "metas", "mmm"])).toEqual(["metas", "mmm"]);
   });

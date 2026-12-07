@@ -7,7 +7,7 @@
 
 import { CalendarCheck, ChevronLeft, ChevronRight, Paperclip, Presentation, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import type { PageId } from "@/features/templates/types";
 import { PlatformMetricCard } from "../layout/LayoutEditor";
 import { parseMetricCardId } from "../layout/model";
@@ -63,6 +63,8 @@ export function LavandaReport({
   tone: Tone;
 }) {
   const [showing, setShowing] = useState<number | null>(null);
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   // no Personalizar, a grade de sempre: esconder e adicionar blocos valem no relatório
   if (grid?.editing) return <SkinGrid skin="lavanda" palette={palette} ctx={ctx} grid={grid} hide={hide} nodes={nodes} />;
 
@@ -150,7 +152,7 @@ export function LavandaReport({
             <Paperclip size={13} aria-hidden /> Anexos:
             {annexes.map((p) => (
               <button key={p} type="button" onClick={() => onPage(p)} className="rounded-full border px-2.5 py-1 text-[11.5px]" style={{ borderColor: T.line, color: T.fg }}>
-                {PAGES[p].name}
+                {pageName(p)}
               </button>
             ))}
           </p>

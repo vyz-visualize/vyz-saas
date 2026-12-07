@@ -5,6 +5,7 @@
 import type { PlatformId } from "@/features/accounts/platforms";
 import type { LaunchRow, LaunchSummary } from "@/features/import/launch-sheet";
 import type { Dataset } from "@/features/metrics/source";
+import { isCustomPage } from "@/features/templates/custom-pages";
 import type { DashboardTemplate, PageId } from "@/features/templates/types";
 import type { Brand } from "@/features/workspace/workspace";
 import type { MetricGoal } from "../goals";
@@ -35,6 +36,8 @@ export type PreviewTab =
 /** A primeira aba do dashboard (a que abre ao clicar) e como a prévia a desenha. */
 export function previewTab(t: Pick<DashboardTemplate, "pages" | "skin" | "composed">, pages: readonly PageId[]): PreviewTab {
   const page = pages[0] ?? t.pages[0];
+  // página personalizada na frente: a prévia não desenha a grade dela (fica a faixa neutra)
+  if (isCustomPage(page)) return { kind: "none", page };
   if (t.skin && page === t.pages[0]) return { kind: "skin", page };
   if (t.composed) {
     if ((SOURCE_PAGES as readonly string[]).includes(page)) return { kind: "source", page: page as SourcePageId };

@@ -25,7 +25,7 @@ import {
   Video,
 } from "lucide-react";
 import { useMemo, useState, type ComponentType } from "react";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import { ChartTheme, dayDates, FlowLines, PatternBars, SkinBar, SkinChrome, SkinPage, Spark, type SkinPalette } from "./bklit-blocks";
 import { SkinGrid } from "./SkinGrid";
 import {
@@ -86,6 +86,8 @@ export function MonocromoSkin({
   screen,
   bar,
 }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   const days = chrono(ctx.ds.current);
   const campaigns = useMemo(
     () => [...ctx.ds.campaigns].sort((a, b) => b.spend - a.spend).slice(0, 5),
@@ -129,7 +131,7 @@ export function MonocromoSkin({
     days.map((d) => d.clicks),
     5,
   );
-  const reports = pages.map((p) => `${PAGES[p].name} · ${client}.pdf`);
+  const reports = pages.map((p) => `${pageName(p)} · ${client}.pdf`);
   const alerts = ctx.ds.alerts.length;
   const ctrSpark = buckets(
     days.map((d) => d.clicks / Math.max(1, d.impressions)),
@@ -175,7 +177,7 @@ export function MonocromoSkin({
                     }
                   >
                     <Icon size={15} />
-                    <span className="truncate">{PAGES[p].name}</span>
+                    <span className="truncate">{pageName(p)}</span>
                   </button>
                 );
               })}

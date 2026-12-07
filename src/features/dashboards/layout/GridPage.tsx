@@ -4,6 +4,7 @@
 // cards de métrica por plataforma, na disposição salva. No modo edição, cada bloco ganha o
 // cabeçalho com Ocultar ou Remover (todos os planos); no Avançado, a grade também arrasta.
 
+import type { ReactNode } from "react";
 import type { SampleExtraMetric } from "@/features/analytics/types";
 import { isSalesProfile } from "@/features/metrics/definitions";
 import type {
@@ -56,6 +57,8 @@ type Props = {
   arrange?: boolean;
   /** Encaixa a aba na altura da tela (sem rolar a página). */
   fit?: boolean;
+  /** O que aparece quando a aba não tem bloco nenhum (página personalizada em branco). */
+  empty?: ReactNode;
 };
 
 export function GridPage({
@@ -68,6 +71,7 @@ export function GridPage({
   editing,
   arrange,
   fit,
+  empty,
 }: Props) {
   const kpiCount = layout.kpis.length + extraCards.length;
   const items = grid.items(page);
@@ -138,6 +142,14 @@ export function GridPage({
     />
   );
 
+  // sem bloco nenhum: o aviso da página em branco (na edição do Avançado, a grade fica embaixo para receber os blocos)
+  if (!items.length && empty)
+    return (
+      <div className="space-y-3">
+        {empty}
+        {editing && canvas}
+      </div>
+    );
   return canvas;
 }
 
