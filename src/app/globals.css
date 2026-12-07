@@ -1835,21 +1835,28 @@ button:hover > * > .vyz3d .vyz3d-mouth { transform: scale(1.2, 1.12); }
   .corr-cell { opacity: 0.5; }
 }
 
-/* Pulso: títulos dos blocos com mais destaque (maiores, em negrito e com um traço na cor do visual) */
-[data-visual="pulso"] [data-block] h3 {
-  font-size: 16px;
+/* Títulos dos blocos com mais destaque em todos os visuais: maiores, em negrito e com um traço na cor de destaque */
+[data-block] h3 {
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #fff;
+  color: var(--fg);
   display: flex;
   align-items: center;
   gap: 8px;
 }
-[data-visual="pulso"] [data-block] h3::before {
+[data-block] h3::before {
   content: "";
   width: 4px;
-  height: 16px;
+  height: 15px;
   border-radius: 9999px;
-  background: linear-gradient(#ff7ab8, #8b6cff);
+  background: var(--accent);
   flex-shrink: 0;
+}
+[data-visual="pulso"] [data-block] h3 {
+  font-size: 16px;
+  color: #fff;
+}
+[data-visual="pulso"] [data-block] h3::before {
+  background: linear-gradient(#ff7ab8, #8b6cff);
 }
