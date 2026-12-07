@@ -1834,3 +1834,22 @@ button:hover > * > .vyz3d .vyz3d-mouth { transform: scale(1.2, 1.12); }
   .mmm-c { width: 23%; }
   .corr-cell { opacity: 0.5; }
 }
+
+/* Pulso: títulos dos blocos com mais destaque (maiores, em negrito e com um traço na cor do visual) */
+[data-visual="pulso"] [data-block] h3 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-visual="pulso"] [data-block] h3::before {
+  content: "";
+  width: 4px;
+  height: 16px;
+  border-radius: 9999px;
+  background: linear-gradient(#ff7ab8, #8b6cff);
+  flex-shrink: 0;
+}

@@ -166,6 +166,32 @@ export function GridCanvas({
   const shown = screen?.items ?? items;
   const paged = !!pages && pages.length > 1;
   const tops = naturalRows ? rowTops(naturalRows) : fitted ? rowTops(fitted) : editing ? rowTops(editRows(items, rows, compactBlock)) : null;
+  // o conteúdo termina de desenhar depois (gráficos medem a caixa, fontes carregam): mede de novo
+  // quando algo dentro dos blocos muda de tamanho, senão o corte só sumia ao passar o mouse
+  const [drawn, setDrawn] = useState(0);
+  useEffect(() => {
+    const host = ref.current;
+    if (!fitting || !host || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const bump = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setDrawn((n) => n + 1));
+    };
+    const ro = new ResizeObserver(bump);
+    for (const b of host.querySelectorAll<HTMLElement>("[data-block]")) {
+      const inner = b.firstElementChild;
+      if (!inner) continue;
+      ro.observe(inner);
+      for (const c of inner.children) ro.observe(c);
+    }
+    void document.fonts?.ready.then(bump);
+    const late = window.setTimeout(bump, 900);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+      window.clearTimeout(late);
+    };
+  }, [fitting, naturalKey, pageIdx, ref]);
   useLayoutEffect(() => {
     const host = ref.current;
     if (!fitting || !host || (!naturalRows && (!fitted || !screen))) return;
@@ -192,7 +218,7 @@ export function GridCanvas({
     // medir o que o navegador desenhou e redesenhar: é o caso do layout effect
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNatural({ key: naturalKey, heights: next, passes: passes + 1 });
-  }, [fitting, naturalRows, natural?.passes, fitted, screen, items, naturalKey, ref]);
+  }, [fitting, naturalRows, natural?.passes, fitted, screen, items, naturalKey, ref, drawn]);
   // Page Down / Page Up passam de tela (a rodinha do mouse não)
   useScreenKeys(paged, pageIdx, pages?.length ?? 1, setPage);
   // onde cada tela nova começa, a grade da edição abre um respiro (como a quebra de página de um editor de texto)
