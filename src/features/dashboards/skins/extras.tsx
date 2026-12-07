@@ -205,6 +205,29 @@ export function HourBars({ values, color, tone, what }: { values: readonly numbe
 }
 
 /** Onde o mês fecha: o acumulado até hoje (cheio) e o previsto até o fim do mês (tracejado, com a faixa). */
+/** Um ponto do gráfico com o valor escrito ao lado (rótulo em cápsula, legível sobre a linha). */
+function Pin({ left, top, color, fg, side, caption, text, hollow }: { left: number; top: number; color: string; fg: string; side: "left" | "right"; caption: string; text: string; hollow: boolean }) {
+  const below = top < 22;
+  return (
+    <div className="pointer-events-none absolute" style={{ left: `${left}%`, top: `${top}%` }} aria-hidden>
+      <span className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ borderColor: color, background: hollow ? "var(--card, #fff)" : color }} />
+      <span
+        className="absolute flex items-baseline gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-tight whitespace-nowrap shadow-sm tnum"
+        style={{
+          borderColor: color,
+          background: "var(--card, #fff)",
+          color: fg,
+          [side === "left" ? "right" : "left"]: 8,
+          top: below ? 8 : -30,
+        }}
+      >
+        <span className="opacity-70">{caption}</span>
+        <b className="font-bold">{text}</b>
+      </span>
+    </div>
+  );
+}
+
 export function MonthCloseChart({ m, color, tone, label, format, className = "h-[110px]" }: { m: MonthClose; color: string; tone: Tone; label: string; /** Valor do eixo (R$ ou contagem). */ format: (v: number) => string; className?: string }) {
   const n = m.done.length + m.future.length;
   const top = Math.max(m.totalHi, m.done.at(-1) ?? 0) * 1.05 || 1;
@@ -237,6 +260,11 @@ export function MonthCloseChart({ m, color, tone, label, format, className = "h-
           {m.future.length > 0 && <polyline points={`${last} ${m.future.map((v, i) => `${x(off + i)},${y(v)}`).join(" ")}`} fill="none" stroke={color} strokeWidth={2} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
           <line x1={x(off - 1)} x2={x(off - 1)} y1={0} y2={100} stroke={tone.fg2} strokeWidth={1} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" opacity={0.6} />
         </svg>
+        {/* os dois números que importam, escritos no gráfico: até hoje e onde fecha */}
+        {off > 0 && (
+          <Pin left={x(off - 1)} top={y(m.done.at(-1) ?? 0)} color={color} fg={tone.fg} side={m.future.length ? "left" : "right"} caption="até hoje" text={format(m.done.at(-1) ?? 0)} hollow={false} />
+        )}
+        {m.future.length > 0 && <Pin left={100} top={y(m.total)} color={color} fg={tone.fg} side="left" caption="previsto" text={format(m.total)} hollow />}
       </div>
       <span aria-hidden />
       <div className="relative mt-1 h-3.5 text-[10px] leading-none tnum" style={{ color: tone.fg2 }} aria-hidden>
