@@ -16,7 +16,7 @@ describe("escolha de visual", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(createElement(ModelPicker, { tier: "base", onUse: () => {} })));
-    for (const name of ["Padrão VYZ", "Lavanda", "Pulso", "Noturno", "Areia"]) expect(host.textContent).toContain(name);
+    for (const name of ["Vyz", "Lavanda", "Pulso", "Noturno", "Areia"]) expect(host.textContent).toContain(name);
     expect([...host.querySelectorAll("button")].filter((b) => b.textContent === "Usar")).toHaveLength(2);
     expect(host.textContent).toContain("Disponível no Avançado");
     await act(async () => root.unmount());

@@ -367,7 +367,7 @@ export function CriativosAoVivoSkin({ ctx, periodLabel, grid, syncedAt, timeZone
 /** As métricas escolhidas, em colunas na linha do ranking ("—" sem dado; as de vídeo só no vídeo). */
 function ChosenCells({ c }: { c: CardCreative }) {
   const prefs = useCardPrefs();
-  // no Padrão VYZ (sem a escolha), as colunas de antes: CTR, custo por resultado e resultado
+  // no Vyz (sem a escolha), as colunas de antes: CTR, custo por resultado e resultado
   const list = metricsFor(prefs?.ids ?? ["linkCtr", "costPerResult", "result"], c);
   return (
     <span className="flex shrink-0 items-start gap-3" data-card-metricas={list.map((m) => m.id).join(",")}>

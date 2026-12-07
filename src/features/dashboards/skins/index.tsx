@@ -5,6 +5,7 @@
 
 import type { SkinId } from "@/features/templates/types";
 import { AreiaSkin } from "./Areia";
+import { AstroSkin } from "./Astro";
 import { CriativosAoVivoSkin } from "./CriativosAoVivo";
 import { FachadaSkin } from "./Fachada";
 import { LavandaSkin } from "./Lavanda";
@@ -22,6 +23,7 @@ const SKINS: Record<SkinId, (p: SkinProps) => React.ReactNode> = {
   noturno: NoturnoSkin,
   areia: AreiaSkin,
   fachada: FachadaSkin,
+  astro: AstroSkin,
   "criativos-ao-vivo": CriativosAoVivoSkin,
   previsao: PrevisaoSkin,
   mmm: MmmSkin,

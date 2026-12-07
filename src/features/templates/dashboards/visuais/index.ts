@@ -11,8 +11,9 @@ import pulso from "./pulso";
 import noturno from "./noturno";
 import areia from "./areia";
 import fachada from "./fachada";
+import astro from "./astro";
 
-const ALL: Visual[] = [vyz, lavanda, pulso, noturno, areia, fachada];
+const ALL: Visual[] = [vyz, lavanda, pulso, noturno, areia, fachada, astro];
 
 /** Os visuais lançados. */
 export const VISUAL_LIST: Visual[] = ALL.filter((v) => !v.draft);

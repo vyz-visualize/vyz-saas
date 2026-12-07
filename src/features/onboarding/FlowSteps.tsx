@@ -220,7 +220,7 @@ export function ModelStep({ businessTypeId, tier, nav, onBuild, client, suggesti
   const [objective, setObjective] = useState<ObjectiveId>((initial?.objective as ObjectiveId | undefined) ?? suggestion?.objective ?? segmentObjective);
   const objectives = [...new Set<ObjectiveId>([suggestion?.objective ?? segmentObjective, "ecommerce", "leads", segmentObjective])];
   const options = useMemo(() => layoutOptionsFor(objective, tier).filter((o) => o.allowed), [objective, tier]);
-  // o visual escolhido vale em qualquer objetivo (Padrão VYZ · Vender online → Padrão VYZ · Gerar leads)
+  // o visual escolhido vale em qualquer objetivo (Vyz · Vender online → Vyz · Gerar leads)
   const [visual, setVisual] = useState(() => Math.max(0, options.findIndex((o) => o.template.composed?.visual === initial?.visual)));
   const chosen = options[Math.min(visual, options.length - 1)]?.template.id ?? null;
   useEffect(() => onTemplateChange?.(chosen), [chosen, onTemplateChange]);

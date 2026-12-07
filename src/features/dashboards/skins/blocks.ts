@@ -77,6 +77,19 @@ export const SKIN_BLOCKS: Record<SkinId, SkinBlock[]> = {
     b("s-estados", "De onde vêm os resultados", 0, 34, 6, 11),
     b("s-horas", "Horário de pico", 6, 34, 6, 11),
   ],
+  // Astro: a fileira de números de ponta a ponta; embaixo, a tendência e o duelo das plataformas,
+  // depois o funil, as campanhas mais fortes e o que o site confirma; por fim a tabela de
+  // campanhas com o detalhe da escolhida (o painel "em foco").
+  astro: [
+    c("s-kpis", "Números do período", 0, 0, 12, 5),
+    b("s-tendencia", "Tendência por dia", 0, 5, 8, 13),
+    b("s-duelo", "Plataforma contra plataforma", 8, 5, 4, 13),
+    b("s-funil", "Funil cruzado", 0, 18, 4, 12),
+    b("s-fortes", "Campanhas mais fortes", 4, 18, 4, 12),
+    b("s-site", "Plataforma × site", 8, 18, 4, 12),
+    b("s-campanhas", "Todas as campanhas", 0, 30, 8, 16),
+    b("s-detalhe", "Detalhe da campanha", 8, 30, 4, 16),
+  ],
   "criativos-ao-vivo": [
     c("s-stat0", "Investimento no período", 0, 0, 3, 4),
     c("s-stat1", "Conversões no período", 3, 0, 3, 4),
@@ -113,7 +126,7 @@ export const isSkinBlock = (skin: SkinId, id: string) => SKIN_BLOCKS[skin].some(
 export const isSkinCard = (skin: SkinId, id: string) => !!SKIN_BLOCKS[skin].find((s) => s.id === id)?.card;
 
 /** Visuais com moldura própria (topo, menu e fundo): tomam a tela do dashboard inteira, em todas as abas. */
-export const FRAMED_SKINS: SkinId[] = ["lavanda", "pulso", "monocromo", "noturno", "areia", "fachada"];
+export const FRAMED_SKINS: SkinId[] = ["lavanda", "pulso", "monocromo", "noturno", "areia", "fachada", "astro"];
 export const isFramedSkin = (skin: SkinId | undefined): boolean => !!skin && FRAMED_SKINS.includes(skin);
 
 /** Visuais com capa (imagem do empreendimento, endereço e planilha do lançamento na primeira aba). */
