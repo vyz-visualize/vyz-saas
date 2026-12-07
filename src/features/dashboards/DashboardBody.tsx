@@ -12,11 +12,15 @@ import { Notices, notify } from "@/components/ui/Toast";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
 import { CreativeList } from "@/features/analytics/creatives/CreativeList";
-import { CreativesPage } from "@/features/analytics/creatives/CreativesPage";
+import { CompareBody, CreativesPage } from "@/features/analytics/creatives/CreativesPage";
+import { CreativesTabs } from "@/features/analytics/creatives/CreativesTabs";
+import { LockedCompare } from "@/features/analytics/creatives/LockedSamples";
 import { setQueryParam } from "@/features/analytics/creatives/query";
+import { creativesLanding, creativeTabs, CREATIVES_PAGE, hasContentTab, pickTab } from "@/features/analytics/creatives/tabs";
+import { creativesLevel, type Tier } from "@/features/pricing/entitlements";
 import { chipsOf, filterAria, filterTone, FilterBar, FilterProvider, useFilterState } from "@/features/analytics/filter-context";
 import { filterSummary, NO_FILTERS, type DashFilters } from "@/features/analytics/filters";
-import type { CreativesData, SampleExtraMetric } from "@/features/analytics/types";
+import type { CreativesData, CreativesLevel, CreativesTab, SampleExtraMetric } from "@/features/analytics/types";
 import { formatValue as formatLive } from "@/features/analytics/format";
 import { currentTotals, platformPart, series, totals } from "@/features/metrics/compute";
 import { filterDataset } from "@/features/metrics/filter-dataset";
@@ -116,6 +120,12 @@ type BodyProps = {
   canArrange?: boolean;
   /** Modelos que usam a Meta: a página de Criativos por plano, no lugar do widget. */
   creatives?: CreativesData;
+  /**
+   * O plano do dono do dashboard e a aba de Criativos pedida no endereço, para os dashboards sem
+   * `creatives` (contas ligadas): o Comparativo abre no plano que tem e aparece travado nos outros
+   * (`upsell`: só no painel). Sem isso (prévias), o Comparativo só existe se o dashboard já tinha a página dele.
+   */
+  creativesAccess?: { tier?: Tier | null; upsell?: boolean; tab?: CreativesTab };
   initialPage?: PageId;
   /** Métricas novas do Personalizar, na escala do modelo. */
   extraMetrics?: readonly SampleExtraMetric[];
@@ -164,7 +174,7 @@ export function sampleLayout(layout: PageLayout, visible: readonly string[]): Pa
 }
 
 /** Cabeçalho, abas, período e a página ativa. Mesmo miolo no painel e no link público. */
-export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
+export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
   // para adicionar o primeiro gráfico): no link público e para quem só vê, ela fica fora das abas.
@@ -175,10 +185,14 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   }, [customizeId, hideSpend, spec.layout, spec.pages, t]);
   const nameOf = (p: PageId) => pageName(p, spec.pageTitles);
   // as abas na tela: as do dashboard e as que o visual desenha (Pulso: Ações de hoje)
+  // link antigo de uma página que hoje é aba de Criativos (Conteúdo, Comparativo de criativos): abre Criativos, na aba dela
+  const landing = useMemo(() => creativesLanding(pages, { page: initialPage, tab: creativesAccess?.tab ?? "galeria" }), [pages, initialPage, creativesAccess?.tab]);
   const [page, setPage] = useState<PageId>(() => {
     const possible = skinTabs(t?.skin, pages);
-    return initialPage && possible.includes(initialPage) ? initialPage : (possible[0] ?? "visao-geral");
+    return landing.page && possible.includes(landing.page) ? landing.page : (possible[0] ?? "visao-geral");
   });
+  // a aba de dentro de Criativos, quando não vem do servidor (dashboards com as contas ligadas)
+  const [localTab, setLocalTab] = useState<CreativesTab>(landing.tab);
   useWatchPage(page);
   const [period, setPeriod] = useState<PeriodId>(spec.settings.period);
   const [customDays, setCustomDays] = useState(spec.settings.customDays || 14);
@@ -230,8 +244,20 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const activeIds = pageKpiIds(catalog, activeKpis ?? [], metrics.prefs?.kpis, { hideSpend }).filter(known);
   // aba Criativos com outras plataformas: os cards mostram a parte da Meta, a mesma dos anúncios
   const metaPart = !!creatives && active === "criativos" && ds.adPlatforms.length > 1 && ds.adPlatforms.includes("meta");
+  // ---- Criativos: as abas de dentro (Galeria | Comparativo | Conteúdo) --------------------------------
+  // O Comparativo segue o plano (ENTITLEMENTS.creatives); o Conteúdo aparece quando o dashboard tem o orgânico.
+  const onCreatives = active === CREATIVES_PAGE && spec.pages.includes(CREATIVES_PAGE);
+  const accessTier = creativesAccess?.tier ?? null;
+  const cLevel: CreativesLevel | null = creatives ? creatives.level : creativesAccess ? creativesLevel(accessTier) : spec.pages.includes("criativos-ao-vivo") ? "compare" : null;
+  const cTabs = useMemo(
+    () => creativeTabs({ level: cLevel, upsell: creatives ? !!creatives.upsellTier : !!creativesAccess?.upsell && !!accessTier, content: !!t?.composed && hasContentTab(spec.pages) }),
+    [cLevel, creatives, creativesAccess?.upsell, accessTier, t?.composed, spec.pages],
+  );
+  const cTab = pickTab(cTabs, creatives ? creatives.tab : localTab);
+  // fora da Galeria não há grade nem cards para personalizar
+  const offGallery = onCreatives && cTab !== "galeria";
   // "Pedir ao Vyz": só nas abas desenhadas pela grade (fora a capa do visual, as páginas das fontes e a galeria de criativos)
-  const gridTab = !!t && !(t.skin && (active === t.pages[0] || isSkinPage(t.skin, active))) && !(t.composed && SOURCE_TABS.has(active)) && !(active === "criativos" && creatives);
+  const gridTab = !!t && !(t.skin && (active === t.pages[0] || isSkinPage(t.skin, active))) && !(t.composed && SOURCE_TABS.has(active)) && !(active === "criativos" && creatives) && !offGallery;
   const askHost: AskHost | undefined =
     canArrange && t && gridTab && metrics.open
       ? {
@@ -270,7 +296,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         }
       : undefined;
   // gráficos e tabelas da aba no painel: as abas com grade (as das fontes, a galeria de criativos e as que o visual desenha à parte não têm)
-  const hasGrid = canArrange && !!t && !(t.composed && SOURCE_TABS.has(active)) && !(active === "criativos" && creatives) && !(t.skin && isSkinPage(t.skin, active));
+  const hasGrid = canArrange && !!t && !(t.composed && SOURCE_TABS.has(active)) && !(active === "criativos" && creatives) && !offGallery && !(t.skin && isSkinPage(t.skin, active));
   const kpiN = (activeKpis ?? []).length;
   const onGrid = hasGrid ? grid.items(active) : [];
   const knownBlocks = t ? (rulesOf(active)?.labels ?? templateBlocksOf(templateOf(active), kpiN)) : [];
@@ -456,7 +482,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         active={p}
         periodLabel={periodLabel}
         month={month}
-        cards={{ source: cardSource, level: creatives?.level ?? null, data: creatives, kpis: p === "criativos" ? creativesKpis : undefined }}
+        cards={{ source: cardSource, level: creatives?.level ?? null, data: creatives, kpis: p === "criativos" ? creativesKpis : undefined, nav: nav && p === "criativos" ? creativesNav : undefined, other: nav && p === "criativos" ? creativesOther : undefined, fit: nav && fit && !printing }}
         syncHours={syncHours}
         syncedAt={syncedAt}
         timeZone={timeZone}
@@ -630,17 +656,53 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
     </div>
   );
   // o miolo das abas que o visual não desenha: os blocos padrão (dentro da moldura, ganham a paleta dele)
+  // as abas de dentro de Criativos: com os dados do servidor, cada aba é um link (o servidor manda só o que ela precisa);
+  // com tudo já na tela (contas ligadas), a troca é na hora e só o endereço muda
+  const creativesNav = !onCreatives ? null : creatives ? (
+    <CreativesTabs tabs={cTabs} active={cTab} ads={creatives.initialAds} />
+  ) : (
+    <CreativesTabs
+      tabs={cTabs}
+      active={cTab}
+      onSelect={(tab) => {
+        setLocalTab(tab);
+        setQueryParam("criativos", tab === "galeria" ? null : tab);
+      }}
+    />
+  );
+  // o miolo das abas Comparativo e Conteúdo (a Galeria é a de cada visual, ou a página por plano)
+  const creativesOther: ReactNode =
+    !offGallery ? null
+    : cTab === "conteudo" ? sourcePage("conteudo", fit && !printing)
+    : creatives ? <CompareBody data={creatives} fit={fit && !printing} />
+    : cLevel === "compare" ? (
+      // contas ligadas: o ranking, o duelo e a fadiga, com os criativos deste dashboard (rola por dentro, não a página)
+      <FitFrame fit={fit && !printing}>
+        <div className="h-full min-h-0 overflow-auto rounded-card [&>*]:min-h-full" data-comparativo>
+          <SkinView skin="criativos-ao-vivo" ctx={ctx} name={spec.name} client={spec.client} pages={["criativos-ao-vivo"]} active="criativos-ao-vivo" periodLabel={periodLabel} syncedAt={syncedAt} timeZone={timeZone} />
+        </div>
+      </FitFrame>
+    )
+    : accessTier ? <LockedCompare tier={accessTier} />
+    : null;
+  const gridPage = <GridPage page={active} layout={layoutOf(active)} ctx={ctxFor(active)} kpiEdit={metrics.edit} extraCards={extrasOf(active)} grid={grid} editing={editing && canArrange} arrange={arrangePlan} fit={fit} empty={emptyPage} />;
   const pageContent =
     sourcePage(active, fit && !printing) ?? (active === "criativos" && creatives ? (
-      // Criativos rola (a galeria é longa): a única aba fora do encaixe na tela
-      <div className="space-y-2">
-        <PageView layout={{ ...layoutOf(active), widgets: [] }} ctx={creativesCtx} kpiEdit={metrics.edit} extraCards={extrasOf(active)} />
-        <div data-dim-self>
-          <CreativesPage data={creatives} />
-        </div>
+      // Criativos por plano: as abas de dentro, os cards da página e a galeria em telas (não rola)
+      <CreativesPage
+        data={creatives}
+        kpis={<PageView layout={{ ...layoutOf(active), widgets: [] }} ctx={creativesCtx} kpiEdit={metrics.edit} extraCards={extrasOf(active)} />}
+        content={cTabs.some((x) => x.id === "conteudo") ? sourcePage("conteudo", fit && !printing) : undefined}
+        fit={fit && !printing}
+      />
+    ) : onCreatives && cTabs.length > 1 ? (
+      // contas ligadas: as abas de dentro em cima; a Galeria é a grade da página (os cards e os anúncios do período)
+      <div className="space-y-3" data-criativos-aba={cTab}>
+        {creativesNav}
+        {offGallery ? creativesOther : gridPage}
       </div>
     ) : (
-      <GridPage page={active} layout={layoutOf(active)} ctx={ctxFor(active)} kpiEdit={metrics.edit} extraCards={extrasOf(active)} grid={grid} editing={editing && canArrange} arrange={arrangePlan} fit={fit} empty={emptyPage} />
+      gridPage
     ));
 
   return (
@@ -773,8 +835,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
             )}
             {credit && <p className="mt-6 text-[12px] text-fg-2">{DASHBOARD_CREDIT}</p>}
           </section>
-          {/* página personalizada: os blocos dela vêm da grade */}
-          {printTabs.map((p) => (
+          {/* página personalizada: os blocos dela vêm da grade; o Conteúdo mora dentro de Criativos e sai logo depois, numa folha própria */}
+          {printTabs.flatMap((p) => (p === CREATIVES_PAGE && cTabs.some((x) => x.id === "conteudo") ? [p, "conteudo" as PageId] : [p])).map((p) => (
             <section key={p} className="print-page">
               <p className="mb-3 flex items-baseline justify-between text-[13px] text-fg-2">
                 <span className="title text-[18px] text-fg">{nameOf(p)}</span>

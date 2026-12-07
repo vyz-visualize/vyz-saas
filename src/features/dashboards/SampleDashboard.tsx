@@ -8,7 +8,8 @@ import type { MmmReadinessData } from "@/features/mmm/readiness";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { DashFilters } from "@/features/analytics/filters";
-import type { CreativesData, SampleExtraMetric } from "@/features/analytics/types";
+import type { CreativesData, CreativesTab, SampleExtraMetric } from "@/features/analytics/types";
+import type { Tier } from "@/features/pricing/entitlements";
 import type { PageId } from "@/features/templates/types";
 import type { Brand } from "@/features/workspace/workspace";
 import { saveDashboardLayout, saveDashboardMetricPrefs, saveDashboardCreativeCards } from "@/server/dashboards/actions";
@@ -38,6 +39,8 @@ type Props = {
   canArrange?: boolean;
   /** Modelos que usam a Meta: a página de Criativos por plano. */
   creatives?: CreativesData;
+  /** Contas ligadas: o plano de quem vê (libera ou trava a aba Comparativo de Criativos), se há oferta de plano (painel) e a aba pedida no endereço. */
+  creativesAccess?: { tier?: Tier | null; upsell?: boolean; tab?: CreativesTab };
   /** Métricas novas do Personalizar, na escala do modelo. */
   extraMetrics?: readonly SampleExtraMetric[];
   initialPage?: PageId;
@@ -67,7 +70,7 @@ type Props = {
   coverData?: CoverData;
 };
 
-export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
+export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, creativesAccess, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -136,6 +139,7 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       assemble={assemble}
       printing={printing}
       creatives={creatives}
+      creativesAccess={creativesAccess}
       extraMetrics={extraMetrics}
       initialPage={initialPage}
       initialFilters={initialFilters}

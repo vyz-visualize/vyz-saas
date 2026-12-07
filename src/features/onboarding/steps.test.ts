@@ -75,7 +75,8 @@ describe("passos do primeiro acesso", () => {
 describe("recursos", () => {
   it("só os recursos que combinam com as plataformas, com o plano de cada um", () => {
     const meta = featureOptions(["meta"], "pro");
-    expect(meta.map((f) => f.id)).toEqual(["metas", "comparativo", "criativos-ao-vivo", "previsao", "mmm"]);
+    // o comparativo de criativos saiu dos recursos: é a aba Comparativo de Criativos, pelo plano
+    expect(meta.map((f) => f.id)).toEqual(["metas", "comparativo", "previsao", "mmm"]);
     expect(meta.filter((f) => f.allowed).map((f) => f.id)).toEqual(["metas", "comparativo"]);
     expect(meta.find((f) => f.id === "mmm")?.lockLabel).toBe("Disponível no Avançado");
     expect(featureOptions(["ga4"], "avancado").map((f) => f.id)).toEqual(["comparativo"]);

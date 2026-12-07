@@ -243,7 +243,8 @@ export type CompareAd = {
 /** Métrica nova num dashboard de amostra: o valor vem do servidor, na escala do modelo. */
 export type SampleExtraMetric = { id: string; label: string; format: ValueFormat; better: "up" | "down" | "neutral"; value: number | null; previous: number | null };
 
-export type CreativesTab = "galeria" | "comparativo";
+/** Abas de dentro da página de Criativos. "conteudo": os posts do orgânico (dashboards com Instagram ou Página). */
+export type CreativesTab = "galeria" | "comparativo" | "conteudo";
 export type CreativesLevel = "list" | "gallery" | "compare";
 
 /** Os anúncios filtrados somados, na escala do modelo: os cards das amostras leem daqui. */

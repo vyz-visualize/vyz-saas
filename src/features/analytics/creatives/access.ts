@@ -19,18 +19,24 @@ export function cutCreatives<V extends DashboardView>(view: V, access: Creatives
   if (view.platform !== "meta") return { view };
   const meta = view as MetaView;
   const level = creativesLevel(access.tier);
-  const tab: CreativesTab = level === "compare" && access.tab === "comparativo" ? "comparativo" : "galeria";
+  // a oferta do plano seguinte só existe no painel (nunca no link compartilhado)
+  const offer = access.upsell && access.tier ? access.tier : null;
+  const asked = access.tab ?? "galeria";
+  // Comparativo: aberto no plano que tem; nos outros, a aba abre travada, só onde há oferta
+  const tab: CreativesTab = asked === "comparativo" && level !== "compare" && !offer ? "galeria" : asked;
+  // os dias por anúncio só saem do servidor para quem tem o recurso e abriu a aba
+  const comparing = level === "compare" && tab === "comparativo";
   const creatives: CreativesData = {
     level,
     tab,
     list: meta.creativeList ?? [],
     gallery: level === "list" ? [] : meta.creatives,
-    compare: tab === "comparativo" ? (meta.creativeDays ?? []) : [],
-    initialAds: tab === "comparativo" ? [...(access.ads ?? [])].slice(0, 3) : [],
+    compare: comparing ? (meta.creativeDays ?? []) : [],
+    initialAds: comparing ? [...(access.ads ?? [])].slice(0, 3) : [],
     hideSpend: ctx.hideSpend,
     currency: ctx.currency,
     breakEvenRoas: meta.breakEvenRoas,
-    upsellTier: access.upsell && access.tier ? access.tier : null,
+    upsellTier: offer,
   };
   return { view: { ...view, creatives: [], creativeList: [], creativeDays: [] }, creatives };
 }

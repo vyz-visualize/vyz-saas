@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPOSED_PAGES, COMPOSED_SOURCES, COMPOSED_TEMPLATES, composedLayout, composePages, LINKABLE_SOURCES, objectiveForBusiness, VISUALS } from "./composed";
+import { COMPOSED_PAGES, COMPOSED_SOURCES, COMPOSED_TEMPLATES, composedLayout, composePages, FEATURES, LINKABLE_SOURCES, objectiveForBusiness, VISUALS } from "./composed";
 import { metric, type Profile } from "@/features/metrics/definitions";
 import { BUSINESS_TYPES } from "@/features/catalog/business-types";
 import { IMPORT_PLATFORMS } from "@/features/accounts/connection-modes";
@@ -22,8 +22,14 @@ describe("páginas pelas contas escolhidas", () => {
     expect(composePages(["instagram"])).toEqual(["instagram", "conteudo"]);
   });
   it("recursos escolhidos entram antes do funil, só se combinam com as plataformas", () => {
-    expect(composePages(["meta"], ["criativos-ao-vivo", "previsao"])).toEqual(["visao-geral", "criativos", "publico", "criativos-ao-vivo", "previsao", "funil"]);
-    expect(composePages(["ga4"], ["criativos-ao-vivo", "comparativo"])).toEqual(["site", "comparativo", "funil"]);
+    expect(composePages(["meta"], ["metas", "previsao"])).toEqual(["visao-geral", "criativos", "publico", "metas", "previsao", "funil"]);
+    expect(composePages(["ga4"], ["previsao", "comparativo"])).toEqual(["site", "comparativo", "funil"]);
+  });
+  it("o comparativo de criativos não é um recurso de ligar: é a aba Comparativo de Criativos, pelo plano", () => {
+    expect(FEATURES.map((f) => f.id)).toEqual(["metas", "comparativo", "previsao", "mmm"]);
+    // a página antiga segue aceita (dashboards já gravados com ela), mas nenhum dashboard novo nasce com ela
+    expect(COMPOSED_PAGES).toContain("criativos-ao-vivo");
+    expect(composePages(["meta", "google", "ga4", "instagram"], FEATURES.map((f) => f.id))).not.toContain("criativos-ao-vivo");
   });
   it("planilha: soma na Visão geral e ganha a página de campanhas", () => {
     const sheet = IMPORT_PLATFORMS[0];

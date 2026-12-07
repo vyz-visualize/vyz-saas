@@ -1,10 +1,11 @@
 "use client";
 
-// Galeria de criativos (Padrão em diante): preview, ordenar por e alerta de
-// fadiga. No Avançado, cada card ganha "Comparar".
+// Galeria de criativos (Padrão em diante): a imagem grande de cada anúncio, os números,
+// ordenar por e o alerta de cansaço. No Avançado, cada card ganha "Comparar".
+// Na tela do dashboard (fit) a galeria não rola: o que não cabe vira telas (PagedGrid).
 
 import { PostLink } from "./PostLink";
-import { BarChart3, Check, GitCompareArrows } from "lucide-react";
+import { BarChart3, Check, Flame, GitCompareArrows, ImageOff } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { TrendSpark } from "@/components/charts/TrendSpark";
@@ -16,11 +17,12 @@ import { filterAria, filterTone, useDashFilters } from "../filter-context";
 import { hasFilters } from "../filters";
 import { formatValue, money, moneyCompact } from "../format";
 import type { CreativeVM, CreativesData } from "../types";
-import { Chip, NoData, Roas, Thumb } from "../ui";
+import { Chip, Roas, Thumb } from "../ui";
 import { MAX_COMPARE, MIN_COMPARE } from "./limits";
 import { RETENTION_HELP } from "./metrics";
 import { CreativeDetail } from "./CreativeDetail";
 import { resultTitle } from "./objectives";
+import { PagedGrid } from "./PagedGrid";
 
 type CreativeSort = "spend" | "roas" | "ctr";
 
@@ -28,9 +30,14 @@ type Props = {
   data: Pick<CreativesData, "gallery" | "hideSpend" | "currency" | "breakEvenRoas">;
   /** Link para o comparativo com os escolhidos. Sem isso, a galeria não oferece "Comparar". */
   compareHref?: (ads: readonly string[]) => string;
+  /** Na tela do dashboard: ocupa a altura do pai e vira telas, sem rolar. */
+  fit?: boolean;
 };
 
-export function CreativeGallery({ data, compareHref }: Props) {
+/** Tamanhos do cartão na grade: largura mínima, altura confortável (imagem grande) e a mínima (cartão enxuto). */
+const CARD = { minCol: 250, rowHeight: 400, minRow: 236 };
+
+export function CreativeGallery({ data, compareHref, fit = false }: Props) {
   const { gallery, hideSpend } = data;
   const dashFilters = useDashFilters();
   const filtered = !!dashFilters && hasFilters(dashFilters.filters);
@@ -46,12 +53,13 @@ export function CreativeGallery({ data, compareHref }: Props) {
   }, [gallery, sort]);
   const tired = gallery.filter((c) => c.fatigue);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p));
-  if (!gallery.length) return <NoData text={filtered ? "Nenhum anúncio com esses filtros." : "Nenhum anúncio veiculou no período."} />;
+  if (!gallery.length) return <EmptyGallery filtered={filtered} />;
+  const compareReady = !!compareHref && picked.length >= MIN_COMPARE;
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={fit ? "flex h-full min-h-0 flex-col gap-3" : "space-y-3"}>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-fg-2">
-          {gallery.length} anúncios com entrega no período
+          <strong className="font-semibold text-fg tnum">{gallery.length}</strong> {gallery.length === 1 ? "anúncio com entrega no período" : "anúncios com entrega no período"}
           {tired.length > 0 && (
             <>
               {" · "}
@@ -61,23 +69,33 @@ export function CreativeGallery({ data, compareHref }: Props) {
             </>
           )}
         </p>
-        <Segmented
-          label="Ordenar criativos"
-          size="sm"
-          value={sort}
-          onChange={setSort}
-          options={[...(hideSpend ? [] : [{ value: "spend" as const, label: "Investimento" }, ...(anyRevenue ? [{ value: "roas" as const, label: "ROAS" }] : [])]), { value: "ctr", label: "CTR" }]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* na tela que não rola, o "Comparar selecionados" fica aqui em cima (a seleção vale entre as telas) */}
+          {fit && compareReady && (
+            <Link href={compareHref(picked)} className={`${btn.small} h-8 shrink-0 whitespace-nowrap`}>
+              <GitCompareArrows size={14} aria-hidden /> Comparar {picked.length} selecionados
+            </Link>
+          )}
+          <Segmented
+            label="Ordenar criativos"
+            size="sm"
+            value={sort}
+            onChange={setSort}
+            options={[...(hideSpend ? [] : [{ value: "spend" as const, label: "Investimento" }, ...(anyRevenue ? [{ value: "roas" as const, label: "ROAS" }] : [])]), { value: "ctr", label: "CTR" }]}
+          />
+        </div>
       </div>
-      <ul className="grid grid-cols-1 gap-3 @[560px]:grid-cols-2 @[900px]:grid-cols-3 @[1240px]:grid-cols-4">
-        {list.map((c) => (
-          <li key={c.id}>
-            <CreativeCard c={c} data={data} onDetail={() => setOpen(c.id)} compare={compareHref ? { on: picked.includes(c.id), full: picked.length >= MAX_COMPARE, toggle: () => toggle(c.id) } : undefined} />
-          </li>
-        ))}
-      </ul>
+      <PagedGrid
+        items={list}
+        keyOf={(c) => c.id}
+        fit={fit}
+        {...CARD}
+        render={(c, o) => (
+          <CreativeCard c={c} data={data} fill={o.fill} rank={o.index + 1} onDetail={() => setOpen(c.id)} compare={compareHref ? { on: picked.includes(c.id), full: picked.length >= MAX_COMPARE, toggle: () => toggle(c.id) } : undefined} />
+        )}
+      />
       <CreativeDetail c={gallery.find((c) => c.id === open) ?? null} data={data} onClose={() => setOpen(null)} />
-      {compareHref && picked.length >= MIN_COMPARE && (
+      {!fit && compareReady && (
         <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-card border border-line bg-card px-3 py-2 md:bottom-4 print:hidden">
           <p className="min-w-0 truncate text-[13px] text-fg-2 tnum">{picked.length} anúncios marcados</p>
           <Link href={compareHref(picked)} className={`${btn.small} shrink-0 whitespace-nowrap`}>
@@ -89,59 +107,86 @@ export function CreativeGallery({ data, compareHref }: Props) {
   );
 }
 
-function CreativeCard({ c, data, compare, onDetail }: { c: CreativeVM; data: Props["data"]; compare?: { on: boolean; full: boolean; toggle: () => void }; /** Abre o detalhe só deste anúncio. */ onDetail?: () => void }) {
+/** Sem anúncio no período (ou com os filtros): o porquê e o que fazer, em vez de uma área vazia. */
+function EmptyGallery({ filtered }: { filtered: boolean }) {
+  return (
+    <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line px-4 py-10 text-center" data-galeria-vazia>
+      <span className="inline-flex size-11 items-center justify-center rounded-full bg-accent-soft text-fg">
+        <ImageOff size={20} aria-hidden />
+      </span>
+      <p className="text-[14.5px] font-semibold text-fg">{filtered ? "Nenhum anúncio com esses filtros." : "Nenhum anúncio veiculou no período."}</p>
+      <p className="max-w-[46ch] text-[13px] text-fg-2">{filtered ? "Tire um dos filtros para ver os criativos de novo." : "Escolha um período maior. Os criativos aparecem aqui assim que um anúncio tiver entrega."}</p>
+    </div>
+  );
+}
+
+function CreativeCard({ c, data, compare, onDetail, fill, rank }: { c: CreativeVM; data: Props["data"]; compare?: { on: boolean; full: boolean; toggle: () => void }; /** Abre o detalhe só deste anúncio. */ onDetail?: () => void; /** Ocupa a altura da fileira: a imagem estica e o texto mantém o tamanho. */ fill: boolean; /** Posição na ordem escolhida. */ rank: number }) {
   const { currency, hideSpend, breakEvenRoas } = data;
   const filters = useDashFilters();
   const clickable = !!filters?.interactive;
   const tone = filterTone(filters, "ads", c.id);
+  const tiredText = c.fatigue ? `Cansando: frequência ${pct(c.fatigue.frequencyChange, 0)} maior e CTR ${pct(Math.abs(c.fatigue.ctrChange), 0)} menor na 2ª metade do período. Renove o criativo.` : null;
   return (
-    <article
-      data-filter-tone={tone ?? undefined}
-      onClick={
-        clickable
-          ? (e) => {
-              if ((e.target as Element).closest("a, button")) return;
-              filters.toggle("ads", c.id, c.name, e);
-            }
-          : undefined
-      }
-      className={`flex h-full flex-col overflow-hidden rounded-[14px] border bg-card ${clickable ? "cursor-pointer" : ""} ${tone === "selected" ? "border-accent ring-2 ring-accent" : c.fatigue ? "border-error/40" : "border-line"} ${tone === "dimmed" ? "opacity-45" : ""}`}
-      aria-label={c.name}
-    >
-      <Thumb seed={c.id} url={c.thumbnailUrl} label={c.headline ?? c.name} badge={c.format} className="aspect-[16/10]" />
-      <div className="flex flex-1 flex-col p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h4 className="line-clamp-2 text-[13px] leading-snug font-semibold text-fg" title={c.name}>
-            {clickable ? (
-              <button type="button" data-filter-item={c.id} aria-pressed={tone === "selected"} aria-label={filterAria("ads", c.name)} onClick={(e) => filters.toggle("ads", c.id, c.name, e)} className="cursor-pointer rounded-[4px] text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                {c.name}
-              </button>
-            ) : (
-              c.name
-            )}
-          </h4>
-          {c.status !== "active" && <Chip>{c.status === "paused" ? "Pausado" : c.status}</Chip>}
-        </div>
-        <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[11.5px] text-fg-2">
-          <span className="min-w-0 truncate">{c.campaignName}</span>
-          <PostLink url={c.postUrl} className="ml-auto" />
-        </p>
-        <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-2 text-[11px] tnum">
-          {!hideSpend && <Metric label="Investimento" value={moneyCompact(c.spend, currency)} />}
-          {!hideSpend && (c.hasRevenue ? <Metric label="ROAS" value={<Roas value={c.roas} breakEven={breakEvenRoas} />} /> : <Metric label="Custo por resultado" value={money(c.costPerResult, currency)} />)}
-          <Metric label={resultTitle(c.result.label)} value={c.result.value == null ? "—" : int(c.result.value)} />
-          <Metric label="CTR do link" value={formatValue(c.linkCtr, "pct")} />
-          <Metric label="Freq. média" value={c.frequency == null ? "—" : decimal(c.frequency, 2)} />
-          <Metric label="Retenção 3 s" help={RETENTION_HELP} value={c.hookRate == null ? "—" : pct(c.hookRate, 0)} />
-        </dl>
-        <div className="mt-auto pt-3">
-          <p className="mb-1 text-[10.5px] text-fg-2">CTR do link por dia</p>
-          <TrendSpark values={c.ctrSpark} maturing={0} tone={c.fatigue ? "bad" : "good"} className="h-7" />
-          {c.fatigue && (
-            <p className="mt-2 rounded-control bg-error-soft px-2 py-1.5 text-[11.5px] leading-snug text-error-fg">
-              Cansando: frequência {pct(c.fatigue.frequencyChange, 0)} maior e CTR {pct(Math.abs(c.fatigue.ctrChange), 0)} menor na 2ª metade do período. Renove o criativo.
-            </p>
+    // no encaixe, o cartão é um contêiner com altura: o que é detalhe some quando a fileira é baixa (janela pequena)
+    <div className={fill ? "h-full [container-type:size]" : "h-full"}>
+      <article
+        data-filter-tone={tone ?? undefined}
+        onClick={
+          clickable
+            ? (e) => {
+                if ((e.target as Element).closest("a, button")) return;
+                filters.toggle("ads", c.id, c.name, e);
+              }
+            : undefined
+        }
+        className={`flex h-full flex-col overflow-hidden rounded-[16px] border bg-card transition-[border-color,box-shadow] duration-150 hover:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.55)] ${clickable ? "cursor-pointer" : ""} ${tone === "selected" ? "border-accent ring-2 ring-accent" : c.fatigue ? "border-error/40" : "border-line hover:border-fg-2/40"} ${tone === "dimmed" ? "opacity-45" : ""}`}
+        aria-label={c.name}
+      >
+        {/* a imagem do criativo (vídeo: a capa): o maior elemento do cartão */}
+        <div className={`relative ${fill ? "min-h-[84px] flex-1" : "aspect-square"}`}>
+          <div className="absolute inset-0">
+            <Thumb seed={c.id} url={c.thumbnailUrl} label={c.headline ?? c.name} badge={c.format} className="size-full" />
+          </div>
+          <span className="absolute top-2 right-2 rounded-chip bg-black/55 px-1.5 py-px text-[11px] font-semibold text-white tnum backdrop-blur-sm" title="Posição na ordem escolhida" aria-hidden>
+            {rank}º
+          </span>
+          {tiredText && (
+            <span title={tiredText} className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-chip bg-error px-1.5 py-px text-[10.5px] font-semibold text-white">
+              <Flame size={11} aria-hidden /> Cansando
+            </span>
           )}
+        </div>
+        <div className="flex shrink-0 flex-col p-3">
+          <div className="flex items-start justify-between gap-2">
+            <h4 className={`${fill ? "truncate" : "line-clamp-2"} min-w-0 text-[13.5px] leading-snug font-semibold text-fg`} title={c.name}>
+              {clickable ? (
+                <button type="button" data-filter-item={c.id} aria-pressed={tone === "selected"} aria-label={filterAria("ads", c.name)} onClick={(e) => filters.toggle("ads", c.id, c.name, e)} className="max-w-full cursor-pointer truncate rounded-[4px] text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  {c.name}
+                </button>
+              ) : (
+                c.name
+              )}
+            </h4>
+            {c.status !== "active" && <Chip>{c.status === "paused" ? "Pausado" : c.status}</Chip>}
+          </div>
+          <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[11.5px] text-fg-2">
+            <span className="min-w-0 truncate">{c.campaignName}</span>
+            <PostLink url={c.postUrl} short className="ml-auto" />
+          </p>
+          <dl className="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-2 text-[11px] tnum">
+            {!hideSpend && <Metric label="Investimento" value={moneyCompact(c.spend, currency)} />}
+            {!hideSpend && (c.hasRevenue ? <Metric label="ROAS" value={<Roas value={c.roas} breakEven={breakEvenRoas} />} /> : <Metric label="Custo por resultado" value={money(c.costPerResult, currency)} />)}
+            <Metric label={resultTitle(c.result.label)} value={c.result.value == null ? "—" : int(c.result.value)} />
+            {/* a segunda fileira de números e a curva saem quando o cartão fica baixo (elas estão no detalhe) */}
+            <Metric extra label="CTR do link" value={formatValue(c.linkCtr, "pct")} />
+            <Metric extra label="Freq. média" value={c.frequency == null ? "—" : decimal(c.frequency, 2)} />
+            <Metric extra label="Retenção 3 s" help={RETENTION_HELP} value={c.hookRate == null ? "—" : pct(c.hookRate, 0)} />
+          </dl>
+          <div className="mt-2.5 [@container(max-height:400px)]:hidden">
+            <p className="mb-1 text-[10.5px] text-fg-2">CTR do link por dia</p>
+            <TrendSpark values={c.ctrSpark} maturing={0} tone={c.fatigue ? "bad" : "good"} className="h-7" />
+          </div>
+          {!fill && tiredText && <p className="mt-2 rounded-control bg-error-soft px-2 py-1.5 text-[11.5px] leading-snug text-error-fg">{tiredText}</p>}
           <div className="mt-2.5 flex gap-2">
             {onDetail && (
               <button
@@ -166,34 +211,37 @@ function CreativeCard({ c, data, compare, onDetail }: { c: CreativeVM; data: Pro
             )}
           </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 
-function Metric({ label, value, help }: { label: string; value: ReactNode; help?: string }) {
-  return help ? <HelpMetric label={label} value={value} help={help} /> : <PlainMetric label={label} value={value} />;
+/** `extra`: número de apoio, some quando o cartão fica baixo (janela pequena). */
+function Metric({ label, value, help, extra = false }: { label: string; value: ReactNode; help?: string; extra?: boolean }) {
+  const cls = extra ? "[@container(max-height:330px)]:hidden" : "";
+  return help ? <HelpMetric label={label} value={value} help={help} className={cls} /> : <PlainMetric label={label} value={value} className={cls} />;
 }
 
-function HelpMetric({ label, value, help }: { label: string; value: ReactNode; help: string }) {
+function HelpMetric({ label, value, help, className }: { label: string; value: ReactNode; help: string; className: string }) {
   const { open, button } = useMetricHelp(label);
   return (
-    <div className="flex min-w-0 flex-col">
-      <dt className="leading-tight text-fg-2">
-        {label}
+    <div className={`flex min-w-0 flex-col ${className}`}>
+      <dt className="leading-tight text-fg-2">{label}</dt>
+      {/* o ⓘ ao lado do valor: no rótulo ele quebrava a linha nos cartões estreitos */}
+      <dd className="flex items-center text-[13px] font-semibold text-fg">
+        {value}
         {button}
-      </dt>
-      <dd className="font-semibold text-fg">{value}</dd>
+      </dd>
       {open && <MetricHelpNote text={help} />}
     </div>
   );
 }
 
-function PlainMetric({ label, value }: { label: string; value: ReactNode }) {
+function PlainMetric({ label, value, className }: { label: string; value: ReactNode; className: string }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between">
+    <div className={`flex min-w-0 flex-col justify-between ${className}`}>
       <dt className="leading-tight text-fg-2">{label}</dt>
-      <dd className="font-semibold text-fg">{value}</dd>
+      <dd className="text-[13px] font-semibold text-fg">{value}</dd>
     </div>
   );
 }

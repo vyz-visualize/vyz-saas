@@ -1,8 +1,10 @@
 "use client";
 
-// A aba Criativos de cada visual, do jeito dele (os mesmos criativos e as mesmas contas; muda a
-// apresentação). Todos os cards mostram as métricas escolhidas no botão "Métricas" e abrem o
+// A aba Criativos de cada visual: as abas de dentro (Galeria | Comparativo | Conteúdo) e a Galeria
+// do jeito dele (os mesmos criativos e as mesmas contas; muda a apresentação). Todos os cards mostram as métricas escolhidas no botão "Métricas" e abrem o
 // detalhe com todas as métricas e o post original.
+// Na tela encaixada (painel e link de tela toda), a Galeria não rola a página: os cards que não
+// cabem viram telas (PagedGrid), em todos os visuais. No celular e na impressão, tudo em fluxo.
 //   - Pulso (ação): a fila de decisão, escalar / manter / pausar, com o motivo;
 //   - Noturno (tendência): a curva de vida de cada criativo, do 1º dia com entrega até hoje, e o cansaço;
 //   - Areia (lead): o caminho de cada criativo, do clique ao resultado;
@@ -10,11 +12,11 @@
 //   - Lavanda (relatório): o capítulo, com o texto e o destaque.
 
 import { ArrowRight, Flame, Pause, Rocket, Scale } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CardMetricsButton, CreativeCard } from "@/features/analytics/creatives/CardMetrics";
 import type { CardCreative } from "@/features/analytics/creatives/card-metrics";
-import { CompareView } from "@/features/analytics/creatives/CompareView";
-import type { CreativesData } from "@/features/analytics/types";
+import { PagedGrid } from "@/features/analytics/creatives/PagedGrid";
+import { FitFrame } from "@/features/dashboards/layout/FitFrame";
 import { decimal, int, pct } from "@/lib/format";
 import { MiniSpark } from "./extras";
 
@@ -23,16 +25,46 @@ export type CreativeViewKind = "pulso" | "noturno" | "areia" | "fachada" | "lava
 const sum = (xs: readonly (number | null)[]) => xs.reduce<number>((a, v) => a + (v ?? 0), 0);
 const grid = "grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]";
 
+/** Largura mínima do card, altura confortável (imagem grande) e a mínima, na galeria em telas. */
+const CARD = { minCol: 220, rowHeight: 400, minRow: 210 };
+/** Na janela baixa, o texto de apoio sai para a imagem dos criativos não encolher demais. */
+const SHORT = "[@media(max-height:800px)]:hidden";
+/** Na janela mais baixa ainda (notebook), sai também a fileira de cards da aba: ficam os criativos, que já trazem os números de cada um. */
+const SHORTER = "[@media(max-height:720px)]:hidden";
+/** A partir de duas colunas de card a Galeria encaixa; mais estreito que isso (celular), a página rola. */
+const MIN_WIDTH = 460;
+
 /** Cabeçalho da aba: o título, o que ela responde e o botão "Métricas". */
-function Head({ title, text }: { title: string; text: string }) {
+function Head({ title, text, paged }: { title: string; text: string; paged: boolean }) {
   return (
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <header className={`flex flex-wrap items-end justify-between gap-3 ${paged ? "mb-3 shrink-0" : "mb-4"}`}>
       <div className="min-w-0">
         <h3 className="text-[16px] font-bold tracking-tight text-fg">{title}</h3>
-        <p className="mt-0.5 max-w-[70ch] text-[12.5px] text-fg-2">{text}</p>
+        <p className={`mt-0.5 max-w-[70ch] text-[12.5px] text-fg-2 ${paged ? `line-clamp-2 ${SHORT}` : ""}`}>{text}</p>
       </div>
       <CardMetricsButton />
     </header>
+  );
+}
+
+/**
+ * Os cards da Galeria do visual. Em fluxo, a grade de sempre; na tela encaixada (`paged`), os
+ * que cabem na área livre e o resto em telas, com o card na altura da fileira (a imagem estica).
+ */
+function Cards<T>({ paged, items, keyOf, render, attr }: { paged: boolean; items: readonly T[]; keyOf: (item: T) => string; render: (item: T, fill: boolean, index: number) => ReactNode; /** Marca da grade (data-…), para os testes e a bancada. */ attr?: string }) {
+  const mark = attr ? { [attr]: "" } : {};
+  if (!paged)
+    return (
+      <div className={grid} {...mark}>
+        {items.map((item, i) => (
+          <Fragment key={keyOf(item)}>{render(item, false, i)}</Fragment>
+        ))}
+      </div>
+    );
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" {...mark}>
+      <PagedGrid items={items} keyOf={keyOf} fit {...CARD} noun="criativos" render={(item, o) => render(item, o.fill, o.index)} />
+    </div>
   );
 }
 
@@ -64,13 +96,60 @@ const DECISION = {
   pausar: { title: "Pausar ou trocar", icon: Pause, text: "Caro, repetido demais ou cansando." },
 } as const;
 
-function PulsoQueue({ list }: { list: CardCreative[] }) {
+const ORDER = ["escalar", "manter", "pausar"] as const;
+const TONE = { escalar: "bg-accent text-on-accent", manter: "bg-surface-2 text-fg", pausar: "bg-error-fg/15 text-error-fg" } as const;
+
+function PulsoQueue({ list, paged }: { list: CardCreative[]; paged: boolean }) {
   const decided = decide(list);
+  const head = <Head paged={paged} title="Fila de decisão" text="Cada criativo com a decisão e o motivo, pelo custo contra a média dos criativos, a frequência e a queda do CTR. Confira os últimos 3 dias antes de pausar (ainda em maturação)." />;
+  // em telas: a mesma fila numa grade só, na ordem escalar, manter, pausar, com a decisão no selo de cada card
+  if (paged) {
+    const queue = ORDER.flatMap((a) => decided.filter((d) => d.action === a));
+    return (
+      <>
+        {head}
+        <ul className={`mb-3 flex shrink-0 flex-wrap gap-2 text-[12px] ${SHORTER}`} data-fila-resumo>
+          {ORDER.map((a) => {
+            const D = DECISION[a];
+            return (
+              <li key={a} className="flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1" title={D.text}>
+                <D.icon size={13} aria-hidden className={a === "pausar" ? "text-error-fg" : a === "escalar" ? "text-accent" : "text-fg-2"} />
+                <span className="font-semibold text-fg">{D.title}</span>
+                <span className="tnum text-fg-2">{decided.filter((d) => d.action === a).length}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <Cards
+          paged
+          attr="data-fila-decisao"
+          items={queue}
+          keyOf={(d) => d.c.id}
+          render={(d, fill) => (
+            <CreativeCard
+              c={d.c}
+              fill={fill}
+              aside={
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${TONE[d.action]}`} data-decisao={d.action}>
+                  {DECISION[d.action].title}
+                </span>
+              }
+              footer={
+                <p className="line-clamp-2 text-[11.5px] leading-snug text-fg-2" data-motivo>
+                  {d.reason}
+                </p>
+              }
+            />
+          )}
+        />
+      </>
+    );
+  }
   return (
     <>
-      <Head title="Fila de decisão" text="Cada criativo com a decisão e o motivo, pelo custo contra a média dos criativos, a frequência e a queda do CTR. Confira os últimos 3 dias antes de pausar (ainda em maturação)." />
+      {head}
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]" data-fila-decisao>
-        {(["escalar", "manter", "pausar"] as const).map((a) => {
+        {ORDER.map((a) => {
           const items = decided.filter((d) => d.action === a);
           const D = DECISION[a];
           return (
@@ -100,18 +179,22 @@ export function lifeCurve(spark: readonly (number | null)[] | undefined): number
   return first < 0 ? [] : spark.slice(first).map((v) => v ?? 0);
 }
 
-function NoturnoLife({ list }: { list: CardCreative[] }) {
+function NoturnoLife({ list, paged }: { list: CardCreative[]; paged: boolean }) {
   const withCurve = list.map((c) => ({ c, curve: lifeCurve(c.ctrSpark) }));
   const any = withCurve.some((x) => x.curve.length >= 3);
   return (
     <>
-      <Head title="Curva de vida dos criativos" text="O CTR do link de cada criativo dia a dia, do 1º dia com entrega até hoje (cada curva na escala dela, para mostrar a forma). Cansaço: frequência subindo e CTR caindo entre as metades do período." />
-      {!any && <p className="mb-3 text-[12px] text-fg-2">A curva de cada criativo aparece com o dia a dia dos anúncios (contas ligadas).</p>}
-      <div className={grid} data-curva-vida>
-        {withCurve.map(({ c, curve }) => (
+      <Head paged={paged} title="Curva de vida dos criativos" text="O CTR do link de cada criativo dia a dia, do 1º dia com entrega até hoje (cada curva na escala dela, para mostrar a forma). Cansaço: frequência subindo e CTR caindo entre as metades do período." />
+      {!any && <p className={`mb-3 text-[12px] text-fg-2 ${paged ? `shrink-0 ${SHORT}` : ""}`}>A curva de cada criativo aparece com o dia a dia dos anúncios (contas ligadas).</p>}
+      <Cards
+        paged={paged}
+        attr="data-curva-vida"
+        items={withCurve}
+        keyOf={(x) => x.c.id}
+        render={({ c, curve }, fill) => (
           <CreativeCard
-            key={c.id}
             c={c}
+            fill={fill}
             footer={
               curve.length >= 3 ? (
                 <div>
@@ -131,34 +214,39 @@ function NoturnoLife({ list }: { list: CardCreative[] }) {
               ) : null
             }
           />
-        ))}
-      </div>
+        )}
+      />
     </>
   );
 }
 
 // ---- Areia: do clique ao resultado ----------------------------------------------------------------
 
-function AreiaPath({ list }: { list: CardCreative[] }) {
+function AreiaPath({ list, paged }: { list: CardCreative[]; paged: boolean }) {
   const word = list.find((c) => c.result.label)?.result.label ?? "resultados";
   const rows = [...list].sort((a, b) => (b.result.value ?? 0) - (a.result.value ?? 0));
   const best = rows.filter((c) => (c.linkClicks ?? 0) >= 20 && c.result.value).sort((a, b) => (b.result.value ?? 0) / (b.linkClicks ?? 1) - (a.result.value ?? 0) / (a.linkClicks ?? 1))[0];
   return (
     <>
       <Head
+        paged={paged}
         title={`Qual criativo traz ${word}`}
         text={`O caminho de cada criativo: impressões, cliques no link e ${word}, com a passagem entre eles. A venda por criativo precisa do CRM com a origem de cada lead; aqui, até o ${word.replace(/s$/, "")}.`}
       />
       {best && (
-        <p className="mb-3 text-[12.5px] text-fg" data-melhor-caminho>
+        <p className={`mb-3 text-[12.5px] text-fg ${paged ? "shrink-0 truncate" : ""}`} data-melhor-caminho>
           Quem mais converte o clique: <strong>{best.name}</strong>, {pct((best.result.value ?? 0) / (best.linkClicks ?? 1), 1)} dos cliques viram {word}.
         </p>
       )}
-      <div className={grid} data-caminho>
-        {rows.map((c) => (
+      <Cards
+        paged={paged}
+        attr="data-caminho"
+        items={rows}
+        keyOf={(c) => c.id}
+        render={(c, fill) => (
           <CreativeCard
-            key={c.id}
             c={c}
+            fill={fill}
             footer={
               <p className="flex flex-wrap items-center gap-1 text-[11px] text-fg-2 tnum" aria-label="Caminho do criativo">
                 <span>{c.impressions != null ? int(c.impressions) : "—"} imp.</span>
@@ -173,26 +261,33 @@ function AreiaPath({ list }: { list: CardCreative[] }) {
               </p>
             }
           />
-        ))}
-      </div>
+        )}
+      />
     </>
   );
 }
 
 // ---- Fachada: por empreendimento ou oferta --------------------------------------------------------
 
-function FachadaOffers({ list }: { list: CardCreative[] }) {
+function FachadaOffers({ list, paged }: { list: CardCreative[]; paged: boolean }) {
   const groups = new Map<string, CardCreative[]>();
   for (const c of list) groups.set(c.campaignName || "Sem campanha", [...(groups.get(c.campaignName || "Sem campanha") ?? []), c]);
   const byGroup = groups.size > 1;
+  const sorted = [...groups.entries()].sort((a, b) => sum(b[1].map((c) => c.result.value)) - sum(a[1].map((c) => c.result.value)));
+  // em telas: os grupos na mesma ordem, um depois do outro (cada card já traz o nome da campanha dele)
+  if (paged)
+    return (
+      <>
+        <Head paged title={byGroup ? "Criativos por empreendimento ou oferta" : "Criativos"} text={byGroup ? "Na ordem da campanha (o empreendimento ou a oferta de cada uma) que mais trouxe resultado." : "Os criativos do período."} />
+        <Cards paged attr="data-por-oferta" items={sorted.flatMap(([, items]) => items)} keyOf={(c) => c.id} render={(c, fill) => <CreativeCard c={c} fill={fill} />} />
+      </>
+    );
   return (
     <>
-      <Head title={byGroup ? "Criativos por empreendimento ou oferta" : "Criativos"} text={byGroup ? "Agrupados pela campanha (o empreendimento ou a oferta de cada uma), com o resultado de cada grupo." : "Os criativos do período."} />
+      <Head paged={false} title={byGroup ? "Criativos por empreendimento ou oferta" : "Criativos"} text={byGroup ? "Agrupados pela campanha (o empreendimento ou a oferta de cada uma), com o resultado de cada grupo." : "Os criativos do período."} />
       {byGroup ? (
         <div className="space-y-6" data-por-oferta>
-          {[...groups.entries()]
-            .sort((a, b) => sum(b[1].map((c) => c.result.value)) - sum(a[1].map((c) => c.result.value)))
-            .map(([name, items]) => (
+          {sorted.map(([name, items]) => (
               <section key={name}>
                 <h4 className="mb-2 flex flex-wrap items-baseline gap-x-3 border-b border-line pb-1.5 text-[14px] font-medium tracking-tight text-fg">
                   {name}
@@ -221,25 +316,35 @@ function FachadaOffers({ list }: { list: CardCreative[] }) {
 
 // ---- Lavanda: o capítulo --------------------------------------------------------------------------
 
-function LavandaChapter({ list }: { list: CardCreative[] }) {
+function LavandaChapter({ list, paged }: { list: CardCreative[]; paged: boolean }) {
   const ranked = [...list].sort((a, b) => (b.result.value ?? 0) - (a.result.value ?? 0));
   const best = ranked[0];
   const total = sum(list.map((c) => c.result.value));
   const word = best?.result.label ?? "resultados";
   return (
     <>
-      <header className="mb-4">
-        <p className="text-[11px] font-semibold tracking-[0.14em] text-accent uppercase">Anexo · Criativos</p>
+      <header className={paged ? "mb-3 shrink-0" : "mb-4"}>
+        <p className={`text-[11px] font-semibold tracking-[0.14em] text-accent uppercase ${paged ? SHORTER : ""}`}>Anexo · Criativos</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <h3 className="text-[20px] font-bold tracking-tight text-fg">O que os criativos trouxeram</h3>
           <CardMetricsButton />
         </div>
-        <p className="mt-1 max-w-[75ch] text-[13px] text-fg-2" data-texto-capitulo>
+        <p className={`mt-1 max-w-[75ch] text-[13px] text-fg-2 ${paged ? `line-clamp-2 ${SHORT}` : ""}`} data-texto-capitulo>
           {list.length} {list.length === 1 ? "criativo rodou" : "criativos rodaram"} no período e {total === 1 ? "trouxe" : "trouxeram"} {int(total)} {word}.
           {best && total > 0 ? ` O que mais trouxe foi “${best.name}”, com ${int(best.result.value ?? 0)} (${pct((best.result.value ?? 0) / total, 0)} do total).` : ""}
         </p>
       </header>
-      {best && (
+      {/* em telas: o destaque é o primeiro card, com o selo; os outros seguem na ordem do resultado */}
+      {best && paged && (
+        <Cards
+          paged
+          attr="data-destaque-criativo"
+          items={ranked}
+          keyOf={(c) => c.id}
+          render={(c, fill, i) => <CreativeCard c={c} fill={fill} aside={i === 0 ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-semibold text-on-accent">Destaque</span> : undefined} />}
+        />
+      )}
+      {best && !paged && (
         <div className="mb-4 grid items-start gap-3 @[900px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           {/* o destaque tem a altura do conteúdo (não a da grade ao lado) e acompanha a rolagem */}
           <div className="@[900px]:sticky @[900px]:top-4" data-destaque-criativo>
@@ -256,25 +361,41 @@ function LavandaChapter({ list }: { list: CardCreative[] }) {
   );
 }
 
-/** A aba Criativos do visual. Com o plano que libera o comparativo, ele vem embaixo (os mesmos anúncios lado a lado). */
-export function SkinCreatives({ kind, list, data, kpis }: { kind: CreativeViewKind; list: CardCreative[]; data?: CreativesData; /** A fileira de cards da aba (a padrão, editável). */ kpis?: ReactNode }): ReactNode {
-  if (!list.length)
+/**
+ * A aba Criativos do visual: as abas de dentro (Galeria | Comparativo | Conteúdo) e, na Galeria,
+ * o jeito de cada visual mostrar os criativos, com a imagem de cada um. O Comparativo e o
+ * Conteúdo são os mesmos de todo dashboard (chegam prontos em `other`), na paleta do visual.
+ * `fit`: tela encaixada, a Galeria vira telas em vez de rolar a página.
+ */
+export function SkinCreatives({ kind, list, kpis, nav, other, fit = false }: { kind: CreativeViewKind; list: CardCreative[]; /** A fileira de cards da aba (a padrão, editável). */ kpis?: ReactNode; nav?: ReactNode; other?: ReactNode; fit?: boolean }): ReactNode {
+  if (other)
     return (
-      <>
-        {kpis && <div className="mb-5">{kpis}</div>}
-        <p className="py-10 text-center text-[12.5px] text-fg-2">Nenhum anúncio veiculou no período.</p>
-      </>
+      <div data-criativos-visual={kind}>
+        {nav && <div className="mb-4">{nav}</div>}
+        {other}
+      </div>
     );
   return (
-    <div data-criativos-visual={kind}>
-      {kpis && <div className="mb-5">{kpis}</div>}
-      {kind === "pulso" ? <PulsoQueue list={list} /> : kind === "noturno" ? <NoturnoLife list={list} /> : kind === "areia" ? <AreiaPath list={list} /> : kind === "fachada" ? <FachadaOffers list={list} /> : <LavandaChapter list={list} />}
-      {data?.level === "compare" && data.compare.length >= 2 && (
-        <section className="mt-8 border-t border-line pt-5">
-          <h3 className="mb-3 text-[15px] font-bold tracking-tight text-fg">Comparar criativos lado a lado</h3>
-          <CompareView data={data} />
-        </section>
+    <FitFrame fit={fit && list.length > 0} minWidth={MIN_WIDTH}>
+      {(paged) => (
+        <div data-criativos-visual={kind} className={paged ? "flex min-h-0 flex-1 flex-col" : ""}>
+          {nav && <div className={paged ? "mb-3 shrink-0" : "mb-4"}>{nav}</div>}
+          {kpis && <div className={paged ? `mb-3 shrink-0 ${SHORTER}` : "mb-5"}>{kpis}</div>}
+          {!list.length ? (
+            <p className="py-10 text-center text-[12.5px] text-fg-2">Nenhum anúncio veiculou no período.</p>
+          ) : kind === "pulso" ? (
+            <PulsoQueue list={list} paged={paged} />
+          ) : kind === "noturno" ? (
+            <NoturnoLife list={list} paged={paged} />
+          ) : kind === "areia" ? (
+            <AreiaPath list={list} paged={paged} />
+          ) : kind === "fachada" ? (
+            <FachadaOffers list={list} paged={paged} />
+          ) : (
+            <LavandaChapter list={list} paged={paged} />
+          )}
+        </div>
       )}
-    </div>
+    </FitFrame>
   );
 }

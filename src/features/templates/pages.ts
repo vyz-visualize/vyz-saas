@@ -177,7 +177,7 @@ export const PAGES: Record<PageId, PageDef> = {
     name: "Conteúdo",
     tier: "base",
     templateOnly: true,
-    description: "Ranking de posts, reels e stories por interações, e o que cada formato entrega.",
+    description: "Ranking de posts, reels e stories por interações, e o que cada formato entrega. Com a página Criativos no dashboard, aparece como aba dentro dela.",
     build: () => ({ kpis: [], widgets: [] }),
   },
   // ---- páginas por plataforma (montadas pelas contas escolhidas) ----
@@ -243,6 +243,7 @@ export const PAGES: Record<PageId, PageDef> = {
     description: "Seguidores, visualizações, alcance, interações e os posts da Página.",
     build: () => ({ kpis: [], widgets: [] }),
   },
+  // hoje é a aba Comparativo da página de Criativos (creatives/tabs.ts); a página fica só para os dashboards já gravados com ela
   "criativos-ao-vivo": {
     id: "criativos-ao-vivo",
     name: "Comparativo de criativos",

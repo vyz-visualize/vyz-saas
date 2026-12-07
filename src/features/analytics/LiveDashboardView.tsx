@@ -22,6 +22,7 @@ import { PAGES } from "@/features/templates/pages";
 import type { PageId } from "@/features/templates/types";
 import { GoogleCampaigns, GoogleOverview, GoogleProducts, GoogleTerms } from "./google/GooglePages";
 import { MetaCreatives } from "./creatives/CreativesPage";
+import { creativesLanding, hasContentTab, navPages } from "./creatives/tabs";
 import { FilterBar, FilterProvider, useFilterState } from "./filter-context";
 import { hasFilters, NO_FILTERS, rangeLabel } from "./filters";
 import { setQueryParam } from "./creatives/query";
@@ -98,8 +99,16 @@ export function LiveDashboardView({ data, pageIds, initialPage, actions, toolbar
   // sem Instagram nem Página ligados, as abas do orgânico saem (a não ser num modelo só de orgânico)
   const allPages = livePages(data.platform, pageIds);
   const paidPages = allPages.filter((p) => !ORGANIC_PAGES.has(p));
-  const pages = data.organic || !paidPages.length ? allPages : paidPages;
-  const [page, setPage] = useState<PageId>(initialPage && pages.includes(initialPage) ? initialPage : pages[0]);
+  const shownPages = data.organic || !paidPages.length ? allPages : paidPages;
+  // o Conteúdo (posts do orgânico) mora dentro de Criativos, como aba: sai das páginas quando o dashboard tem Criativos.
+  // Vale com a página de Criativos vinda do servidor (painel e link: as abas são links e ele responde com a aba pedida);
+  // nas prévias (sem ela), o Conteúdo segue como página.
+  const merged = !!data.creatives;
+  const pages = useMemo(() => (merged ? navPages(shownPages) : shownPages), [merged, shownPages]);
+  const withContent = merged && hasContentTab(shownPages);
+  // o link antigo (?pagina=conteudo) abre Criativos na aba Conteúdo
+  const landing = merged ? creativesLanding(shownPages, { page: initialPage, tab: data.creatives?.tab ?? "galeria" }) : { page: initialPage, tab: undefined };
+  const [page, setPage] = useState<PageId>(landing.page && pages.includes(landing.page) ? landing.page : pages[0]);
   const active = pages.includes(page) ? page : pages[0];
   useWatchPage(active);
   const Page = LIVE_PAGES[data.platform][active]!;
@@ -223,7 +232,7 @@ export function LiveDashboardView({ data, pageIds, initialPage, actions, toolbar
           <EmptyState title="Os dados ainda estão chegando" text="A primeira importação leva alguns instantes. Se a conta não teve veiculação neste período, escolha um período maior." />
         ) : (
           <MetricVisibilityProvider value={metrics.visibility}>
-            <Page data={data} />
+            {active === "criativos" && data.platform === "meta" ? <MetaCreatives data={data} withContent={withContent} tab={landing.tab} /> : <Page data={data} />}
           </MetricVisibilityProvider>
         )}
       </div>

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { parseCreativesQuery } from "@/features/analytics/creatives/query";
+import { creativesLanding } from "@/features/analytics/creatives/tabs";
 import { parseFilters } from "@/features/analytics/filters";
 import { LiveDashboard, LiveDashboardSkeleton } from "@/features/analytics/LiveDashboard";
 import { periodFromQuery } from "@/features/dashboards/model";
@@ -36,7 +37,8 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
 
   const d = shared.dashboard;
   const { period, customDays } = periodFromQuery(query, d.settings);
-  const q = parseCreativesQuery(query);
+  // o link antigo de uma página que hoje mora em Criativos (?pagina=conteudo) abre Criativos na aba certa
+  const q = creativesLanding(d.pages, parseCreativesQuery(query));
   const filters = parseFilters(query);
   // o link mostra o que o plano do dono cobre, sem oferta de plano para o cliente final
   const access = { tier: shared.tier, tab: q.tab, ads: q.ads, upsell: false };
@@ -91,6 +93,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
           }
           hideSpend={shared.hideSpend}
           initialPage={q.page}
+          creativesAccess={{ tier: shared.tier, upsell: false, tab: q.tab }}
           initialFilters={filters}
           realData={realData}
           linkedPlatforms={linkedPlatforms}

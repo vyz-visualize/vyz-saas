@@ -1,13 +1,16 @@
 "use client";
 
-// Comparativo de criativos (Avançado). Este arquivo só é baixado por quem tem o
-// recurso e abriu a aba. "Personalizar métricas" não se aplica aqui: mostra todas
-// as métricas que o anúncio tem.
+// Comparativo de criativos (Avançado): a aba Comparativo da página de Criativos. Este
+// arquivo só é baixado por quem tem o recurso e abriu a aba. "Personalizar métricas" não
+// se aplica aqui: mostra todas as métricas que o anúncio tem.
+// Cada anúncio aparece sempre com a imagem dele (vídeo: a capa), não só com o nome: no card,
+// na lista de escolha, na coluna da tabela, na legenda do gráfico e na análise.
 
-import { postPlace } from "./PostLink";
+import { PostLink, postPlace } from "./PostLink";
 import { AlertTriangle, ChevronDown, Clipboard, ExternalLink, Plus, Replace, Sparkles, Trash2, Trophy, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Modal } from "@/components/ui/kit";
 import { usePortalContainer } from "@/components/ui/portal";
 import { SelectField } from "@/components/ui/Select";
 import { MetricHelpNote, useMetricHelp } from "@/components/ui/MetricHelp";
@@ -63,7 +66,7 @@ export function CompareView({ data }: { data: Pick<CreativesData, "compare" | "i
 
   return (
     <div className="space-y-3">
-      <ul className={`grid grid-cols-1 gap-3 @[520px]:grid-cols-2 ${slots.length > 2 ? "@[840px]:grid-cols-3" : ""}`}>
+      <ul className={`grid grid-cols-1 gap-3 @[640px]:grid-cols-2 ${slots.length > 2 ? "@[1000px]:grid-cols-3" : ""}`}>
         {slots.map((id, i) => {
           const s = stats.find((x) => x.ad.id === id);
           return (
@@ -110,7 +113,7 @@ export function CompareView({ data }: { data: Pick<CreativesData, "compare" | "i
             <CompareTable stats={stats} colors={colors} mode={mode} hideSpend={hideSpend} currency={currency} />
           </Panel>
           <EvolutionPanel stats={stats} colors={colors} hideSpend={hideSpend} currency={currency} />
-          <AnalysisPanel stats={stats} hideSpend={hideSpend} currency={currency} />
+          <AnalysisPanel stats={stats} colors={colors} hideSpend={hideSpend} currency={currency} />
         </>
       )}
     </div>
@@ -119,14 +122,37 @@ export function CompareView({ data }: { data: Pick<CreativesData, "compare" | "i
 
 // ---- cards -----------------------------------------------------------------------------------------
 
+/** A miniatura do anúncio com a cor dele em volta (a mesma da linha do gráfico e da coluna da tabela). Vídeo: a capa. Sem imagem: a miniatura neutra. */
+function AdThumb({ ad, color, className }: { ad: CompareAd; color: string; className: string }) {
+  return (
+    <span className="block w-fit shrink-0 rounded-[10px] p-[2.5px]" style={{ background: color }} aria-hidden>
+      <Thumb seed={ad.id} url={ad.thumbnailUrl} label="" className={`rounded-[8px] ${className}`} />
+    </span>
+  );
+}
+
 function AdCard({ s, color, pool, chosen, onPick, onRemove }: { s: AdStats; color: string; pool: CompareAd[]; chosen: string[]; onPick: (id: string) => void; onRemove: () => void }) {
   const { ad } = s;
   const place = postPlace(ad.postUrl);
+  const [zoom, setZoom] = useState(false);
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-card" aria-label={ad.name}>
-      <span className="h-1.5 shrink-0" style={{ background: color }} aria-hidden />
-      <Thumb seed={ad.id} url={ad.thumbnailUrl} label={ad.headline ?? ad.name} badge={ad.format} className="aspect-[16/10]" />
-      <div className="flex flex-1 flex-col gap-2 p-3">
+    // a cor do anúncio no topo do card; a imagem ao lado dos dados, para a tabela caber na mesma tela
+    <article className="flex h-full overflow-hidden rounded-card border border-line bg-card" style={{ borderTopColor: color, borderTopWidth: 5 }} aria-label={ad.name}>
+      <button type="button" onClick={() => setZoom(true)} aria-label={`Ampliar a imagem de ${ad.name}`} title="Ampliar a imagem" className="relative w-[40%] max-w-[200px] min-w-[104px] shrink-0 cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset" data-imagem-criativo>
+        <span className="absolute inset-0">
+          <Thumb seed={ad.id} url={ad.thumbnailUrl} label={ad.headline ?? ad.name} badge={ad.format} className="size-full" />
+        </span>
+      </button>
+      {zoom && (
+        <Modal open onClose={() => setZoom(false)} title={ad.name}>
+          <Thumb seed={ad.id} url={ad.thumbnailUrl} label={ad.headline ?? ad.name} badge={ad.format} className="aspect-square w-full rounded-[12px]" />
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-fg-2">
+            <span className="min-w-0 truncate">{ad.campaignName}</span>
+            <PostLink url={ad.postUrl} className="ml-auto" />
+          </p>
+        </Modal>
+      )}
+      <div className="flex min-h-[176px] min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip tone="accent">{s.objectiveLabel}</Chip>
           {ad.status !== "active" && <Chip>{ad.status === "paused" ? "Pausado" : ad.status}</Chip>}
@@ -196,6 +222,7 @@ function AdPicker({ pool, chosen, current, onPick, label, icon }: { pool: Compar
                 <li key={a.id}>
                   <button
                     type="button"
+                    data-opcao-anuncio={a.id}
                     disabled={taken || isCurrent}
                     onClick={() => {
                       onPick(a.id);
@@ -204,7 +231,7 @@ function AdPicker({ pool, chosen, current, onPick, label, icon }: { pool: Compar
                     }}
                     className="flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left outline-none hover:bg-accent-soft focus-visible:bg-accent-soft disabled:opacity-50 disabled:hover:bg-transparent"
                   >
-                    <Thumb seed={a.id} url={a.thumbnailUrl} label="" className="h-9 w-12 shrink-0 rounded-[6px]" />
+                    <Thumb seed={a.id} url={a.thumbnailUrl} label="" className="size-12 shrink-0 rounded-[8px]" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-fg">{a.name}</span>
                       <span className="block truncate text-[11.5px] text-fg-2">{taken || isCurrent ? "já selecionado" : OBJECTIVE_LABEL[objectiveKey(a.objective)]}</span>
@@ -264,7 +291,9 @@ function CompareTable({ stats, colors, mode, hideSpend, currency }: { stats: AdS
             </th>
             {stats.map((s, i) => (
               <th key={s.ad.id} scope="col" title={s.ad.name} className="border-b border-line px-2 py-2 text-right align-bottom text-[12px] font-semibold text-fg">
-                <span className="mb-1 ml-auto block h-1 w-8 rounded-full" style={{ background: colors[i] }} aria-hidden />
+                <span className="mb-1.5 flex justify-end">
+                  <AdThumb ad={s.ad} color={colors[i]} className="size-12" />
+                </span>
                 <span className="line-clamp-2 [overflow-wrap:anywhere]">{shortName(s.ad.name)}</span>
               </th>
             ))}
@@ -353,9 +382,10 @@ function EvolutionPanel({ stats, colors, hideSpend, currency }: { stats: AdStats
         </div>
       }
     >
-      <ul className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-fg-2" aria-hidden>
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1.5 text-[11.5px] text-fg-2" aria-hidden>
         {stats.map((s, i) => (
-          <li key={s.ad.id} className="inline-flex min-w-0 items-center gap-1.5" title={s.ad.name}>
+          <li key={s.ad.id} className="inline-flex min-w-0 items-center gap-2" title={s.ad.name}>
+            <AdThumb ad={s.ad} color={colors[i]} className="size-8" />
             <span className="h-[3px] w-3 shrink-0 rounded-full" style={{ background: colors[i] }} />
             <span className="max-w-[14rem] truncate">{shortName(s.ad.name)}</span>
           </li>
@@ -369,7 +399,7 @@ function EvolutionPanel({ stats, colors, hideSpend, currency }: { stats: AdStats
 
 // ---- análise ----------------------------------------------------------------------------------------
 
-function AnalysisPanel({ stats, hideSpend, currency }: { stats: AdStats[]; hideSpend: boolean; currency: string }) {
+function AnalysisPanel({ stats, colors, hideSpend, currency }: { stats: AdStats[]; colors: string[]; hideSpend: boolean; currency: string }) {
   const [analysis, setAnalysis] = useState<CreativeAnalysis | null>(null);
   const [copied, setCopied] = useState(false);
   const key = stats.map((s) => s.ad.id).join(",");
@@ -400,11 +430,17 @@ function AnalysisPanel({ stats, hideSpend, currency }: { stats: AdStats[]; hideS
     >
       {analysis ? (
         <div className="space-y-3 text-[13.5px] leading-relaxed">
-          {analysis.perAd.map((a) => (
-            <p key={a.id}>
-              <strong className="font-semibold">{a.name}.</strong> <span className="text-fg-2">{a.text}</span>
-            </p>
-          ))}
+          {analysis.perAd.map((a) => {
+            const i = stats.findIndex((s) => s.ad.id === a.id);
+            return (
+              <div key={a.id} className="flex items-start gap-3">
+                {i >= 0 && <AdThumb ad={stats[i].ad} color={colors[i]} className="size-11" />}
+                <p className="min-w-0">
+                  <strong className="font-semibold">{a.name}.</strong> <span className="text-fg-2">{a.text}</span>
+                </p>
+              </div>
+            );
+          })}
           <p className="border-t border-line pt-3">
             <strong className="font-semibold">Comparação.</strong> <span className="text-fg-2">{analysis.comparison}</span>
           </p>

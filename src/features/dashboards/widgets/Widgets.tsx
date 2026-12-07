@@ -1,10 +1,9 @@
 // Widgets do dashboard. Os mesmos componentes servem o gerador da LP, o passo 2
 // de "Como funciona", as miniaturas, o painel e o link público: só muda o Dataset.
 
-import { PostLink } from "@/features/analytics/creatives/PostLink";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { TrendSpark } from "@/components/charts/TrendSpark";
-import { CreativeImage, isVideoFormat } from "./CreativeImage";
+import { CreativesWidget } from "./CreativesWidget";
 import { BreakdownWidget, SearchTermsWidget, VideoWidget } from "./Detail";
 import { RankWidget } from "./Rank";
 import { RankingWidget } from "./Ranking";
@@ -445,8 +444,9 @@ export function Widget({ spec, ctx: shown, delay, chart }: { spec: WidgetSpec; c
       );
     case "creatives":
       return (
-        <Card title={title} delay={delay} note={note}>
-          <Creatives ctx={ctx} />
+        // encaixado na tela, o bloco tem altura certa: os anúncios que não cabem viram telas (CreativesWidget)
+        <Card title={title} delay={delay} note={note} fill className="fit-fill">
+          <CreativesWidget ctx={ctx} />
         </Card>
       );
     case "goals":
@@ -764,73 +764,6 @@ function TableWidget({ source, ctx }: { source: "campaigns" | "products" | "clie
         </tbody>
       </table>
     </div>
-  );
-}
-
-const TONES = ["#8A9A5B", "#6E9BC6", "#D9A441", "#C8B9A0", "#A3A69C"];
-
-function Creatives({ ctx }: { ctx: WidgetContext }) {
-  const { ds, profile } = ctx;
-  const filters = useDashFilters();
-  return (
-    <ul className="grid grid-cols-2 gap-2 @[600px]:grid-cols-4">
-      {ds.creatives.map((c) => {
-        const ctr = c.clicks / Math.max(1, c.impressions);
-        const cpa = c.conversions ? c.spend / c.conversions : NaN;
-        return (
-          <li
-            key={c.id}
-            data-filter-tone={filterTone(filters, "ads", c.id) ?? undefined}
-            onClick={filters?.interactive ? (e) => !(e.target as Element).closest("button, a") && filters.toggle("ads", c.id, c.name, e) : undefined}
-            className={`overflow-hidden rounded-[8px] border bg-bg ${filters?.interactive ? "cursor-pointer" : ""} ${filterTone(filters, "ads", c.id) === "selected" ? "border-accent ring-1 ring-accent" : "border-line"} ${filterTone(filters, "ads", c.id) === "dimmed" ? "opacity-45" : ""}`}
-          >
-            {/* dados reais: a imagem do anúncio (vídeo: a capa); amostra ou sem imagem: a miniatura geométrica */}
-            <div className="relative" aria-hidden>
-              <CreativeImage
-                src={c.imageUrl}
-                video={isVideoFormat(c.format)}
-                className="aspect-[4/3]"
-                fallback={
-                  <div className="absolute inset-0" style={{ background: TONES[c.tone % TONES.length] }}>
-                    <span className="absolute inset-x-[18%] top-[22%] h-[18%] rounded-[3px] bg-black/15" />
-                    <span className="absolute inset-x-[18%] top-[48%] h-[8%] rounded-[3px] bg-white/35" />
-                  </div>
-                }
-              />
-              <span className="absolute bottom-2 left-2 rounded-chip bg-black/45 px-1.5 text-[9px] text-white">{c.format}</span>
-            </div>
-            <div className="p-2 text-[10px]">
-              <p className="truncate font-semibold text-fg">
-                {filters?.interactive ? (
-                  <button type="button" data-filter-item={c.id} aria-pressed={filterTone(filters, "ads", c.id) === "selected"} aria-label={filterAria("ads", c.name)} onClick={(e) => filters.toggle("ads", c.id, c.name, e)} className="max-w-full cursor-pointer truncate rounded-[3px] text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                    {c.name}
-                  </button>
-                ) : (
-                  c.name
-                )}
-              </p>
-              {c.postUrl && <PostLink url={c.postUrl} className="mt-1" />}
-              <dl className="mt-1 grid grid-cols-3 gap-1 tnum">
-                <div>
-                  <dt className="text-fg-2">CTR</dt>
-                  <dd className="font-semibold">{pct(ctr, 2)}</dd>
-                </div>
-                {!ctx.hideSpend && (
-                  <div>
-                    <dt className="text-fg-2">{profile === "video" ? "CPV" : "CPA"}</dt>
-                    <dd className="font-semibold">{Number.isFinite(cpa) ? brl(cpa, { decimals: cpa < 100 }) : "—"}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt className="text-fg-2">Freq.</dt>
-                  <dd className={`font-semibold ${c.frequency > 3 ? "text-warning" : ""}`}>{decimal(c.frequency)}</dd>
-                </div>
-              </dl>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
