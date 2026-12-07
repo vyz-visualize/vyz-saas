@@ -136,33 +136,38 @@ function Nav({ brand, name, client, chips, tabs, period, hint, edit, actions, ba
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {back}
-              <div className="flex min-w-0 shrink items-center gap-3">
-                <div className="hidden shrink-0 @[500px]:block">{brand}</div>
-                <div className="min-w-0">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="title truncate text-[1.15rem] leading-tight">{name}</h1>
-                    <span className="hidden truncate text-[13px] text-fg-2 @[700px]:inline">{client}</span>
+            {/* recolher, esconder e o tema ficam sempre em cima, à direita: só o resto quebra de linha */}
+            <div className="flex items-start gap-x-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                {back}
+                <div className="flex min-w-0 shrink items-center gap-3">
+                  <div className="hidden shrink-0 @[500px]:block">{brand}</div>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <h1 className="title truncate text-[1.15rem] leading-tight">{name}</h1>
+                      <span className="hidden truncate text-[13px] text-fg-2 @[700px]:inline">{client}</span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1">{chips}</div>
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1">{chips}</div>
+                </div>
+                {/* as ações medem este espaço (data-actions-slot): o que não cabe vai para o menu */}
+                {actions ? (
+                  <div data-actions-slot className="flex min-w-10 flex-1 basis-0 justify-end">
+                    {actions}
+                  </div>
+                ) : (
+                  <span className="flex-1" aria-hidden />
+                )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {period(false)}
+                  {hint}
+                  {edit}
                 </div>
               </div>
-              {/* as ações medem este espaço (data-actions-slot): o que não cabe vai para o menu */}
-              {actions ? (
-                <div data-actions-slot className="flex min-w-10 flex-1 basis-0 justify-end">
-                  {actions}
-                </div>
-              ) : (
-                <span className="flex-1" aria-hidden />
-              )}
-              <div className="flex shrink-0 items-center gap-1.5">
-                {period(false)}
-                {hint}
-                {edit}
+              <div className="flex shrink-0 items-center">
+                {backHref && <ThemeToggle ghost className="size-9 shrink-0" />}
+                {toggles}
               </div>
-              {backHref && <ThemeToggle ghost className="size-9 shrink-0" />}
-              {toggles}
             </div>
             <div className="border-t border-line/70 pt-2">{tabBar}</div>
           </div>
