@@ -4,6 +4,7 @@
 // diária e a tabela por perfil) e "Conteúdo" (ranking de posts, reels e stories e
 // o que cada formato entrega). Os números vêm em data.organic (server/analytics/queries).
 
+import { useState } from "react";
 import { PostLink } from "@/features/analytics/creatives/PostLink";
 import { LineChart } from "@/components/charts/LineChart";
 import { addDays, diffDays } from "@/features/sync/dates";
@@ -25,11 +26,14 @@ function NoOrganic() {
   );
 }
 
-export function OrganicOverview({ data }: PageProps) {
+export function OrganicOverview({ data, only }: PageProps & { only?: "instagram" | "facebook" }) {
   const o = data.organic;
   if (!o || !o.profiles.length) return <NoOrganic />;
   const today = addDays(data.current.to, 1);
   const ago = o.daily.map((d) => diffDays(d.date, today));
+  // só as publicações das redes desta aba (Instagram ou Página)
+  const nets = new Set(only ? [only] : o.profiles.map((p) => p.platform));
+  const posts = o.posts.filter((p) => nets.has(p.platform));
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2.5 @[640px]:grid-cols-3 @[1040px]:grid-cols-4 @[1280px]:grid-cols-7">
@@ -55,6 +59,9 @@ export function OrganicOverview({ data }: PageProps) {
           <KindBars data={data} />
         </Panel>
       </div>
+      <Panel title="Publicações" subtitle={`${int(posts.length)} ${posts.length === 1 ? "publicação" : "publicações"} do período · números de vida inteira de cada uma`}>
+        <PostGallery posts={posts} />
+      </Panel>
       <Panel title="Cada perfil" subtitle="Seguidores no fim do período e o que cada um entregou.">
         <ProfilesTable rows={o.byProfile} />
       </Panel>
@@ -180,6 +187,92 @@ function TopPost({ post }: { post: OrganicPostVM }) {
           </span>
           <span className="text-fg-2">{num(post.views)} visualizações</span>
         </p>
+      </div>
+    </li>
+  );
+}
+
+type PostSort = "recent" | "interactions" | "views" | "reach";
+const POST_SORTS: { id: PostSort; label: string }[] = [
+  { id: "recent", label: "Mais recentes" },
+  { id: "interactions", label: "Interações" },
+  { id: "views", label: "Visualizações" },
+  { id: "reach", label: "Alcance" },
+];
+const POST_PAGE = 12;
+
+/** Cada publicação com a imagem e os números dela; ordena e mostra mais de 12 em 12. */
+function PostGallery({ posts }: { posts: OrganicPostVM[] }) {
+  const [sort, setSort] = useState<PostSort>("recent");
+  const [shown, setShown] = useState(POST_PAGE);
+  if (!posts.length) return <NoData text="Nenhuma publicação no período." />;
+  const sorted = [...posts].sort((a, b) => (sort === "recent" ? b.publishedAt.localeCompare(a.publishedAt) : (b[sort] ?? -1) - (a[sort] ?? -1)));
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Ordenar publicações">
+        {POST_SORTS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={sort === o.id}
+            onClick={() => setSort(o.id)}
+            className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${sort === o.id ? "border-transparent bg-accent text-on-accent" : "border-line text-fg-2 hover:text-fg"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <ul className="grid grid-cols-2 gap-3 @[640px]:grid-cols-3 @[1040px]:grid-cols-4 @[1280px]:grid-cols-6" data-publicacoes>
+        {sorted.slice(0, shown).map((p) => (
+          <PostCard key={p.id} post={p} />
+        ))}
+      </ul>
+      {shown < sorted.length && (
+        <div className="mt-3 flex justify-center">
+          <button type="button" onClick={() => setShown((n) => n + POST_PAGE)} className="rounded-full border border-line px-4 py-1.5 text-[12.5px] font-medium hover:bg-surface-2">
+            Ver mais ({int(sorted.length - shown)})
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PostCard({ post }: { post: OrganicPostVM }) {
+  const stats: { label: string; v: string }[] = [
+    { label: "Visualizações", v: num(post.views) },
+    { label: "Alcance", v: num(post.reach) },
+    { label: "Curtidas", v: num(post.likes) },
+    { label: "Comentários", v: num(post.comments) },
+    { label: "Compart.", v: num(post.shares) },
+    { label: "Salvos", v: num(post.saves) },
+  ];
+  return (
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-line bg-bg">
+      <div className="relative">
+        <Thumb seed={post.id} url={post.thumbnailUrl} label={post.caption} badge={KIND_LABEL[post.kind] ?? post.kind} className="aspect-square w-full" />
+        <span className="absolute right-2 bottom-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white tnum backdrop-blur-sm">
+          {int(post.interactions)} interações
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-2.5 text-[12px]">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="min-w-0 flex-1 truncate font-medium" title={post.caption}>
+            {post.caption || "Sem legenda"}
+          </p>
+          <PostLink url={post.permalink} />
+        </div>
+        <p className="text-[11px] text-fg-2">
+          {ddmm(post.publishedAt.slice(0, 10))} · engajamento <b className="text-fg tnum">{rate(post.engagement)}</b>
+        </p>
+        <dl className="grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-line pt-2 tnum">
+          {stats.map((s) => (
+            <div key={s.label} className="min-w-0">
+              <dt className="truncate text-[10px] text-fg-2">{s.label}</dt>
+              <dd className="text-[12.5px] font-semibold">{s.v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </li>
   );

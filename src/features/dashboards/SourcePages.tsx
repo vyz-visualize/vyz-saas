@@ -396,5 +396,5 @@ export function OrganicSourcePage({ extras, which }: { extras: SourceExtras; whi
   const organic = which === "conteudo" ? extras.organic.all : extras.organic[which];
   const data = { currency: extras.currency, current: extras.current, organic } as LiveDashboardData;
   // o orgânico tem mais blocos do que cabe numa tela: rola dentro da moldura, não a página
-  return <div className="h-full min-h-0 overflow-auto">{which === "conteudo" ? <OrganicContent data={data} /> : <OrganicOverview data={data} />}</div>;
+  return <div className="h-full min-h-0 overflow-auto">{which === "conteudo" ? <OrganicContent data={data} /> : <OrganicOverview data={data} only={which} />}</div>;
 }
