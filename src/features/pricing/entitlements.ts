@@ -3,6 +3,7 @@
 
 import { PLAN_TIPS, type PlanTipId } from "@/features/pricing/plan-tips";
 import { PLAN_PROJECTS, projectsLabel, type PlanId } from "@/features/pricing/pricing";
+import { CUSTOM_PAGES_MAX, CUSTOM_PAGES_TIER } from "@/features/templates/custom-pages";
 import { LANDING_TEMPLATES } from "@/features/templates/landing-pages";
 import { VISUALS } from "@/features/templates/dashboards/composed";
 import { SHOW_LANDING_PAGES } from "@/lib/flags";
@@ -102,6 +103,14 @@ export function canUse(tier: Tier, required: Tier): boolean {
   return RANK[tier] >= RANK[required];
 }
 
+/**
+ * Páginas personalizadas do dashboard (o editor cria uma página em branco, com o nome que a
+ * pessoa der): só no Avançado e no Personalizado, até CUSTOM_PAGES_MAX por dashboard. Vale o
+ * plano das páginas (Entitlements.pages), o mesmo que o banco confere ao gravar a página
+ * (dashboard_page_types.min_plan_id das vagas personalizada-N). Ocultar página vale em todos.
+ */
+export const canAddCustomPages = (pagesTier: Tier | null | undefined): boolean => !!pagesTier && canUse(pagesTier, CUSTOM_PAGES_TIER);
+
 /** Rótulo do bloqueio: "Disponível no Pro". */
 export function availableIn(required: Tier): string {
   return `Disponível no ${TIER_LABEL[required]}`;
@@ -159,6 +168,7 @@ export const LIMIT_ROWS: LimitRow[] = [
     tip: PLAN_TIPS.pages,
     value: (t) => ({ base: "essenciais", pro: "+ Padrão", avancado: "todas", personalizado: "todas" })[t],
   },
+  { label: "Páginas personalizadas", tip: PLAN_TIPS.customPages, value: (t) => (canAddCustomPages(ENTITLEMENTS[t].pages) ? `até ${CUSTOM_PAGES_MAX} por dashboard` : "não") },
   {
     label: "Criativos",
     tip: PLAN_TIPS.creatives,

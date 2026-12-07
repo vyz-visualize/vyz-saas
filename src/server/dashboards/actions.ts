@@ -3,7 +3,8 @@
 // Ações de dashboard (Server Actions): criar, editar, duplicar, apagar e
 // registrar a exportação. O plano e o papel são conferidos aqui para a mensagem
 // sair cedo e de novo no banco (RLS e gatilhos: limit:dashboards, plan:page,
-// plan:template, plan:white_label, dashboard:source_disabled). Tudo com a
+// plan:template, plan:white_label, dashboard:source_disabled). Ocultar página vale em todos
+// os planos; página personalizada, só no Avançado (plan:custom_page aqui, plan:page no banco). Tudo com a
 // sessão de quem pede; a chave de serviço entra só para o arquivo da logo (copiar ao duplicar,
 // apagar junto com o dashboard).
 
@@ -20,8 +21,11 @@ import { catalogForTemplate } from "@/features/dashboards/data";
 import { pageRules } from "@/features/dashboards/layout/page-rules";
 import { canArrangeLayout, fixedGrid, normalizeGrid, type DashboardLayout } from "@/features/dashboards/layout/model";
 import type { PageId } from "@/features/templates/types";
+import { cleanPageTitle, CUSTOM_PAGE_NAME_MAX, CUSTOM_PAGES_MAX, isCustomPage, nextCustomPageId, titlesFor, type PageTitles } from "@/features/templates/custom-pages";
+import { canAddCustomPages } from "@/features/pricing/entitlements";
+import { resolvePages } from "@/features/dashboards/pages-change";
 import { normalizeScope, withScope, type MetricScope, type ScopePrefs } from "@/features/dashboards/metric-prefs";
-import { allowedPages, copyName, defaultPages, settingsToDb, type DashboardDetail } from "@/features/dashboards/model";
+import { allowedPages, copyName, defaultPages, settingsToDb, visiblePages, type DashboardDetail } from "@/features/dashboards/model";
 import { createDashboardSchema, dashboardFieldsSchema, type CreateDashboardInput, type DashboardFields } from "@/features/dashboards/schema";
 import type { Json } from "@/lib/supabase/database.types";
 import { ACTIVE_PROJECT_COOKIE } from "@/lib/supabase/cookies";
@@ -52,6 +56,11 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);
   if (!r.success) throw appError("validation", undefined, fieldErrors(r.error.issues));
   return r.data;
+}
+
+/** Argumentos do set_dashboard_pages: a lista na ordem, as ocultas dela e os nomes das páginas personalizadas. */
+function pagesArgs(dashboardId: string, pages: readonly string[], hidden: readonly string[], titles: PageTitles) {
+  return { p_dashboard_id: dashboardId, p_page_type_ids: [...pages], p_hidden: visiblePages(pages, hidden).hidden, p_titles: titlesFor(pages, titles) as Json };
 }
 
 /** Cria o dashboard (member) e abre. Erros de plano e limite voltam com a mensagem do banco. */
@@ -97,12 +106,18 @@ export async function changeDashboardTemplate(dashboardId: string, templateId: s
     if (current.templateId === target.id) return { ok: true, data: undefined };
     const before = anyDashboardTemplate(current.templateId);
     const db = await createServerSupabase();
-    // páginas que o modelo novo não tem (modelo antigo, fora dos compostos): ficam as que valem
-    const keep = current.pages.every((p) => (target.pages as readonly string[]).includes(p));
+    // páginas que o modelo novo não tem (modelo antigo, fora dos compostos): ficam as que valem.
+    // As ocultas e as personalizadas (que não são de modelo nenhum) continuam no dashboard.
+    const fits = (p: PageId) => isCustomPage(p) || (target.pages as readonly string[]).includes(p);
+    const keep = current.allPages.every(fits);
     const layout: DashboardLayout = { ...current.layout };
     if (before?.skin !== target.skin) delete layout["visao-geral"];
     unwrap(await db.from("dashboards").update({ template_id: target.id, layout: layout as Json }).eq("id", dashboardId));
-    if (!keep) unwrap(await db.rpc("set_dashboard_pages", { p_dashboard_id: dashboardId, p_page_type_ids: pagesFor(target, session, current.pages.filter((p) => (target.pages as readonly string[]).includes(p))) }));
+    if (!keep) {
+      const kept = current.allPages.filter(fits);
+      pagesFor(target, session, kept.filter((p) => !isCustomPage(p)));
+      unwrap(await db.rpc("set_dashboard_pages", pagesArgs(dashboardId, kept, current.hiddenPages, current.pageTitles)));
+    }
     updateTag(dashboardTag(dashboardId));
     await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.template_changed", entityType: "dashboard", entityId: dashboardId, metadata: { from: current.templateId, to: target.id } });
     refresh();
@@ -113,7 +128,11 @@ export async function changeDashboardTemplate(dashboardId: string, templateId: s
   }
 }
 
-/** Edita nome, cliente, metas, período, páginas e contas (member). */
+/**
+ * Edita nome, cliente, metas, período, páginas e contas (member). Nas páginas: a ordem, as
+ * ocultas (todos os planos; sobra pelo menos uma visível) e as personalizadas (o nome; apagar
+ * uma leva os blocos dela). Página personalizada nova entra por addDashboardCustomPage.
+ */
 export async function updateDashboard(dashboardId: string, input: DashboardFields): Promise<ActionResult> {
   try {
     if (!Id.safeParse(dashboardId).success) throw appError("dashboard:not_found");
@@ -123,9 +142,16 @@ export async function updateDashboard(dashboardId: string, input: DashboardField
     if (!current) throw appError("dashboard:not_found");
     const t = anyDashboardTemplate(current.templateId);
     if (!t) throw appError("dashboard:template_unavailable");
-    // páginas iguais ficam como estão (mesmo as de um plano anterior); trocar passa pelas regras
-    const samePages = data.pages.join() === current.pages.join();
-    const pages = samePages ? current.pages : pagesFor(t, session, data.pages);
+    const change = resolvePages(current, data, canAddCustomPages(session.access.entitlements?.pages));
+    if (!change.ok) throw appError(change.code);
+    // páginas iguais ficam como estão (mesmo as de um plano anterior); trocar passa pelas regras.
+    // Ocultar, mostrar e renomear não trocam a lista: valem em qualquer plano.
+    const samePages = change.sameList;
+    if (!samePages && change.standard.length) pagesFor(t, session, change.standard);
+    // página personalizada apagada: os blocos dela saem junto (a vaga volta vazia)
+    const layout: DashboardLayout = { ...current.layout };
+    for (const p of change.removedCustom) delete layout[p];
+    const layoutChanged = change.removedCustom.some((p) => p in current.layout);
     const db = await createServerSupabase();
     const accountIds = await sourcesFor(
       db,
@@ -143,23 +169,56 @@ export async function updateDashboard(dashboardId: string, input: DashboardField
     unwrap(
       await db
         .from("dashboards")
-        .update({ name: data.name, client_name: data.client, ...settingsToDb(data, data.margin), ...brand, ...goals })
+        .update({ name: data.name, client_name: data.client, ...settingsToDb(data, data.margin), ...brand, ...goals, ...(layoutChanged ? { layout: layout as Json } : {}) })
         .eq("id", dashboardId),
     );
     // Páginas e contas são trocas atômicas em funções próprias (cada uma numa transação)
-    if (!samePages) unwrap(await db.rpc("set_dashboard_pages", { p_dashboard_id: dashboardId, p_page_type_ids: pages }));
+    if (!change.same) unwrap(await db.rpc("set_dashboard_pages", pagesArgs(dashboardId, change.pages, change.hidden, change.titles)));
     const before = current.sources.map((s) => s.id).sort();
     if (usesAccounts(t) && [...accountIds].sort().join() !== before.join()) {
       unwrap(await db.rpc("set_dashboard_sources", { p_dashboard_id: dashboardId, p_ad_account_ids: accountIds }));
     }
     // margem e contas mudam o que o dashboard lê: o próximo acesso já vem novo
     updateTag(dashboardTag(dashboardId));
-    await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.updated", entityType: "dashboard", entityId: dashboardId, metadata: { pages_changed: !samePages, brand_changed: brandChanged, accounts: accountIds.length, goals: data.metricGoals?.length ?? null } });
+    await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.updated", entityType: "dashboard", entityId: dashboardId, metadata: { pages_changed: !samePages, hidden_pages: change.hidden.length, custom_pages: Object.keys(change.titles).length, brand_changed: brandChanged, accounts: accountIds.length, goals: data.metricGoals?.length ?? null } });
   } catch (err) {
     unstable_rethrow(err);
     return toActionError(err);
   }
   redirect(`/painel/dashboards/${dashboardId}`);
+}
+
+/**
+ * Cria uma página personalizada no dashboard (member; Avançado e Personalizado): em branco, no
+ * fim das abas, com o nome dado. Grava na hora (não espera o Salvar do editor), para a pessoa já
+ * montar os blocos dela pelo Personalizar. O banco confere o plano de novo (plan:page) e o nome.
+ */
+export async function addDashboardCustomPage(dashboardId: string, name: string): Promise<ActionResult<{ id: PageId; title: string }>> {
+  try {
+    if (!Id.safeParse(dashboardId).success) throw appError("dashboard:not_found");
+    const title = cleanPageTitle(name);
+    if (!title) throw appError("dashboard:page_title");
+    if (typeof name !== "string" || name.trim().length > CUSTOM_PAGE_NAME_MAX) throw appError("validation", `Use até ${CUSTOM_PAGE_NAME_MAX} caracteres no nome da página.`);
+    const session = await authorize("member");
+    if (!canAddCustomPages(session.access.entitlements?.pages)) throw appError("plan:custom_page");
+    const current = await getDashboard(dashboardId);
+    if (!current) throw appError("dashboard:not_found");
+    const id = nextCustomPageId(current.allPages);
+    if (!id) throw appError("limit:custom_pages", `Este dashboard já tem ${CUSTOM_PAGES_MAX} páginas personalizadas. Apague uma e salve para criar outra.`);
+    const db = await createServerSupabase();
+    // a página nasce vazia: blocos que sobraram nesta vaga (de uma página apagada fora do editor) saem antes
+    if (id in current.layout) {
+      const layout: DashboardLayout = { ...current.layout };
+      delete layout[id];
+      unwrap(await db.from("dashboards").update({ layout: layout as Json }).eq("id", dashboardId));
+    }
+    unwrap(await db.rpc("set_dashboard_pages", pagesArgs(dashboardId, [...current.allPages, id], current.hiddenPages, { ...current.pageTitles, [id]: title })));
+    await logActivity({ workspaceId: session.workspace.id, actorId: session.user.id, event: "dashboard.page_added", entityType: "dashboard", entityId: dashboardId, metadata: { page: id, title } });
+    return { ok: true, data: { id, title } };
+  } catch (err) {
+    unstable_rethrow(err);
+    return toActionError(err);
+  }
 }
 
 /** Salva as métricas escolhidas de uma plataforma do dashboard (member). Vale em todos os planos. */
@@ -214,7 +273,8 @@ export async function saveDashboardLayout(dashboardId: string, page: string, ite
     if (!current) throw appError("dashboard:not_found");
     const t = anyDashboardTemplate(current.templateId);
     if (!t) throw appError("dashboard:template_unavailable");
-    if (current.live || !current.pages.includes(page as PageId)) throw appError("validation");
+    // as ocultas também: a pessoa arruma a página antes de mostrar
+    if (current.live || !current.allPages.includes(page as PageId)) throw appError("validation");
     const pageId = page as PageId;
     const next: DashboardLayout = { ...current.layout };
     if (items == null) delete next[pageId];
@@ -246,17 +306,23 @@ export async function duplicateDashboard(dashboardId: string): Promise<ActionRes
     if (!d) throw appError("dashboard:not_found");
     const t = templateFor(d.templateId, session);
     const pagesTier = session.access.entitlements?.pages ?? "base";
-    const kept = allowedPages(t, pagesTier, d.pages);
+    const kept = allowedPages(t, pagesTier, d.allPages);
     const pages = kept.length ? kept : defaultPages(t, pagesTier);
     if (pages.length === 0) throw appError("dashboard:no_pages");
     const accountIds = d.sources.filter((s) => s.isEnabled).map((s) => s.id);
 
     const db = await createServerSupabase();
     id = await insertDashboard(db, session, { templateId: t.id, name: copyName(d.name), client: d.client, pages, accountIds, settings: settingsToDb(d.settings, d.margin) });
+    // as ocultas vão junto; as páginas personalizadas também, no plano que as cria (com os blocos, na disposição abaixo)
+    const custom: PageId[] = canAddCustomPages(pagesTier) ? d.allPages.filter(isCustomPage) : [];
+    const full = kept.length ? d.allPages.filter((p) => kept.includes(p) || custom.includes(p)) : [...pages, ...custom];
+    if (custom.length || d.hiddenPages.some((p) => full.includes(p))) unwrap(await db.rpc("set_dashboard_pages", pagesArgs(id, full, d.hiddenPages, d.pageTitles)));
     // a cópia mantém as métricas escolhidas
     if (Object.keys(d.metricPrefs).length) unwrap(await db.from("dashboards").update({ metric_prefs: d.metricPrefs as Json }).eq("id", id));
-    // e a disposição de cada aba
-    if (Object.keys(d.layout).length) unwrap(await db.from("dashboards").update({ layout: d.layout as Json }).eq("id", id));
+    // e a disposição de cada aba (menos a das páginas personalizadas que não foram)
+    const layout: DashboardLayout = { ...d.layout };
+    for (const p of d.allPages.filter(isCustomPage)) if (!custom.includes(p)) delete layout[p];
+    if (Object.keys(layout).length) unwrap(await db.from("dashboards").update({ layout: layout as Json }).eq("id", id));
     if (d.brand && session.access.entitlements?.whiteLabel) {
       unwrap(await db.from("dashboards").update({ brand_color: d.brand.color || null, hide_vyz_brand: d.brand.hideVyz }).eq("id", id));
     }

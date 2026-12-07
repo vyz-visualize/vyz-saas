@@ -13,6 +13,10 @@
 //     &barra=0                                 sem a barra da bancada (nem no hover)
 //     &link=1                                  como no link compartilhado (/r/<token>): tela toda, sem o painel
 //     &logo=1                                  com a logo do cliente no dashboard
+//     &personalizadas=Resumo do mês,Extra       páginas personalizadas (Avançado), no fim das abas, com esses nomes
+//     &blocos=1                                a primeira página personalizada já vem com blocos (sem isso, em branco)
+//     &ocultas=funil,publico                   páginas ocultas (somem das abas, como no dashboard salvo)
+//     &pdf=1                                   as folhas do PDF (o que o Baixar PDF manda para a impressora)
 //
 // A tela é a do cliente: o dashboard de verdade (DashboardBody) dentro da mesma moldura
 // da página real do painel (FocusShell), com as mesmas margens e o mesmo encaixe na
@@ -36,8 +40,10 @@ import { WorkspaceProvider } from "@/features/workspace/WorkspaceProvider";
 import { dashboardTemplate } from "@/features/templates/dashboards";
 import { composedId, composePages, FEATURES, OBJECTIVES, type FeatureId, type ObjectiveId, type VisualId } from "@/features/templates/dashboards/composed";
 import { DRAFT_VISUALS, VISUAL_LIST } from "@/features/templates/dashboards/visuais";
+import { CUSTOM_PAGE_IDS } from "@/features/templates/custom-pages";
 import { PAGES } from "@/features/templates/pages";
 import type { PageId } from "@/features/templates/types";
+import { visiblePages } from "@/features/dashboards/model";
 
 const ok = async () => ({ ok: true as const, data: undefined });
 const ACCOUNTS = ["meta", "google", "ga4", "instagram", "facebook"] as const;
@@ -45,6 +51,15 @@ const PLANS: Exclude<Tier, "personalizado">[] = ["base", "pro", "avancado"];
 /** Logo de mentira (só para ver onde ela entra). */
 const BENCH_LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40"><rect width="150" height="40" rx="8" fill="#1f6f4a"/><text x="75" y="26" text-anchor="middle" font-family="Arial" font-weight="700" font-size="16" fill="#fff">Loja Verde</text></svg>')}`;
 const list = (v: string | null, fallback: string) => (v ?? fallback).split(",").filter(Boolean);
+/** Blocos de exemplo de uma página personalizada (&blocos=1): cards da Meta, a linha por dia e dois rankings. */
+const BENCH_BLOCKS = [
+  { id: "m:meta:spend", x: 0, y: 0, w: 3, h: 4 },
+  { id: "m:meta:conversions", x: 3, y: 0, w: 3, h: 4 },
+  { id: "m:meta:ctr", x: 6, y: 0, w: 3, h: 4 },
+  { id: "m:google:conversions", x: 9, y: 0, w: 3, h: 4 },
+  { id: "c:trend:conversions", x: 0, y: 4, w: 7, h: 12, title: "Resultados por dia" },
+  { id: "c:rank:campaigns:conversions:desc", x: 7, y: 4, w: 5, h: 12 },
+];
 
 export function TemplatesBench() {
   const router = useRouter();
@@ -62,7 +77,13 @@ export function TemplatesBench() {
   const showBar = q.get("barra") !== "0";
   const asLink = q.get("link") === "1";
   const withLogo = q.get("logo") === "1";
-  const pages = useMemo(() => composePages(accounts, features), [accounts, features]);
+  // páginas personalizadas e ocultas, como viriam do dashboard salvo
+  const customKey = q.get("personalizadas") ?? "";
+  const hiddenKey = q.get("ocultas") ?? "";
+  const customNames = useMemo(() => list(customKey, "").map((n) => n.trim()).filter(Boolean).slice(0, CUSTOM_PAGE_IDS.length), [customKey]);
+  const pageTitles = useMemo(() => Object.fromEntries(customNames.map((n, i) => [CUSTOM_PAGE_IDS[i], n])), [customNames]);
+  const pages = useMemo(() => visiblePages([...composePages(accounts, features), ...customNames.map((_, i) => CUSTOM_PAGE_IDS[i])], list(hiddenKey, "")).visible, [accounts, features, customNames, hiddenKey]);
+  const layout = useMemo(() => (q.get("blocos") === "1" && customNames.length ? { [CUSTOM_PAGE_IDS[0]]: BENCH_BLOCKS } : undefined), [q, customNames]);
   const page = (pages.includes(q.get("pagina") as PageId) ? q.get("pagina") : pages[0]) as PageId;
   const t = dashboardTemplate(composedId(visual, objective));
 
@@ -75,7 +96,7 @@ export function TemplatesBench() {
   };
   const toggle = (key: string, current: string[], item: string) => set(key, (current.includes(item) ? current.filter((x) => x !== item) : [...current, item]).join(","));
 
-  const spec = { templateId: t?.id ?? "", name: t?.name ?? "", client: "Loja Verde", pages, settings: DEFAULT_SETTINGS, brand: { color: "", logo: withLogo ? BENCH_LOGO : undefined, hideVyz: q.get("semvyz") === "1" } };
+  const spec = { templateId: t?.id ?? "", name: t?.name ?? "", client: "Loja Verde", pages, pageTitles, layout, settings: DEFAULT_SETTINGS, brand: { color: "", logo: withLogo ? BENCH_LOGO : undefined, hideVyz: q.get("semvyz") === "1" } };
   const creatives = useMemo(
     () => (t ? sampleCreatives(t, { name: spec.name, client: spec.client, settings: DEFAULT_SETTINGS }, pages, { tier: plan, tab: q.get("aba") === "comparativo" ? "comparativo" : "galeria" }, { period: "30d", customDays: 30, hideSpend }) : undefined),
     [t, spec.name, spec.client, pages, plan, q, hideSpend],
@@ -151,6 +172,7 @@ export function TemplatesBench() {
       spec={spec}
       hideSpend={hideSpend}
       initialPage={page}
+      printing={q.get("pdf") === "1"}
       customizeId={asLink ? undefined : "00000000-0000-0000-0000-000000000000"}
       saveMetrics={ok}
       saveCards={ok}

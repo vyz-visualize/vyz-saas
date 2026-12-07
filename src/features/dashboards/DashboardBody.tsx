@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, Info, LayoutGrid, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { PresenterBar, presentingClass, usePresentation } from "./present";
@@ -23,11 +23,13 @@ import { filterDataset } from "@/features/metrics/filter-dataset";
 import type { Dataset } from "@/features/metrics/source";
 import { DEFAULT_TIME_ZONE, localDate } from "@/features/sync/dates";
 import { formatValue as formatMetricValue, metric as metricDefinition } from "@/features/metrics/definitions";
+import { isCustomPage, type PageTitles } from "@/features/templates/custom-pages";
 import { dashboardTemplate } from "@/features/templates/dashboards";
-import { PAGES } from "@/features/templates/pages";
 import type { MetricId } from "@/features/metrics/definitions";
 import type { PageId, PageLayout } from "@/features/templates/types";
 import { DashboardNav } from "./DashboardNav";
+import { pageName } from "./model";
+import { PageNamesProvider } from "./page-names";
 import { PageIcon } from "./PageIcon";
 import { ATTRIBUTIONS, periodDays, PERIODS, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
 import type { Brand } from "@/features/workspace/workspace";
@@ -57,7 +59,7 @@ import type { AskLayoutAction } from "./ask/ai-plan";
 import { formatRank, rankRows } from "@/features/metrics/rank";
 import { GridPage, gridBlockLabel, templateBlocksOf } from "./layout/GridPage";
 import { platformCardCount, PlatformTray } from "./layout/LayoutEditor";
-import { KPIS_ID, kindOf, METRIC_CARDS_MAX, readingOrder, type DashboardLayout } from "./layout/model";
+import { KPIS_ID, kindOf, METRIC_CARDS_MAX, normalizeGrid, readingOrder, type DashboardLayout } from "./layout/model";
 import { useDashboardLayout, type SaveLayout } from "./layout/useDashboardLayout";
 import { SkinView } from "./skins";
 import { drawsLogo, hasCoverSkin, isFramedSkin, isSkinPage, skinTabs } from "./skins/blocks";
@@ -73,7 +75,7 @@ import type { MetricGoal } from "./goals";
 import { useWatchPage } from "@/features/share/page-watch";
 import { DASHBOARD_CREDIT } from "./logo";
 
-export type DashboardSpec = { templateId: string; name: string; client: string; pages: PageId[]; settings: DashboardSettings; brand?: Brand; metricPrefs?: MetricPrefs; layout?: DashboardLayout; metricGoals?: readonly MetricGoal[]; /** Capa salva (visuais com capa): imagem e endereço. */ cover?: unknown };
+export type DashboardSpec = { templateId: string; name: string; client: string; /** As páginas que aparecem (as ocultas não vêm). */ pages: PageId[]; /** Nome das páginas personalizadas. */ pageTitles?: PageTitles; settings: DashboardSettings; brand?: Brand; metricPrefs?: MetricPrefs; layout?: DashboardLayout; metricGoals?: readonly MetricGoal[]; /** Capa salva (visuais com capa): imagem e endereço. */ cover?: unknown };
 
 /** Altura que o rodapé pede no encaixe: a linha dele (18) e o respiro acima (16, o mesmo entre os blocos). A grade termina antes. */
 const FOOTER_RESERVE = 34;
@@ -164,9 +166,17 @@ export function sampleLayout(layout: PageLayout, visible: readonly string[]): Pa
 /** Cabeçalho, abas, período e a página ativa. Mesmo miolo no painel e no link público. */
 export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, askLayout, canArrange: arrangePlan = false, creatives, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
+  // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
+  // para adicionar o primeiro gráfico): no link público e para quem só vê, ela fica fora das abas.
+  const pages = useMemo(() => {
+    if (customizeId || !t) return spec.pages;
+    const filled = spec.pages.filter((p) => !isCustomPage(p) || normalizeGrid(spec.layout?.[p], pageRules(t, p, hideSpend).accept, 0).length > 0);
+    return filled.length ? filled : spec.pages;
+  }, [customizeId, hideSpend, spec.layout, spec.pages, t]);
+  const nameOf = (p: PageId) => pageName(p, spec.pageTitles);
   // as abas na tela: as do dashboard e as que o visual desenha (Pulso: Ações de hoje)
   const [page, setPage] = useState<PageId>(() => {
-    const possible = skinTabs(t?.skin, spec.pages);
+    const possible = skinTabs(t?.skin, pages);
     return initialPage && possible.includes(initialPage) ? initialPage : (possible[0] ?? "visao-geral");
   });
   useWatchPage(page);
@@ -187,13 +197,13 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
     return capa.launch && coverSkin ? withLaunchSheet(base, capa.launch.rows, { today, missing: capa.launch.missing }) : base;
   }, [dataset, spec, days, capa.launch, today, coverSkin]);
   // as abas na tela: as do dashboard e as que o visual desenha (Pulso: Ações de hoje; Noturno: Produtos, com catálogo)
-  const tabs = useMemo(() => skinTabs(t?.skin, spec.pages, ds), [t?.skin, spec.pages, ds]);
-  const defaults = useMemo(() => (t ? sampleDefaultKpis(t, spec.pages) : []), [t, spec.pages]);
+  const tabs = useMemo(() => skinTabs(t?.skin, pages, ds), [t?.skin, pages, ds]);
+  const defaults = useMemo(() => (t ? sampleDefaultKpis(t, pages) : []), [t, pages]);
   const catalog = useMemo(() => sampleCatalog(t?.profile ?? "ecommerce", defaults, t?.sources), [t, defaults]);
   const extraById = useMemo(() => new Map(extraMetrics.map((m) => [m.id, m])), [extraMetrics]);
-  const pageKpis = useMemo(() => (t ? spec.pages.map((p) => pageLayout(t, p).kpis.map((k) => k.metric as string)) : []), [t, spec.pages]);
+  const pageKpis = useMemo(() => (t ? pages.map((p) => pageLayout(t, p).kpis.map((k) => k.metric as string)) : []), [t, pages]);
   const active = tabs.includes(page) ? page : tabs[0];
-  const activeKpis = pageKpis[spec.pages.indexOf(active)];
+  const activeKpis = pageKpis[pages.indexOf(active)];
   // o painel conta os cards da aba aberta: os mesmos que a tela mostra
   const activeCatalog = useMemo(() => pageCatalog(catalog, activeKpis ?? []), [catalog, activeKpis]);
   // disposição das abas: vai junto com as métricas no Personalizar
@@ -202,9 +212,11 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const rulesOf = useCallback((p: PageId) => (t ? pageRules(t, p, hideSpend) : null), [hideSpend, t]);
   const accept = useCallback((p: PageId) => rulesOf(p)?.accept ?? (() => false), [rulesOf]);
   const baseOf = useCallback((p: PageId) => rulesOf(p)?.base() ?? [], [rulesOf]);
+  // "Restaurar padrão" volta as abas do modelo; as páginas personalizadas (o padrão delas é vazio) ficam como estão
+  const modelPages = useMemo(() => pages.filter((p) => !isCustomPage(p)), [pages]);
   const grid = useDashboardLayout({
     initial: spec.layout,
-    pages: spec.pages,
+    pages: modelPages,
     templateOf,
     accept,
     baseOf,
@@ -213,7 +225,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   });
   const canArrange = !!customizeId && !!saveLayout;
   const metrics = useMetricPrefsState({ dashboardId: customizeId ?? null, scope: "sample", catalog: activeCatalog, pageKpis, initial: spec.metricPrefs, hideSpend, saveAction: saveMetrics, saveCards, companion: canArrange ? grid.companion : undefined });
-  const pagesWithCards = spec.pages.filter((p, i) => (pageKpis[i] ?? []).length > 0);
+  const pagesWithCards = pages.filter((p, i) => (pageKpis[i] ?? []).length > 0);
   const known = (id: string) => isSampleMetric(id) || extraById.has(id);
   const activeIds = pageKpiIds(catalog, activeKpis ?? [], metrics.prefs?.kpis, { hideSpend }).filter(known);
   // aba Criativos com outras plataformas: os cards mostram a parte da Meta, a mesma dos anúncios
@@ -223,7 +235,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const askHost: AskHost | undefined =
     canArrange && t && gridTab && metrics.open
       ? {
-          pageName: PAGES[active].name,
+          pageName: nameOf(active),
           where: arrangePlan ? "logo abaixo dos cards" : "no primeiro espaço livre",
           context: { profile: t.profile, accepts: (id) => grid.accepts(active, id), hasProducts: ds.products.length > 0, kpiIds: activeCatalog.filter((m) => !!m.kpi).map((m) => m.id), visibleKpis: activeIds },
           preview: (b) => {
@@ -244,7 +256,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
                 const res = await askLayout({
                   text,
                   profile: t.profile,
-                  pageName: PAGES[active].name,
+                  pageName: nameOf(active),
                   sources: t.sources,
                   hideSpend: !!hideSpend,
                   hasProducts: ds.products.length > 0,
@@ -296,7 +308,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       : undefined;
   const edit = useMetricEditorState({
     ask: askHost,
-    pageName: PAGES[active]?.name,
+    pageName: nameOf(active),
     blocks: editorBlocks,
     metrics,
     visibleKpis: activeIds,
@@ -431,6 +443,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const cardPrefs: CardPrefs = { ids: cardIds(metrics.cards, t.skin, { hideSpend }), set: metrics.canSaveCards ? metrics.setCards : undefined, hideSpend };
   // a fileira de cards da aba Criativos (a mesma da aba padrão, editável no modo edição), acima do jeito de cada visual
   const creativesKpis = <PageView layout={{ ...layoutOf("criativos"), widgets: [] }} ctx={creatives ? creativesCtx : ctxFor("criativos")} kpiEdit={metrics.edit} extraCards={extrasOf("criativos")} />;
+  // as folhas do PDF: página personalizada sem bloco não vira folha (nem entra no menu do visual impresso)
+  const printTabs = tabs.filter((p) => !isCustomPage(p) || grid.items(p).length > 0);
   const skinView = (p: PageId, nav: boolean, content?: ReactNode) =>
     t.skin ? (
       <SkinView
@@ -438,7 +452,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         ctx={ctx}
         name={spec.name}
         client={spec.client}
-        pages={tabs}
+        pages={nav ? tabs : printTabs}
         active={p}
         periodLabel={periodLabel}
         month={month}
@@ -460,7 +474,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
           editing: nav && editing && canArrange,
           arrange: arrangePlan,
           onChange: (g) => grid.change(p, g),
-          onHide: (id) => grid.hide(p, id, (pageKpis[spec.pages.indexOf(p)] ?? []).length),
+          onHide: (id) => grid.hide(p, id, (pageKpis[pages.indexOf(p)] ?? []).length),
           onDropNew: (id, x, y) => grid.add(p, id, { x, y }),
           canDrop: (id) => grid.accepts(p, id),
         }}
@@ -584,6 +598,37 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       {noticeLine}
     </>
   ) : undefined;
+  // página personalizada sem bloco: quem monta o dashboard vê o convite para pôr o primeiro gráfico
+  const emptyPage = (
+    <div data-empty-page className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line px-6 py-10 text-center">
+      <span className="inline-flex size-10 items-center justify-center rounded-full bg-accent-soft text-fg">
+        <LayoutGrid size={18} aria-hidden />
+      </span>
+      <div>
+        <p className="title text-[16px]">{isCustomPage(active) ? "Esta página está em branco" : "Esta página está sem blocos"}</p>
+        <p className="mx-auto mt-1 max-w-[46ch] text-[13.5px] text-fg-2">
+          {!canArrange
+            ? "Ainda não há gráficos aqui."
+            : editing
+              ? "Use Adicionar gráfico, no painel do Personalizar, para escolher o que entra aqui: gráficos, rankings e números de cada plataforma."
+              : "Monte do seu jeito: escolha os gráficos, os rankings e os números de cada plataforma que entram aqui."}
+        </p>
+      </div>
+      {canArrange && !editing && !presenting && (
+        <button
+          type="button"
+          data-empty-add
+          onClick={() => {
+            metrics.openPanel();
+            edit.open("blocks");
+          }}
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-[13.5px] font-semibold text-on-accent outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+        >
+          <Plus size={15} aria-hidden /> Adicionar gráfico
+        </button>
+      )}
+    </div>
+  );
   // o miolo das abas que o visual não desenha: os blocos padrão (dentro da moldura, ganham a paleta dele)
   const pageContent =
     sourcePage(active, fit && !printing) ?? (active === "criativos" && creatives ? (
@@ -595,10 +640,11 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         </div>
       </div>
     ) : (
-      <GridPage page={active} layout={layoutOf(active)} ctx={ctxFor(active)} kpiEdit={metrics.edit} extraCards={extrasOf(active)} grid={grid} editing={editing && canArrange} arrange={arrangePlan} fit={fit} />
+      <GridPage page={active} layout={layoutOf(active)} ctx={ctxFor(active)} kpiEdit={metrics.edit} extraCards={extrasOf(active)} grid={grid} editing={editing && canArrange} arrange={arrangePlan} fit={fit} empty={emptyPage} />
     ));
 
   return (
+    <PageNamesProvider value={spec.pageTitles ?? null}>
     <CardPrefsProvider value={t?.skin ? cardPrefs : null}>
     <MetricEditProvider value={edit.editor}>
     <FilterProvider value={filterApi}>
@@ -653,7 +699,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
             </>
           }
           tabs={{
-            items: tabs.map((p) => ({ value: p, label: PAGES[p].name, icon: <PageIcon page={p} /> })),
+            items: tabs.map((p) => ({ value: p, label: nameOf(p), icon: <PageIcon page={p} /> })),
             value: active,
             onChange: (p) => {
               setPage(p as PageId);
@@ -727,10 +773,11 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
             )}
             {credit && <p className="mt-6 text-[12px] text-fg-2">{DASHBOARD_CREDIT}</p>}
           </section>
-          {tabs.map((p) => (
+          {/* página personalizada: os blocos dela vêm da grade */}
+          {printTabs.map((p) => (
             <section key={p} className="print-page">
               <p className="mb-3 flex items-baseline justify-between text-[13px] text-fg-2">
-                <span className="title text-[18px] text-fg">{PAGES[p].name}</span>
+                <span className="title text-[18px] text-fg">{nameOf(p)}</span>
                 <span>
                   {spec.client} · {periodLabel}
                 </span>
@@ -745,6 +792,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
                 </div>
               ) : skinned(p) ? (
                 skinView(p, false)
+              ) : isCustomPage(p) ? (
+                framed ? skinView(p, false, <GridPage page={p} layout={layoutOf(p)} ctx={ctxFor(p)} grid={grid} />) : <GridPage page={p} layout={layoutOf(p)} ctx={ctxFor(p)} grid={grid} />
               ) : framed ? (
                 skinView(p, false, <PageView layout={layoutOf(p)} ctx={ctxFor(p)} extraCards={extrasOf(p)} />)
               ) : (
@@ -769,12 +818,13 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         </footer>
       )}
     </div>
-      {presenting && <PresenterBar pages={tabs} page={active} setPage={setPage} name={(p) => PAGES[p].name} onStop={stopPresenting} />}
+      {presenting && <PresenterBar pages={tabs} page={active} setPage={setPage} name={nameOf} onStop={stopPresenting} />}
       {customizeId && <MetricTray state={edit} />}
       {customizeId && <MetricNoticeBar notice={metrics.notice} onUndo={metrics.undo} onDismiss={metrics.dismiss} />}
     </div>
     </FilterProvider>
     </MetricEditProvider>
     </CardPrefsProvider>
+    </PageNamesProvider>
   );
 }

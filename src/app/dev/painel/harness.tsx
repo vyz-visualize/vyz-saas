@@ -2,8 +2,13 @@
 
 // Sessão e dados de exemplo para ver o painel sem banco. ?tela= escolhe a página,
 // ?papel=viewer troca o papel e ?plano=base|pro|avancado troca o plano; ?tour=1 mostra o tour do painel.
+// No editor (?tela=editor): &personalizadas=Nome A,Nome B (páginas personalizadas que já existem),
+// &ocultas=funil (páginas ocultas) e &aba=paginas (aba aberta). Criar página e o Personalizar gravam só na memória.
 
 import { useSearchParams } from "next/navigation";
+import { useRef } from "react";
+import { CUSTOM_PAGE_IDS, nextCustomPageId } from "@/features/templates/custom-pages";
+import type { PageId } from "@/features/templates/types";
 import { AdminDashboard } from "@/features/admin/AdminDashboard";
 import type { AdminReport, RevenueBlock } from "@/features/admin/types";
 import type { AdminUserRow } from "@/features/admin/users";
@@ -294,25 +299,59 @@ const SCREENS: Record<string, Screen> = {
   carregando: { path: "/painel/dashboards/d1", node: () => <DashboardLoading /> },
   interno: { path: "/painel/interno", node: () => <AdminDashboard report={REPORT} /> },
   usuarios: { path: "/painel/interno/usuarios", node: () => <UsersManager users={USERS} /> },
-  // editor do dashboard (aba "Marca e ajustes": logo do cliente por dashboard); salvar não funciona sem banco
-  editor: {
-    path: "/painel/dashboards/d1/editar",
-    node: (tier, _role, params) => (
-      <DashboardEditor
-        dashboard={{ ...DASHBOARDS[0], accounts: {}, margin: null, metricPrefs: {}, layout: {}, metricGoals: [], logoUrl: null } as DashboardDetail}
-        sources={[]}
-        tier={tier}
-        pagesTier={tier}
-        whiteLabel={false}
-        canArrange={tier === "avancado"}
-        workspaceBrand={{ color: "#4B5320", logoUrl: null, hideVyz: false, canEdit: true }}
-        preview={{}}
-        // ?capa=1: como num visual com capa (Fachada), com o painel da imagem de fundo
-        cover={params?.get("capa") === "1" ? NO_COVER : undefined}
-      />
-    ),
-  },
+  // editor do dashboard (abas Páginas e "Marca e ajustes"; ?capa=1 mostra o painel da imagem de fundo, como num visual com capa); o Salvar não funciona sem banco
+  editor: { path: "/painel/dashboards/d1/editar", node: (tier, _role, params) => <EditorBench tier={tier} params={params} /> },
 };
+
+const benchOk = async () => ({ ok: true as const, data: undefined });
+
+/** O editor com um dashboard de exemplo. Criar página personalizada e o Personalizar da prévia gravam só na memória desta aba. */
+function EditorBench({ tier, params }: { tier: Exclude<Tier, "personalizado">; params?: URLSearchParams }) {
+  const names = (params?.get("personalizadas") ?? "").split(",").map((n) => n.trim()).filter(Boolean).slice(0, CUSTOM_PAGE_IDS.length);
+  const custom = names.map((_, i) => CUSTOM_PAGE_IDS[i]);
+  const allPages: PageId[] = [...DASHBOARDS[0].pages, ...custom];
+  const hiddenPages = (params?.get("ocultas") ?? "").split(",").filter((p): p is PageId => allPages.includes(p as PageId));
+  // as vagas já usadas (o servidor de verdade lê do banco)
+  const used = useRef<string[]>(allPages);
+  const dashboard: DashboardDetail = {
+    ...DASHBOARDS[0],
+    pages: allPages.filter((p) => !hiddenPages.includes(p)),
+    allPages,
+    hiddenPages,
+    pageTitles: Object.fromEntries(custom.map((id, i) => [id, names[i]])),
+    accounts: {},
+    margin: null,
+    metricPrefs: {},
+    layout: {},
+    metricGoals: [],
+    logoUrl: null,
+  };
+  return (
+    <DashboardEditor
+      dashboard={dashboard}
+      sources={[]}
+      tier={tier}
+      pagesTier={ENTITLEMENTS[tier].pages}
+      whiteLabel={false}
+      canArrange={tier === "avancado"}
+      workspaceBrand={{ color: "#4B5320", logoUrl: null, hideVyz: false, canEdit: true }}
+      preview={{}}
+      initialTab={params?.get("aba") === "paginas" ? "paginas" : undefined}
+      // ?capa=1: como num visual com capa (Fachada), com o painel da imagem de fundo
+      cover={params?.get("capa") === "1" ? NO_COVER : undefined}
+      actions={{
+        saveLayout: benchOk,
+        saveMetrics: benchOk,
+        addCustomPage: async (_id, title) => {
+          const id = nextCustomPageId(used.current);
+          if (!id) return { ok: false, error: { code: "limit:custom_pages", message: "Este dashboard já tem 5 páginas personalizadas. Apague uma e salve para criar outra." } };
+          used.current = [...used.current, id];
+          return { ok: true, data: { id, title } };
+        },
+      }}
+    />
+  );
+}
 
 export function PanelHarness() {
   const params = useSearchParams();

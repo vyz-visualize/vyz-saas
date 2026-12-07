@@ -157,6 +157,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
           name: d.name,
           client: d.client,
           pages: d.pages,
+          pageTitles: d.pageTitles,
           settings: { ...d.settings, period, customDays },
           metricPrefs: d.metricPrefs,
           layout: d.layout,

@@ -7,7 +7,7 @@ import type { DashboardDetail } from "./model";
 import type { DashboardFields } from "./schema";
 
 /** Campos comuns aos dois rascunhos (sem as metas por métrica, que só o editor tem). */
-export type DraftBase = Omit<DashboardFields, "pages" | "metricGoals"> & { pages: PageId[] };
+export type DraftBase = Omit<DashboardFields, "pages" | "metricGoals" | "hiddenPages" | "pageTitles"> & { pages: PageId[] };
 
 /** Centavos → texto em reais, sem centavos ("" quando zero). */
 export const reais = (cents: number) => (cents ? String(Math.round(cents / 100)) : "");
@@ -27,7 +27,8 @@ export function draftBaseFrom(d: DashboardDetail): DraftBase {
     period: d.settings.period,
     customDays: d.settings.customDays,
     attribution: d.settings.attribution,
-    pages: d.pages,
+    // todas, na ordem do editor (as ocultas também: quem diz o que aparece é hiddenPages)
+    pages: d.allPages,
     accountIds: d.sources.map((s) => s.id),
     brandColor: d.brand?.color || null,
     hideVyz: !!d.brand?.hideVyz,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dashboardTemplate } from "@/features/templates/dashboards";
-import { allowedPages, copyName, defaultPages, pageOptions, periodFromQuery, periodQuery, settingsToDb, toDashboard, type DashboardRow } from "./model";
+import { allowedPages, copyName, defaultPages, pageName, pageOptions, periodFromQuery, periodQuery, settingsToDb, toDashboard, visiblePages, withoutHiddenPages, type DashboardRow } from "./model";
 import { createDashboardSchema } from "./schema";
 
 const row: DashboardRow = {
@@ -53,6 +53,65 @@ describe("toDashboard", () => {
     expect(d.settings.customDays).toBe(60);
     expect(d.margin).toBeNull();
     expect(d.brand).toEqual({ color: "#112233", hideVyz: false });
+  });
+});
+
+describe("páginas ocultas e personalizadas", () => {
+  const d = toDashboard(
+    row,
+    [
+      { page_type_id: "visao-geral", position: 0, hidden: false, title: null },
+      { page_type_id: "funil", position: 1, hidden: true, title: null },
+      { page_type_id: "personalizada-2", position: 2, hidden: false, title: "Resumo do mês" },
+      { page_type_id: "personalizada-1", position: 3, hidden: true, title: "Extra" },
+    ],
+    [],
+  );
+
+  it("pages são só as que aparecem; o editor recebe todas, as ocultas e os nomes", () => {
+    expect(d.pages).toEqual(["visao-geral", "personalizada-2"]);
+    expect(d.allPages).toEqual(["visao-geral", "funil", "personalizada-2", "personalizada-1"]);
+    expect(d.hiddenPages).toEqual(["funil", "personalizada-1"]);
+    expect(d.pageTitles).toEqual({ "personalizada-2": "Resumo do mês", "personalizada-1": "Extra" });
+  });
+
+  it("linhas de antes da mudança (sem hidden nem title) continuam valendo", () => {
+    const old = toDashboard(row, [{ page_type_id: "visao-geral", position: 0 }], []);
+    expect(old.pages).toEqual(["visao-geral"]);
+    expect(old.hiddenPages).toEqual([]);
+    expect(old.pageTitles).toEqual({});
+  });
+
+  it("tudo oculto (não devia acontecer): nada fica oculto, o dashboard não some", () => {
+    const all = toDashboard(row, [{ page_type_id: "visao-geral", position: 0, hidden: true }, { page_type_id: "funil", position: 1, hidden: true }], []);
+    expect(all.pages).toEqual(["visao-geral", "funil"]);
+    expect(all.hiddenPages).toEqual([]);
+  });
+
+  it("para o link do cliente, das ocultas não segue nada: nem nome, nem blocos", () => {
+    const grid = [{ id: "m:meta:spend", x: 0, y: 0, w: 3, h: 4 }];
+    const full = { ...d, layout: { "visao-geral": grid, funil: grid, "personalizada-1": grid, "personalizada-2": grid } };
+    const pub = withoutHiddenPages(full);
+    expect(pub.pages).toEqual(["visao-geral", "personalizada-2"]);
+    expect(pub.allPages).toEqual(pub.pages);
+    expect(pub.hiddenPages).toEqual([]);
+    expect(pub.pageTitles).toEqual({ "personalizada-2": "Resumo do mês" });
+    expect(Object.keys(pub.layout)).toEqual(["visao-geral", "personalizada-2"]);
+    // sem página oculta, é o mesmo dashboard
+    const plain = toDashboard(row, [{ page_type_id: "visao-geral", position: 0 }], []);
+    expect(withoutHiddenPages(plain)).toBe(plain);
+  });
+
+  it("visiblePages separa as abas das ocultas e ignora o que não é da lista", () => {
+    expect(visiblePages(["a", "b", "c"], ["b", "z"])).toEqual({ visible: ["a", "c"], hidden: ["b"] });
+    expect(visiblePages(["a"], ["a"])).toEqual({ visible: ["a"], hidden: [] });
+  });
+
+  it("pageName: o nome dado na página personalizada; nas outras, o do catálogo", () => {
+    expect(pageName("personalizada-2", d.pageTitles)).toBe("Resumo do mês");
+    expect(pageName("personalizada-3", d.pageTitles)).toBe("Página personalizada");
+    expect(pageName("funil", { funil: "Outro" })).toBe("Funil");
+    expect(pageName("funil")).toBe("Funil");
   });
 });
 

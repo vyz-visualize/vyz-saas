@@ -4,8 +4,13 @@
 // grade, métricas e "Alinhar grade") e um painel ao lado com Contas, Páginas,
 // Recursos, Metas e Marca e ajustes. Tudo fica no rascunho até o Salvar; quem grava
 // é o servidor (updateDashboard), que confere plano, páginas e contas de novo.
+//
+// Aba Páginas: a ordem das abas, ocultar e mostrar qualquer página (todos os planos; a
+// oculta sai das abas e continua na lista) e as páginas personalizadas (Avançado): criar
+// grava na hora (addDashboardCustomPage), para já dar para montar os blocos pelo
+// Personalizar da prévia; renomear e apagar ficam no rascunho, como o resto.
 
-import { ArrowDown, ArrowUpRight, GripVertical, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Eye, EyeOff, GripVertical, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -18,12 +23,15 @@ import { isGenericAdPlatform } from "@/features/accounts/connection-modes";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
 import type { Dataset } from "@/features/metrics/source";
 import type { MetricId } from "@/features/metrics/definitions";
-import { availableIn, canUse, TIER_LABEL, type Tier } from "@/features/pricing/entitlements";
+import { UnlockButton } from "@/components/ui/Paywall";
+import { availableIn, canAddCustomPages, canUse, TIER_LABEL, type Tier } from "@/features/pricing/entitlements";
+import { cleanPageTitle, CUSTOM_PAGE_NAME_MAX, CUSTOM_PAGES_MAX, CUSTOM_PAGES_TIER, isCustomPage, titlesFor, type PageTitles } from "@/features/templates/custom-pages";
 import { composePages, FEATURES, featureFits, type FeatureId } from "@/features/templates/dashboards/composed";
 import { anyDashboardTemplate, REAL_DATA_PLATFORMS, usesAccounts } from "@/features/templates/live";
 import { PAGES } from "@/features/templates/pages";
+import type { PageId } from "@/features/templates/types";
 import { projectHref } from "@/features/workspace/nav";
-import { saveDashboardLayout, saveDashboardMetricPrefs, updateDashboard } from "@/server/dashboards/actions";
+import { addDashboardCustomPage, saveDashboardLayout, saveDashboardMetricPrefs, updateDashboard } from "@/server/dashboards/actions";
 import { askLayout } from "@/server/dashboards/ask";
 import { removeDashboardLogo, uploadDashboardLogo } from "@/server/dashboards/logo-actions";
 import type { DashboardCover } from "../cover";
@@ -33,7 +41,8 @@ import { DashboardBody } from "../DashboardBody";
 import { pageLayout } from "../data";
 import type { MetricGoal } from "../goals";
 import { draftBaseFrom, fieldsFromDraft, type DraftBase } from "../draft-fields";
-import { pageOptions, type DashboardDetail, type SourceOption } from "../model";
+import type { DashboardLayout, PageGrid } from "../layout/model";
+import { pageName, pageOptions, visiblePages, type DashboardDetail, type SourceOption } from "../model";
 import type { DashboardFields } from "../schema";
 import type { SourceExtras } from "../SourcePages";
 import { SettingsFields } from "../SettingsFields";
@@ -49,9 +58,19 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "marca", label: "Marca e ajustes" },
 ];
 
-type Draft = DraftBase & { metricGoals: MetricGoal[] };
+/** `pages` traz todas as páginas, na ordem; `hiddenPages`, as que ficam fora das abas; `pageTitles`, o nome das personalizadas. */
+type Draft = DraftBase & { metricGoals: MetricGoal[]; hiddenPages: PageId[]; pageTitles: PageTitles };
 
-const draftFrom = (d: DashboardDetail): Draft => ({ ...draftBaseFrom(d), metricGoals: d.metricGoals });
+const draftFrom = (d: DashboardDetail): Draft => ({ ...draftBaseFrom(d), metricGoals: d.metricGoals, hiddenPages: d.hiddenPages ?? [], pageTitles: d.pageTitles ?? {} });
+
+type CreatedPage = { id: PageId; title: string };
+
+/** As páginas personalizadas criadas agora (já gravadas) entram no ponto de partida: não contam como mudança por salvar. */
+function withCreated(d: Draft, created: readonly CreatedPage[]): Draft {
+  const fresh = created.filter((c) => !d.pages.includes(c.id));
+  if (!fresh.length) return d;
+  return { ...d, pages: [...d.pages, ...fresh.map((c) => c.id)], pageTitles: { ...d.pageTitles, ...Object.fromEntries(fresh.map((c) => [c.id, c.title])) } };
+}
 
 /** Plataformas das contas marcadas. */
 const platformsOf = (ids: readonly string[], sources: readonly SourceOption[]) => [...new Set(sources.filter((s) => ids.includes(s.id)).map((s) => s.platformId))];
@@ -73,14 +92,28 @@ type Props = {
   clientLogo?: { url: string; workspace: string; href: string } | null;
   /** Só nos visuais com capa (Fachada): a imagem de fundo salva, para trocar por aqui. */
   cover?: DashboardCover;
+  /** Aba aberta ao entrar (sem isso: Contas, ou Páginas nos modelos sem contas). */
+  initialTab?: TabId;
+  /** O que grava na hora (página personalizada nova, métricas e blocos do Personalizar). A bancada local troca por versões em memória. */
+  actions?: Partial<{ addCustomPage: typeof addDashboardCustomPage; saveLayout: typeof saveDashboardLayout; saveMetrics: typeof saveDashboardMetricPrefs }>;
 };
 
-export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null, cover }: Props) {
+export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null, cover, initialTab, actions }: Props) {
   const router = useRouter();
   const t = anyDashboardTemplate(dashboard.templateId);
-  const initial = useMemo(() => draftFrom(dashboard), [dashboard]);
+  // páginas personalizadas criadas nesta visita ao editor: já estão gravadas
+  const [created, setCreated] = useState<CreatedPage[]>([]);
+  const initial = useMemo(() => withCreated(draftFrom(dashboard), created), [dashboard, created]);
   const [draft, setDraft] = useState<Draft>(initial);
-  const [tab, setTab] = useState<TabId>(t && usesAccounts(t) ? "contas" : "paginas");
+  // a disposição salva: o Personalizar da prévia grava na hora, e a prévia remonta a cada troca de página
+  const [layout, setLayout] = useState<DashboardLayout>(dashboard.layout);
+  const [newPage, setNewPage] = useState("");
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [addingPage, startAddPage] = useTransition();
+  const [renaming, setRenaming] = useState<{ id: PageId; name: string } | null>(null);
+  // a prévia abre na página recém-criada
+  const [openPage, setOpenPage] = useState<PageId | undefined>(undefined);
+  const [tab, setTab] = useState<TabId>(initialTab ?? (t && usesAccounts(t) ? "contas" : "paginas"));
   const [color, setColor] = useState(workspaceBrand.color);
   const [logo, setLogo] = useState<string | null>(workspaceBrand.logoUrl);
   // a logo só deste dashboard (a do cliente): grava na hora, como as outras logos
@@ -147,6 +180,58 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     save({ pages: next });
   }
 
+  // ---- ocultar e páginas personalizadas ---------------------------------------------------
+  // as ocultas que ainda estão no dashboard (trocar contas pode ter tirado a página)
+  const hiddenNow = draft.hiddenPages.filter((p) => draft.pages.includes(p));
+  const shownPages = draft.pages.filter((p) => !hiddenNow.includes(p));
+  const titleOf = (p: PageId) => pageName(p, draft.pageTitles);
+  const customCount = draft.pages.filter(isCustomPage).length;
+  const customOpen = canAddCustomPages(pagesTier);
+  const customFull = customCount >= CUSTOM_PAGES_MAX;
+
+  function setHidden(p: PageId, hide: boolean) {
+    save({ hiddenPages: hide ? [...hiddenNow, p] : hiddenNow.filter((x) => x !== p) });
+  }
+  function createPage() {
+    const title = cleanPageTitle(newPage);
+    if (!title) return setPageError("Dê um nome à página.");
+    setPageError(null);
+    startAddPage(async () => {
+      const r = await (actions?.addCustomPage ?? addDashboardCustomPage)(dashboard.id, title);
+      if (!r.ok) return setPageError(r.error.message);
+      const page = r.data;
+      setCreated((c) => [...c, page]);
+      setDraft((d) => (d.pages.includes(page.id) ? d : { ...d, pages: [...d.pages, page.id], pageTitles: { ...d.pageTitles, [page.id]: page.title } }));
+      setNewPage("");
+      setOpenPage(page.id);
+    });
+  }
+  function removePage(p: PageId) {
+    if (!window.confirm(`Apagar a página “${titleOf(p)}”? Os blocos dela se perdem quando você salvar.`)) return;
+    const titles = { ...draft.pageTitles };
+    delete titles[p];
+    save({ pages: draft.pages.filter((x) => x !== p), hiddenPages: hiddenNow.filter((x) => x !== p), pageTitles: titles });
+  }
+  function confirmRename() {
+    if (!renaming) return;
+    const title = cleanPageTitle(renaming.name);
+    if (!title) return;
+    save({ pageTitles: { ...draft.pageTitles, [renaming.id]: title } });
+    setRenaming(null);
+  }
+  // o Personalizar da prévia grava a disposição na hora: guarda aqui também, para a prévia não voltar atrás ao remontar
+  const saveLayout: typeof saveDashboardLayout = async (id, page, items) => {
+    const r = await (actions?.saveLayout ?? saveDashboardLayout)(id, page, items);
+    if (r.ok)
+      setLayout((l) => {
+        const next = { ...l };
+        if (items == null) delete next[page as PageId];
+        else next[page as PageId] = items as PageGrid;
+        return next;
+      });
+    return r;
+  };
+
   // páginas que valem para as contas e os recursos (modelos novos); recursos ficam na aba deles
   const fitting = composed ? new Set<string>([...composePages(platforms, features), ...draft.pages]) : null;
   const featureIds = new Set<string>(FEATURES.map((f) => f.id));
@@ -160,6 +245,8 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     const fields: DashboardFields = {
       ...fieldsFromDraft(draft, { fallbackName: t!.name, pickAccounts, whiteLabel }),
       metricGoals: draft.metricGoals.filter((g) => g.value > 0),
+      hiddenPages: hiddenNow,
+      pageTitles: titlesFor(draft.pages, draft.pageTitles) as Record<string, string>,
     };
     start(async () => {
       if (workspaceBrand.canEdit && color.toLowerCase() !== workspaceBrand.color.toLowerCase()) {
@@ -216,10 +303,12 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
     templateId: dashboard.templateId,
     name: draft.name.trim() || t.name,
     client: draft.client,
-    pages: draft.pages.length ? draft.pages : dashboard.pages,
+    // só as páginas que aparecem: as ocultas ficam fora das abas da prévia, como no dashboard
+    pages: draft.pages.length ? visiblePages(draft.pages, hiddenNow).visible : dashboard.pages,
+    pageTitles: draft.pageTitles,
     settings: { ...dashboard.settings, goal: draft.goal, budget: draft.budget, margin: draft.margin ?? 0, period: draft.period, customDays: draft.customDays, attribution: draft.attribution },
     metricPrefs: dashboard.metricPrefs,
-    layout: dashboard.layout,
+    layout,
     metricGoals: draft.metricGoals.filter((g) => g.value > 0),
     brand: { color: previewColor, logo: dashLogo ?? clientLogo?.url ?? logo ?? undefined, hideVyz: whiteLabel && (workspaceBrand.hideVyz || draft.hideVyz) },
   };
@@ -236,7 +325,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
           <button type="button" onClick={cancel} className={`${btn.ghost} h-10`} disabled={pending}>
             Cancelar
           </button>
-          <button type="button" onClick={submit} className={btn.small} disabled={pending || draft.pages.length === 0}>
+          <button type="button" onClick={submit} className={btn.small} disabled={pending || shownPages.length === 0}>
             {pending ? "Salvando…" : "Salvar"}
           </button>
         </div>
@@ -253,14 +342,15 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
         <div className="min-w-0 rounded-card border border-line bg-bg p-3 sm:p-4">
           <p className="mb-3 text-[12.5px] text-fg-2">Prévia ao vivo. No Personalizar, métricas e blocos da grade são salvos na hora; o resto só no Salvar.</p>
           <DashboardBody
-            key={`${draft.period}:${draft.customDays}:${draft.pages.join()}`}
+            key={`${draft.period}:${draft.customDays}:${spec.pages.join()}`}
             spec={spec}
+            initialPage={openPage}
             dataset={sameAccounts ? preview.realData : undefined}
             sourceExtras={sameAccounts ? preview.sourceExtras : undefined}
             linkedPlatforms={sameAccounts ? preview.linkedPlatforms : (platforms as PlatformId[])}
             customizeId={dashboard.id}
-            saveMetrics={saveDashboardMetricPrefs}
-            saveLayout={saveDashboardLayout}
+            saveMetrics={actions?.saveMetrics ?? saveDashboardMetricPrefs}
+            saveLayout={saveLayout}
             askLayout={askLayout}
             canArrange={canArrange}
           />
@@ -329,35 +419,100 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
             )}
 
             {tab === "paginas" && (
-              <Panel title="Páginas" text={composed ? "Só as páginas das plataformas ligadas. Arraste ou use as setas para mudar a ordem das abas." : "Arraste ou use as setas para mudar a ordem das abas."}>
+              <Panel
+                title="Páginas"
+                text={`${composed ? "Só as páginas das plataformas ligadas. " : ""}Arraste ou use as setas para mudar a ordem das abas. O olho oculta a página: ela sai das abas, do link e do PDF, e continua aqui para você mostrar de novo.`}
+              >
                 <ol className="space-y-1.5">
-                  {draft.pages.map((p, i) => (
-                    <li
-                      key={p}
-                      draggable
-                      onDragStart={() => setDragging(i)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => {
-                        if (dragging !== null) move(dragging, i);
-                        setDragging(null);
-                      }}
-                      className="flex items-center gap-2 rounded-control border border-line bg-bg p-2 text-[13.5px]"
-                    >
-                      <GripVertical size={15} aria-hidden className="cursor-grab text-fg-2" />
-                      <span className="w-5 text-fg-2 tnum">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium">{PAGES[p].name}</span>
-                      <IconButton label={`Subir ${PAGES[p].name}`} onClick={() => move(i, i - 1)} disabled={i === 0}>
-                        <ArrowDown size={14} aria-hidden className="rotate-180" />
-                      </IconButton>
-                      <IconButton label={`Descer ${PAGES[p].name}`} onClick={() => move(i, i + 1)} disabled={i === draft.pages.length - 1}>
-                        <ArrowDown size={14} aria-hidden />
-                      </IconButton>
-                      <IconButton label={`Tirar ${PAGES[p].name}`} onClick={() => save({ pages: draft.pages.filter((x) => x !== p) })} disabled={draft.pages.length === 1}>
-                        <X size={14} aria-hidden />
-                      </IconButton>
-                    </li>
-                  ))}
+                  {draft.pages.map((p, i) => {
+                    const hidden = hiddenNow.includes(p);
+                    const custom = isCustomPage(p);
+                    const name = titleOf(p);
+                    // a última página visível não se oculta: o dashboard precisa de uma aba
+                    const lastShown = !hidden && shownPages.length === 1;
+                    return (
+                      <li
+                        key={p}
+                        draggable={renaming?.id !== p}
+                        data-page-row={p}
+                        data-page-hidden={hidden ? "" : undefined}
+                        onDragStart={() => setDragging(i)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => {
+                          if (dragging !== null) move(dragging, i);
+                          setDragging(null);
+                        }}
+                        className={`rounded-control border border-line p-2 text-[13.5px] ${hidden ? "border-dashed bg-transparent" : "bg-bg"}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <GripVertical size={15} aria-hidden className="shrink-0 cursor-grab text-fg-2" />
+                          {/* o número é o lugar da aba no dashboard; a oculta não tem lugar */}
+                          <span className="flex w-5 shrink-0 justify-center text-fg-2 tnum">{hidden ? <EyeOff size={13} aria-hidden /> : shownPages.indexOf(p) + 1}</span>
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className={`min-w-0 truncate font-medium ${hidden ? "text-fg-2" : ""}`}>{name}</span>
+                            {hidden && <span className="shrink-0 rounded-chip border border-line px-1.5 py-px text-[11px] text-fg-2">Oculta</span>}
+                          </span>
+                          <IconButton label={`Subir ${name}`} onClick={() => move(i, i - 1)} disabled={i === 0}>
+                            <ArrowDown size={14} aria-hidden className="rotate-180" />
+                          </IconButton>
+                          <IconButton label={`Descer ${name}`} onClick={() => move(i, i + 1)} disabled={i === draft.pages.length - 1}>
+                            <ArrowDown size={14} aria-hidden />
+                          </IconButton>
+                          <IconButton
+                            label={hidden ? `Mostrar ${name}` : `Ocultar ${name}`}
+                            title={hidden ? "Mostrar no dashboard" : lastShown ? "O dashboard precisa de pelo menos uma página visível" : "Ocultar do dashboard"}
+                            pressed={hidden}
+                            onClick={() => setHidden(p, !hidden)}
+                            disabled={lastShown}
+                          >
+                            {hidden ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
+                          </IconButton>
+                        </div>
+                        {custom &&
+                          (renaming?.id === p ? (
+                            <form
+                              className="mt-2 flex items-center gap-1.5 pl-[51px]"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                confirmRename();
+                              }}
+                            >
+                              <input
+                                autoFocus
+                                aria-label={`Novo nome de ${name}`}
+                                value={renaming.name}
+                                maxLength={CUSTOM_PAGE_NAME_MAX}
+                                onChange={(e) => setRenaming({ id: p, name: e.target.value })}
+                                onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                                className="h-8 min-w-0 flex-1 rounded-control border border-line bg-card px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                              />
+                              <button type="submit" disabled={!cleanPageTitle(renaming.name)} className="h-8 shrink-0 rounded-control bg-accent px-2.5 text-[12.5px] font-semibold text-on-accent disabled:opacity-50">
+                                Ok
+                              </button>
+                              <button type="button" onClick={() => setRenaming(null)} className="h-8 shrink-0 rounded-control px-2 text-[12.5px] text-fg-2 hover:text-fg">
+                                Cancelar
+                              </button>
+                            </form>
+                          ) : (
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[51px] text-[12px] text-fg-2">
+                              <span>Página personalizada</span>
+                              <button type="button" onClick={() => setRenaming({ id: p, name })} className="inline-flex items-center gap-1 font-medium text-fg underline-offset-2 hover:underline">
+                                <Pencil size={11} aria-hidden /> Renomear
+                              </button>
+                              <button type="button" onClick={() => removePage(p)} className="inline-flex items-center gap-1 font-medium text-fg underline-offset-2 hover:text-error-fg hover:underline">
+                                <Trash2 size={11} aria-hidden /> Apagar
+                              </button>
+                            </div>
+                          ))}
+                      </li>
+                    );
+                  })}
                 </ol>
+                {shownPages.length === 0 && (
+                  <p role="alert" className="mt-2 text-[12.5px] text-error-fg">
+                    Deixe pelo menos uma página visível para salvar.
+                  </p>
+                )}
                 {pageChoices.some((o) => !draft.pages.includes(o.id)) && (
                   <div className="mt-4 space-y-1.5">
                     <h3 className="text-[13px] font-semibold">Adicionar página</h3>
@@ -381,6 +536,59 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                       ))}
                   </div>
                 )}
+
+                {/* página personalizada: em branco, com o nome que a pessoa der (Avançado e Personalizado) */}
+                <section className="mt-5 space-y-2 border-t border-line pt-4" aria-labelledby="h-pagina-personalizada" data-custom-pages={customOpen ? "open" : "locked"}>
+                  <h3 id="h-pagina-personalizada" className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+                    Página personalizada
+                    {customOpen ? (
+                      <span className="font-normal text-fg-2 tnum">
+                        {customCount} de {CUSTOM_PAGES_MAX}
+                      </span>
+                    ) : (
+                      <LockBadge label={availableIn(CUSTOM_PAGES_TIER)} />
+                    )}
+                  </h3>
+                  <p className="text-[12.5px] text-fg-2">Uma página em branco, com o nome que você der. Você escolhe os gráficos e os números que entram nela.</p>
+                  <form
+                    className="flex items-center gap-1.5"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (customOpen && !customFull) createPage();
+                    }}
+                  >
+                    <input
+                      aria-label="Nome da página personalizada"
+                      placeholder="Nome da página"
+                      value={newPage}
+                      maxLength={CUSTOM_PAGE_NAME_MAX}
+                      disabled={!customOpen || customFull || addingPage}
+                      onChange={(e) => setNewPage(e.target.value)}
+                      className="h-9 min-w-0 flex-1 rounded-control border border-line bg-bg px-2.5 text-[13.5px] outline-none placeholder:text-fg-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+                    />
+                    <button type="submit" disabled={!customOpen || customFull || addingPage || !cleanPageTitle(newPage)} className={`${btn.small} shrink-0 gap-1.5 px-3`}>
+                      {customOpen ? <Plus size={15} aria-hidden /> : <Lock size={14} aria-hidden />}
+                      {addingPage ? "Criando…" : "Criar página"}
+                    </button>
+                  </form>
+                  {pageError && (
+                    <p role="alert" className="text-[12.5px] text-error-fg">
+                      {pageError}
+                    </p>
+                  )}
+                  {customOpen ? (
+                    <p className="text-[12.5px] text-fg-2">
+                      {customFull
+                        ? `Este dashboard já tem ${CUSTOM_PAGES_MAX} páginas personalizadas.`
+                        : "A página é criada na hora e abre na prévia. Para montar, use o Personalizar e depois Adicionar gráfico."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="text-[12.5px] text-fg-2">Criar páginas personalizadas é do plano {TIER_LABEL[CUSTOM_PAGES_TIER]}. Ocultar páginas vale no seu plano.</p>
+                      <UnlockButton required={CUSTOM_PAGES_TIER} current={tier} feature="Página personalizada" />
+                    </div>
+                  )}
+                </section>
               </Panel>
             )}
 
@@ -543,9 +751,17 @@ function Panel({ title, text, children }: { title: string; text?: string; childr
   );
 }
 
-function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+function IconButton({ label, title, pressed, onClick, disabled, children }: { label: string; title?: string; /** Botão de liga e desliga (ocultar página). */ pressed?: boolean; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className="inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line disabled:opacity-30">
+    <button
+      type="button"
+      aria-label={label}
+      title={title}
+      aria-pressed={pressed}
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-30 ${pressed ? "bg-accent-soft text-fg" : ""}`}
+    >
       {children}
     </button>
   );

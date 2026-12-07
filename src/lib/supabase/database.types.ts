@@ -1109,6 +1109,8 @@ export type Database = {
           position: number
           config: Json
           created_at: string
+          hidden: boolean
+          title: string | null
         }
         Insert: {
           workspace_id: string
@@ -1117,6 +1119,8 @@ export type Database = {
           position: number
           config?: Json
           created_at?: string
+          hidden?: boolean
+          title?: string | null
         }
         Update: {
           workspace_id?: string
@@ -1125,6 +1129,8 @@ export type Database = {
           position?: number
           config?: Json
           created_at?: string
+          hidden?: boolean
+          title?: string | null
         }
         Relationships: [
           {
@@ -4595,6 +4601,8 @@ export type Database = {
         Args: {
           p_dashboard_id: string
           p_page_type_ids: string[]
+          p_hidden?: string[]
+          p_titles?: Json
         }
         Returns: undefined
       }

@@ -11,7 +11,7 @@ import { BadgeCheck, CalendarDays, CircleDollarSign, Handshake, Percent, Target,
 import { useMemo, useState } from "react";
 import { platformPart } from "@/features/metrics/compute";
 import { metric } from "@/features/metrics/definitions";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import { brlCompact } from "@/lib/format";
 import { Block, SkinBar, SkinChrome, SkinPage, DailyChart, dayDates, Gauge, LegendDots, Segmented, ShareRings, StageFunnel, StatBlock, themeVars, weekly, weekStarts, type DailySeries, type SkinPalette } from "./bklit-blocks";
 import { BulletBar, HeatGrid, MiniSpark, MoveTag } from "./extras";
@@ -51,6 +51,8 @@ const countOrShare = (v: number) => (Number.isInteger(v) ? int(v) : decimal(v, 1
 const TONE = { fg: P.fg, fg2: P.fg2, line: P.line, accent: P.accent, good: TEAL, bad: P.error };
 
 export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, pageCtx, cards: creativeCards }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   const [mode, setMode] = useState<"dia" | "semana">("dia");
   // o trilho do funil: a etapa escolhida (começa no lead)
   const [stagePick, setStagePick] = useState("lead");
@@ -323,7 +325,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
 
   // título: na primeira aba conta o resultado do período; nas outras, o nome da aba
   const headline = children ? (
-    PAGES[active].name
+    pageName(active)
   ) : (
     <>
       <span style={{ color: P.accent }}>
@@ -355,7 +357,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
                 aria-current={p === active ? "page" : undefined}
                 className={`relative py-1.5 text-[12.5px] font-medium transition-colors ${p === active ? "" : "text-fg-2 hover:text-fg"}`}
               >
-                {PAGES[p].name}
+                {pageName(p)}
                 {p === active && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full" style={{ background: P.accent }} aria-hidden />}
               </button>
             ))}

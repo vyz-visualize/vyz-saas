@@ -2,6 +2,7 @@
 // partir do perfil do negócio e das fontes conectadas.
 
 import type { Profile } from "@/features/metrics/definitions";
+import { CUSTOM_PAGE_IDS, CUSTOM_PAGE_NAME, CUSTOM_PAGES_TIER } from "./custom-pages";
 import type { BuildContext, PageDef, PageId, PageLayout } from "./types";
 
 const OVERVIEW: Record<Profile, (ctx: BuildContext) => PageLayout> = {
@@ -392,7 +393,14 @@ export const PAGES: Record<PageId, PageDef> = {
       widgets: [{ type: "table", source: "campaigns", span: 4, title: "Campanhas de pesquisa" }],
     }),
   },
+  // páginas personalizadas (Avançado): começam vazias; o nome e os blocos são de cada dashboard.
+  // Ficam fora da biblioteca: quem cria é o editor do dashboard (templates/custom-pages.ts).
+  ...(Object.fromEntries(CUSTOM_PAGE_IDS.map((id) => [id, customPage(id)])) as Record<(typeof CUSTOM_PAGE_IDS)[number], PageDef>),
 };
+
+function customPage(id: (typeof CUSTOM_PAGE_IDS)[number]): PageDef {
+  return { id, name: CUSTOM_PAGE_NAME, tier: CUSTOM_PAGES_TIER, description: "Uma página em branco, com o nome que você der, para montar com os seus gráficos.", build: () => ({ kpis: [], widgets: [] }) };
+}
 
 /** Páginas que aparecem na biblioteca do fluxo, por nível. */
 export const PAGE_LIBRARY: PageId[] = ["visao-geral", "por-plataforma", "campanhas", "funil", "criativos", "metas", "publico", "comparativo", "leads-crm", "produtos", "audio"];

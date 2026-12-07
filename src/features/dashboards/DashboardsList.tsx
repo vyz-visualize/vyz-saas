@@ -13,6 +13,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { ScaledPreview } from "@/components/ui/ScaledPreview";
 import { btn } from "@/components/ui/styles";
 import { PLATFORMS } from "@/features/accounts/platforms";
+import { isCustomPage } from "@/features/templates/custom-pages";
 import { dashboardTemplate } from "@/features/templates/dashboards";
 import { anyDashboardTemplate } from "@/features/templates/live";
 import { deleteDashboard, duplicateDashboard } from "@/server/dashboards/actions";
@@ -28,7 +29,8 @@ export function DashboardThumb({ d }: { d: Pick<DashboardListItem, "templateId" 
   const t = dashboardTemplate(d.templateId);
   if (!t) return null;
   const ds = datasetFor(d, 30);
-  const first = d.pages[0] ?? t.pages[0];
+  // página personalizada não tem desenho de exemplo: a miniatura usa a primeira página do modelo
+  const first = d.pages.find((p) => !isCustomPage(p)) ?? t.pages[0];
   // modelo com visual próprio: a miniatura é o próprio visual (a primeira aba dele), não os blocos padrão
   // a miniatura é só ilustração dentro do link (o nome do dashboard vem no texto do cartão)
   if (t.skin && first === t.pages[0]) {
@@ -43,7 +45,7 @@ export function DashboardThumb({ d }: { d: Pick<DashboardListItem, "templateId" 
   return (
     <ScaledPreview height={150} width={760}>
       <div inert aria-hidden className="tokens-brand bg-bg p-3 text-fg">
-        <PageView layout={pageLayout(t, d.pages[0] ?? t.pages[0])} ctx={makeContext(ds)} variant="compact" />
+        <PageView layout={pageLayout(t, first)} ctx={makeContext(ds)} variant="compact" />
       </div>
     </ScaledPreview>
   );

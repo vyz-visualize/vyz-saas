@@ -24,6 +24,8 @@ export const PLAN_TIPS = {
   platforms: `Plataforma é de onde vêm os números. Hoje funcionam ${availablePlatformsText()}. Nenhum plano limita plataforma, e a visão geral junta todas numa tela só.`,
   pages:
     "Cada dashboard é dividido em páginas, uma para cada assunto: visão geral, campanhas, público, criativos e outras. Os planos maiores liberam mais páginas, com análises mais detalhadas.",
+  customPages:
+    "Página personalizada é uma página em branco no dashboard, com o nome que você der. Você escolhe os gráficos e os números que entram nela. Ocultar uma página que você não usa vale em todos os planos.",
   creatives: `${CREATIVES} Na lista, você vê os números de cada um. Na galeria, vê também a imagem ou o vídeo. No comparativo, coloca anúncios lado a lado para saber qual rendeu mais.`,
   creativesList: `${CREATIVES} Neste plano eles aparecem em lista, com os números de cada um.`,
   creativesGallery: `${CREATIVES} Neste plano eles aparecem em galeria: você vê a imagem ou o vídeo de cada anúncio junto dos números dele.`,

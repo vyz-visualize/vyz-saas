@@ -11,7 +11,7 @@ import { breakEvenOf, GOAL_INVITE, hasGoal, hasMargin, MARGIN_INVITE } from "@/f
 import { CalendarDays, CircleDollarSign, Percent, ShoppingBag, Target, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { metric } from "@/features/metrics/definitions";
-import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
 import { brlCompact } from "@/lib/format";
 import { Block, SkinBar, SkinChrome, SkinPage, StatBlock, themeVars, type SkinPalette } from "./bklit-blocks";
 import { HeatGrid, MonthCloseChart } from "./extras";
@@ -61,6 +61,8 @@ const countOrShare = (v: number) => (Number.isInteger(v) ? int(v) : decimal(v, 1
 const TONE = { fg: P.fg, fg2: P.fg2, line: P.line, accent: P.accent, good: P.good, bad: P.error };
 
 export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, pageCtx, cards }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   // filtros desta análise: o dia da semana e o comparar (plataforma e campanha são os do dashboard)
   const [weekday, setWeekday] = useState<number | null>(null);
   const [compare, setCompare] = useState(true);
@@ -140,7 +142,7 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
                 className={`border-b-2 pb-3 text-[12.5px] font-medium transition-colors ${p === active ? "text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
                 style={p === active ? { borderColor: P.accent } : undefined}
               >
-                {PAGES[p].name}
+                {pageName(p)}
               </button>
             ))}
           </nav>

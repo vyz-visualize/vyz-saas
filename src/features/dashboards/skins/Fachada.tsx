@@ -50,6 +50,8 @@ import { metric, type MetricId } from "@/features/metrics/definitions";
 import { funnelRows, type FunnelRow } from "@/features/metrics/funnel";
 import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
 import { PAGES } from "@/features/templates/pages";
+import { usePageName } from "../page-names";
+import { isCustomPage } from "@/features/templates/custom-pages";
 import type { PageId } from "@/features/templates/types";
 import { brlCompact } from "@/lib/format";
 import { NO_COVER, type DashboardCover } from "../cover";
@@ -146,6 +148,8 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
 ];
 
 function Rail({ pages, active, onPage, sections }: { pages: PageId[]; active: PageId; onPage?: (p: PageId) => void; /** Na primeira aba: atalhos para as seções dela. */ sections?: { id: string; label: string; icon: LucideIcon }[] }) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   return (
     // no largo, a barra de ícones fica no meio da altura da tela (coluna fixa da altura da tela, centralizada)
     <div className="contents @[900px]:sticky @[900px]:top-0 @[900px]:z-20 @[900px]:flex @[900px]:h-[calc(100dvh-6rem)] @[900px]:w-10 @[900px]:shrink-0 @[900px]:items-center @[900px]:self-start">
@@ -176,7 +180,7 @@ function Rail({ pages, active, onPage, sections }: { pages: PageId[]; active: Pa
             type="button"
             onClick={() => onPage?.(p)}
             aria-current={on ? "page" : undefined}
-            aria-label={PAGES[p].name}
+            aria-label={pageName(p)}
             className={`group relative flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent @[900px]:w-10 @[900px]:justify-center @[900px]:px-0 ${
               on ? "bg-accent text-on-accent shadow-[0_8px_18px_-10px_var(--accent)]" : "border border-white/60 bg-white/[0.42] text-fg hover:bg-white/70"
             }`}
@@ -184,7 +188,7 @@ function Rail({ pages, active, onPage, sections }: { pages: PageId[]; active: Pa
             <Icon size={17} strokeWidth={1.8} aria-hidden />
             {/* no estreito, o nome ao lado do ícone; no largo, só ao apontar ou focar */}
             <span className="whitespace-nowrap @[900px]:pointer-events-none @[900px]:absolute @[900px]:left-[calc(100%+8px)] @[900px]:z-30 @[900px]:hidden @[900px]:rounded-full @[900px]:bg-[var(--fg)] @[900px]:px-2.5 @[900px]:py-1 @[900px]:text-[11.5px] @[900px]:text-[var(--bg)] @[900px]:group-hover:block @[900px]:group-focus-visible:block">
-              {PAGES[p].name}
+              {pageName(p)}
             </span>
           </button>
         );
@@ -497,6 +501,8 @@ function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnel
 // ---- o visual -------------------------------------------------------------------------
 
 export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, logo, cover, sheet, cards }: SkinProps) {
+  // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
+  const pageName = usePageName();
   const [dialog, setDialog] = useState<"capa" | "planilha" | null>(null);
   const hide = !!ctx.hideSpend;
   // com o Comparar desligado, as variações contra o período anterior saem
@@ -515,7 +521,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
   const go = (p: PageId) => (onPage && pages.includes(p) ? () => onPage(p) : undefined);
   const openOf = (...candidates: PageId[]) => {
     const p = candidates.find((c) => pages.includes(c));
-    return p ? { onOpen: go(p), openLabel: `Abrir ${PAGES[p].name}` } : {};
+    return p ? { onOpen: go(p), openLabel: `Abrir ${pageName(p)}` } : {};
   };
 
   // de onde vem o resultado: as origens da planilha do lançamento ou as plataformas de anúncio
@@ -778,10 +784,10 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
                       <p className="truncate text-[11px] font-medium tracking-[0.14em] text-fg-2 uppercase">
                         {client} · {name}
                       </p>
-                      <h2 className="mt-0.5 truncate text-[26px] leading-tight font-normal tracking-[-0.03em]">{PAGES[active].name}</h2>
+                      <h2 className="mt-0.5 truncate text-[26px] leading-tight font-normal tracking-[-0.03em]">{pageName(active)}</h2>
                     </div>
                   </div>
-                  {!(active === "criativos" && cards && cards.level !== "list") && <p className="hidden max-w-[46ch] text-right text-[12px] leading-snug text-fg-2 @[900px]:block">{PAGES[active].description}</p>}
+                  {!(active === "criativos" && cards && cards.level !== "list") && !isCustomPage(active) && <p className="hidden max-w-[46ch] text-right text-[12px] leading-snug text-fg-2 @[900px]:block">{PAGES[active].description}</p>}
                 </header>
                 {/* respiro dos cards de número e dos painéis nas abas padrão (só neste visual) */}
                 <style>{FACHADA_PAGE_CSS}</style>
