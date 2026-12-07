@@ -6,6 +6,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { PageId, PageLayout } from "@/features/templates/types";
+import { storedChartKind, type ChartKind } from "./chart-kind";
 import { alignGrid, compact, defaultGrid, firstFree, fixedGrid, hideBlock, insertBlocks, kindOf, limitsOf, normalizeGrid, place, sameGrid, type DashboardLayout, type LayoutItem, type PageGrid } from "./model";
 
 export type SaveLayout = (page: PageId, items: PageGrid | null) => Promise<{ ok: true } | { ok: false; error: { message: string } }>;
@@ -46,6 +47,16 @@ export function useDashboardLayout({ initial, pages, templateOf, accept, baseOf,
     /** A aba aceita este bloco (do modelo, do visual ou métrica de uma plataforma dela)? */
     accepts: (p: PageId, id: string) => accept(p)(id),
     change: (p: PageId, g: PageGrid) => update(p, () => g),
+    /** Troca o tipo do gráfico de um bloco (linha, barras, área). Linha é o padrão: sai da disposição. */
+    setChart: (p: PageId, id: string, kind: ChartKind) =>
+      update(p, (g) =>
+        g.map((i) => {
+          if (i.id !== id) return i;
+          const { chart: _old, ...rest } = i;
+          const stored = storedChartKind(kind);
+          return stored ? { ...rest, chart: stored } : rest;
+        }),
+      ),
     /** Ocultar (bloco do modelo) ou remover (bloco somado): o vizinho ocupa o espaço. Fica pelo menos um bloco. */
     hide: (p: PageId, id: string, kpiCount = 4) =>
       update(p, (g) => {

@@ -90,7 +90,7 @@ export function GridPage({
   layout.widgets.forEach((w, i) => {
     blocks[widgetId(i)] = {
       label: w.title ?? WIDGET_LABEL[w.type],
-      node: <Widget spec={w} ctx={ctx} delay={440 + i * 70} />,
+      node: <Widget spec={w} ctx={ctx} delay={440 + i * 70} chart={items.find((it) => it.id === widgetId(i))?.chart} />,
     };
   });
   for (const it of items) {
@@ -99,7 +99,7 @@ export function GridPage({
     if (custom) {
       const title = it.title ?? customTitle(custom, ctx.profile);
       const spec = custom.type === "trend" ? { ...custom, metrics: trendOptions(custom.metrics[0], isSalesProfile(ctx.profile)) } : custom;
-      blocks[it.id] = { label: title, node: <Widget spec={{ ...spec, title }} ctx={ctx} delay={440} /> };
+      blocks[it.id] = { label: title, node: <Widget spec={{ ...spec, title }} ctx={ctx} delay={440} chart={it.chart} /> };
       continue;
     }
     if (parseMetricCardId(it.id))

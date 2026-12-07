@@ -9,6 +9,7 @@ import { BreakdownWidget, SearchTermsWidget, VideoWidget } from "./Detail";
 import { RankWidget } from "./Rank";
 import { RankingWidget } from "./Ranking";
 import { TrendWidget } from "./Trend";
+import type { ChartKind } from "../layout/chart-kind";
 import { BUDGET_INVITE, breakEvenOf, GOAL_INVITE, hasBudget, hasGoal, hasMargin, MARGIN_INVITE } from "@/features/metrics/targets";
 import type { CSSProperties, ReactNode } from "react";
 import { BarList } from "@/components/charts/BarList";
@@ -322,7 +323,7 @@ function widgetUnfiltered(spec: WidgetSpec, f: DashFilters): (FilterDim | "days"
   return [];
 }
 
-export function Widget({ spec, ctx: shown, delay }: { spec: WidgetSpec; ctx: WidgetContext; delay: number }) {
+export function Widget({ spec, ctx: shown, delay, chart }: { spec: WidgetSpec; ctx: WidgetContext; delay: number; /** Tipo do gráfico escolhido no editor (blocos de série por dia). */ chart?: ChartKind }) {
   const filters = useDashFilters();
   const ctx = isFixed(spec) && shown.base ? shown.base : shown;
   const note = filters ? notFilteredText(widgetUnfiltered(spec, filters.filters)) : null;
@@ -342,14 +343,14 @@ export function Widget({ spec, ctx: shown, delay }: { spec: WidgetSpec; ctx: Wid
       const d = lineData(spec, ctx);
       return (
         <Card title={title} delay={delay} note={note} fill>
-          <LineChart height="fill" {...d} {...lineSelection(ctx, filters)} previous={ctx.showPrevious && prevRows(ctx).length === d.values.length ? series(prevRows(ctx), spec.metric) : undefined} markGoal={ctx.markGoal} />
+          <LineChart height="fill" kind={chart} {...d} {...lineSelection(ctx, filters)} previous={ctx.showPrevious && prevRows(ctx).length === d.values.length ? series(prevRows(ctx), spec.metric) : undefined} markGoal={ctx.markGoal} />
         </Card>
       );
     }
     case "trend":
       return (
         <Card delay={delay} note={note} fill>
-          <TrendWidget ctx={ctx} metrics={spec.metrics} title={title} />
+          <TrendWidget ctx={ctx} metrics={spec.metrics} title={title} kind={chart} />
         </Card>
       );
     case "breakdown":

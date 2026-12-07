@@ -2,10 +2,12 @@
 
 import { curveLinear, curveMonotoneX } from "d3-shape";
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Area } from "@/components/bklit/charts/area";
 import { useChart } from "@/components/bklit/charts/chart-context";
 import { ComposedChart } from "@/components/bklit/charts/composed-chart";
 import { Grid } from "@/components/bklit/charts/grid";
 import { Line } from "@/components/bklit/charts/line";
+import { SeriesBar } from "@/components/bklit/charts/series-bar";
 import { ChartTooltip } from "@/components/bklit/charts/tooltip";
 import { XAxis } from "@/components/bklit/charts/x-axis";
 import { YAxis } from "@/components/bklit/charts/y-axis";
@@ -43,6 +45,8 @@ type LineChartProps = {
   fontSize?: number;
   /** Legenda em cima (desligue quando ela vem de fora). */
   showLegend?: boolean;
+  /** Desenho da série: linha (padrão), barras por dia ou área. A média de 7 dias segue em linha por cima das barras. */
+  kind?: "line" | "bar" | "area";
   /** Trecho filtrado, em destaque. */
   selection?: IndexRange | null;
   /** Arrastar seleciona um trecho; clicar ou tocar, um dia; no teclado, Enter e Shift + setas. */
@@ -79,7 +83,7 @@ const num = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? 
 /** Sem altura = ocupa a do contêiner (medida). */
 type PlotProps = Omit<LineChartProps, "width" | "height" | "showLegend"> & { width?: number; height?: number };
 
-function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, summary, markGoal, ago, formatY, fontSize: fs = 11, width, height, selection, onSelectRange }: PlotProps) {
+function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, summary, markGoal, ago, formatY, fontSize: fs = 11, width, height, selection, onSelectRange, kind = "line" }: PlotProps) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const W = width ?? size?.width ?? 0;
   const H = height ?? Math.max(200, Math.floor(size?.height ?? 0));
@@ -92,7 +96,8 @@ function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, su
   const finite = (v: number[]) => v.filter(Number.isFinite);
   const settled = maturingDays ? values.slice(0, -maturingDays) : values;
   const all = [...finite(settled), ...finite(avg ?? []), ...finite(previous ?? []), ...(goal !== undefined ? [goal] : [])];
-  const rawMin = all.length ? Math.min(...all) : 0;
+  // barras partem do zero (a altura da barra é o valor do dia)
+  const rawMin = kind === "bar" ? 0 : all.length ? Math.min(...all) : 0;
   const rawMax = all.length ? Math.max(...all) : 1;
 
   const tagW = goalLabel ? textWidth(goalLabel, fs) + 14 : 0;
@@ -164,14 +169,25 @@ function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, su
       {...interactive}
     >
       {W > 0 && (
-        <ComposedChart data={data} margin={margin} aspectRatio="" style={{ height: H, touchAction: "pan-y" }} yDomains={yDomains} animationDuration={900}>
+        <ComposedChart data={data} margin={margin} aspectRatio="" style={{ height: H, touchAction: "pan-y" }} yDomains={yDomains} maxBarSize={28} animationDuration={900}>
           <Grid horizontal numTicksRows={Math.max(2, ticks.length - 1)} strokeDasharray="0" />
           {maturingDays > 0 && <MaturingBand days={maturingDays} count={n} />}
           {band && <SelectionBand from={band.from} to={band.to} count={n} />}
           {cursor != null && <CursorLine index={cursor} count={n} />}
           {previous && <Line dataKey="anterior" stroke="var(--muted)" strokeWidth={1} curve={curveLinear} fadeEdges={false} showHighlight={false} dashFromIndex={0} dashArray="2,3" />}
-          <Line dataKey="dia" stroke="var(--muted)" strokeWidth={1.3} curve={curveLinear} fadeEdges={false} showHighlight={false} />
-          {avg && <Line dataKey="media" stroke="var(--chart-line-primary)" strokeWidth={2.6} curve={curveMonotoneX} fadeEdges={false} />}
+          {kind === "bar" ? (
+            <SeriesBar dataKey="dia" fill={avg ? "var(--muted)" : "var(--chart-line-primary)"} radius={3} />
+          ) : kind === "area" && !avg ? (
+            <Area dataKey="dia" fill="var(--chart-line-primary)" fillOpacity={0.32} strokeWidth={2} curve={curveLinear} fadeEdges={false} showHighlight={false} />
+          ) : (
+            <Line dataKey="dia" stroke="var(--muted)" strokeWidth={1.3} curve={curveLinear} fadeEdges={false} showHighlight={false} />
+          )}
+          {avg &&
+            (kind === "area" ? (
+              <Area dataKey="media" fill="var(--chart-line-primary)" fillOpacity={0.32} strokeWidth={2.6} curve={curveMonotoneX} fadeEdges={false} />
+            ) : (
+              <Line dataKey="media" stroke="var(--chart-line-primary)" strokeWidth={2.6} curve={curveMonotoneX} fadeEdges={false} />
+            ))}
           {goal !== undefined && <GoalLine value={goal} label={goalLabel} labelWidth={tagW} fontSize={fs} mark={markGoal} />}
           {formatY && <YAxis formatValue={formatY} numTicks={ticks.length} />}
           <XAxis labels={labels} numTicks={xTicks} />

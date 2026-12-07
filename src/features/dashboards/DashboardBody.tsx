@@ -50,6 +50,7 @@ import { MetricNoticeBar } from "./MetricActions";
 import { MetricEditProvider } from "./metric-edit-context";
 import { CustomizeButton, EDITING_PAD, EDITING_PAD_COLLAPSED, MetricTray, useMetricEditorState, type EditorBlocks } from "./MetricEditor";
 import { pageRules } from "./layout/page-rules";
+import { blockSpec, chartKindsOf, storedChartKind } from "./layout/chart-kind";
 import { CUSTOM_BLOCKS_MAX, customSize, isCustomId } from "./layout/custom-blocks";
 import type { AskHost } from "./ask/AskBar";
 import type { AskLayoutAction } from "./ask/ai-plan";
@@ -230,7 +231,14 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
             const rows = rankRows(ds, b.entity, b.metric, { dir: b.dir, platform: b.platform, profile: t.profile });
             return rows ? rows.slice(0, 3).map((r) => ({ label: r.label, value: formatRank(r.value, b.metric, t.profile) })) : null;
           },
-          apply: (blocks) => grid.insert(active, blocks.map((b) => ({ id: b.id, title: b.title, ...customSize(b.spec) }))),
+          apply: (blocks) =>
+            grid.insert(
+              active,
+              blocks.map((b) => {
+                const chart = storedChartKind(b.chart);
+                return { id: b.id, title: b.title, ...customSize(b.spec), ...(chart ? { chart } : {}) };
+              }),
+            ),
           ai: askLayout
             ? async (text) => {
                 const res = await askLayout({
@@ -259,11 +267,15 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       ? {
           shown: readingOrder(onGrid)
             .filter((i) => i.id !== KPIS_ID)
-            .map((i) => ({ id: i.id, label: gridBlockLabel(i, knownBlocks, t.profile), w: i.w, added: kindOf(i.id) === "metric" || kindOf(i.id) === "custom" })),
+            .map((i) => {
+              const kinds = chartKindsOf(blockSpec(i.id, templateOf(active)));
+              return { id: i.id, label: gridBlockLabel(i, knownBlocks, t.profile), w: i.w, added: kindOf(i.id) === "metric" || kindOf(i.id) === "custom", ...(kinds.length > 1 ? { chart: { value: i.chart ?? ("line" as const), kinds } } : {}) };
+            }),
           hidden: knownBlocks.filter((b) => b.id !== KPIS_ID && !onGrid.some((i) => i.id === b.id)),
           kpiStrip: !knownBlocks.some((b) => b.id === KPIS_ID) ? "none" : onGrid.some((i) => i.id === KPIS_ID) ? "shown" : "hidden",
           hide: (id) => grid.hide(active, id, kpiN),
           show: (id) => grid.add(active, id, undefined, kpiN),
+          setChart: (id, kind) => grid.setChart(active, id, kind),
           canHide: onGrid.length > 1,
           platform: {
             count: platformCardCount(onGrid),

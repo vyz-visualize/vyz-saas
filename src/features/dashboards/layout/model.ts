@@ -4,6 +4,7 @@
 // painel, o servidor (validação) e os testes usam as mesmas.
 
 import type { PageId, PageLayout, WidgetSpec } from "@/features/templates/types";
+import { storedChartKind, type ChartKind } from "./chart-kind";
 import { cleanTitle, CUSTOM_BLOCKS_MAX, isCustomId } from "./custom-blocks";
 
 export const COLS = 12;
@@ -18,7 +19,7 @@ export const METRIC_CARDS_MAX = 12;
 /** Altura (linhas) da fileira de cards de KPI: uma fileira só, qualquer que seja a quantidade. */
 export const KPI_ROWS = 4;
 
-export type LayoutItem = { id: string; x: number; y: number; w: number; h: number; /** Nome que a pessoa deu ao bloco pedido (só blocos c:). */ title?: string };
+export type LayoutItem = { id: string; x: number; y: number; w: number; h: number; /** Nome que a pessoa deu ao bloco pedido (só blocos c:). */ title?: string; /** Tipo do gráfico, quando não é o padrão do bloco (chart-kind.ts). */ chart?: Exclude<ChartKind, "line"> };
 export type PageGrid = LayoutItem[];
 /** O que o banco guarda (dashboards.layout): só as abas mexidas. */
 export type DashboardLayout = Partial<Record<PageId, PageGrid>>;
@@ -335,7 +336,9 @@ export function fixedGrid(base: PageGrid, items: PageGrid, kpiCount = 4): PageGr
   let out = base;
   for (const b of base) if (!on.has(b.id)) out = hideBlock(out, b.id, kpiCount);
   const added = items.filter((i) => !base.some((b) => b.id === i.id) && (kindOf(i.id) === "metric" || kindOf(i.id) === "custom"));
-  return withAddedBlocks(out, added);
+  // o tipo do gráfico não é lugar nem tamanho: vale em qualquer plano, também nos blocos do modelo
+  const chartOf = new Map(items.map((i) => [i.id, i.chart]));
+  return withAddedBlocks(out, added).map((i) => (chartOf.get(i.id) ? { ...i, chart: chartOf.get(i.id) } : i));
 }
 
 /** A largura do bloco em palavras (o Personalizar mostra isto, não colunas). */
@@ -520,13 +523,14 @@ export function normalizeGrid(raw: unknown, allowed: (id: string) => boolean, kp
   let custom = 0;
   for (const r of raw.slice(0, 60)) {
     if (!r || typeof r !== "object") continue;
-    const { id, x, y, w, h, title } = r as Record<string, unknown>;
+    const { id, x, y, w, h, title, chart } = r as Record<string, unknown>;
     if (typeof id !== "string" || seen.has(id) || !allowed(id) || ![x, y, w, h].every(isInt)) continue;
     if (kindOf(id) === "metric" && ++metrics > METRIC_CARDS_MAX) continue;
     if (kindOf(id) === "custom" && ++custom > CUSTOM_BLOCKS_MAX) continue;
     seen.add(id);
     const name = kindOf(id) === "custom" ? cleanTitle(title) : undefined;
-    items.push(fitLimits({ id, x: x as number, y: Math.min(y as number, 400), w: w as number, h: h as number, ...(name ? { title: name } : {}) }, limitsOf(id, kpiCount)));
+    const kind = storedChartKind(chart);
+    items.push(fitLimits({ id, x: x as number, y: Math.min(y as number, 400), w: w as number, h: h as number, ...(name ? { title: name } : {}), ...(kind ? { chart: kind } : {}) }, limitsOf(id, kpiCount)));
   }
   // sem sobreposição: cada um desce até achar lugar, na ordem guardada
   const placed: LayoutItem[] = [];
@@ -550,7 +554,7 @@ export function parseLayout(raw: unknown): DashboardLayout {
 /** Igual ao padrão? (aí não precisa guardar). */
 export function sameGrid(a: PageGrid, b: PageGrid): boolean {
   if (a.length !== b.length) return false;
-  const key = (i: LayoutItem) => `${i.id}:${i.x}:${i.y}:${i.w}:${i.h}:${i.title ?? ""}`;
+  const key = (i: LayoutItem) => `${i.id}:${i.x}:${i.y}:${i.w}:${i.h}:${i.title ?? ""}:${i.chart ?? ""}`;
   const sa = new Set(a.map(key));
   return b.every((i) => sa.has(key(i)));
 }
