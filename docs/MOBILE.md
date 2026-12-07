@@ -1,6 +1,6 @@
 # VYZ · App nativo (iOS e Android)
 
-Versão atual: **1.0.0, build 14** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
+Versão atual: **1.0.0, build 15** (`apps/mobile/app.json`: `version`, `ios.buildNumber`, `android.versionCode`).
 
 ## Arquitetura
 
