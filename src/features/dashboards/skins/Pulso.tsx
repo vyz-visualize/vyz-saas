@@ -100,7 +100,7 @@ function Card({ title, note, children, ...data }: { title: string; note?: React.
   return (
     <section className="flex min-w-0 flex-col rounded-[22px] border p-4" style={{ background: C.card, borderColor: C.line }} {...data}>
       <header className="flex shrink-0 items-baseline justify-between gap-2">
-        <h3 className="text-[14.5px] font-bold">{title}</h3>
+        <h3 className="text-[16px] font-bold tracking-tight">{title}</h3>
         {note && <span className="truncate text-[11px]" style={{ color: C.fg2 }}>{note}</span>}
       </header>
       <div className="mt-3 flex min-h-0 flex-1 flex-col">{children}</div>
@@ -332,7 +332,7 @@ export function PulsoSkin({
                   "s-visao": (
                     <section className="relative min-w-0 overflow-hidden rounded-[24px] text-white shadow-[0_18px_50px_rgba(84,52,212,.35)]" style={{ background: C.purple }}>
                       <div className="flex items-center justify-between px-5 pt-5">
-                        <h3 className="text-[15px] font-semibold">Visão geral</h3>
+                        <h3 className="text-[17px] font-bold tracking-tight">Visão geral</h3>
                         <button
                           type="button"
                           onClick={() => setMode(mode === "dia" ? "semana" : "dia")}
