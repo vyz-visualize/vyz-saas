@@ -7,6 +7,8 @@
 
 import { Check, CirclePlay, Clock, Filter, GitCompareArrows, Info, LineChart, ListOrdered, LoaderCircle, MapPin, Search, Sparkles, Table2, Target, Users, X, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { chartKindsOf, type ChartKind } from "../layout/chart-kind";
+import { ChartKindPicker } from "../layout/ChartKindPicker";
 import type { CustomSpec } from "../layout/custom-blocks";
 import { planLayout, type LayoutPlan, type PlanContext, type PlannedBlock } from "./planner";
 
@@ -19,7 +21,7 @@ export type AskHost = {
   /** As primeiras linhas do bloco, com os números deste dashboard (prévia antes de aplicar). */
   preview?: (spec: CustomSpec) => { label: string; value: string }[] | null;
   /** Põe os blocos na aba; devolve os ids que entraram. */
-  apply: (blocks: { id: string; title: string; spec: CustomSpec }[]) => string[];
+  apply: (blocks: { id: string; title: string; spec: CustomSpec; /** Tipo do gráfico escolhido no pedido (blocos de série por dia). */ chart?: ChartKind }[]) => string[];
   /** Leitura do pedido com IA (Claude, no servidor). null ou erro: vale a leitura local. */
   ai?: (text: string) => Promise<LayoutPlan | null>;
 };
@@ -39,6 +41,8 @@ export function useAsk(host: AskHost | undefined, kpi: KpiOps, onApplied?: () =>
   const [state, setState] = useState<{ plan: LayoutPlan; page: string } | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [names, setNames] = useState<Record<string, string>>({});
+  /** Tipo do gráfico escolhido para cada bloco do pedido (sem escolha: linha). */
+  const [kinds, setKinds] = useState<Record<string, ChartKind>>({});
   const [done, setDone] = useState<string | null>(null);
   /** Pedido sendo lido pela IA (a resposta leva alguns segundos). */
   const [pending, setPending] = useState<{ text: string; page: string } | null>(null);
@@ -56,6 +60,7 @@ export function useAsk(host: AskHost | undefined, kpi: KpiOps, onApplied?: () =>
     setText(t);
     setOff(new Set());
     setNames({});
+    setKinds({});
     setDone(null);
     let plan: LayoutPlan | null = null;
     if (host.ai) {
@@ -93,7 +98,7 @@ export function useAsk(host: AskHost | undefined, kpi: KpiOps, onApplied?: () =>
 
   const apply = () => {
     if (!host || !plan) return;
-    const ids = host.apply(chosen.map((b) => ({ id: b.id, title: names[b.id]?.trim() || b.title, spec: b.spec })));
+    const ids = host.apply(chosen.map((b) => ({ id: b.id, title: names[b.id]?.trim() || b.title, spec: b.spec, chart: kinds[b.id] })));
     for (const k of cards) kpi.add(k);
     const n = ids.length;
     setDone(
@@ -116,7 +121,7 @@ export function useAsk(host: AskHost | undefined, kpi: KpiOps, onApplied?: () =>
       );
   };
 
-  return { host, text, setText, plan, reading, run, clear, off, toggle, names, setNames, chosen, cards, apply, done, inputRef, kpi };
+  return { host, text, setText, plan, reading, run, clear, off, toggle, names, setNames, kinds, setKinds, chosen, cards, apply, done, inputRef, kpi };
 }
 
 export type AskState = ReturnType<typeof useAsk>;
@@ -182,7 +187,7 @@ const iconOf = (b: PlannedBlock) => (b.spec.type === "breakdown" && b.spec.dimen
 
 /** O que o pedido montou (no lugar da lista de métricas, até aplicar ou fechar). */
 export function AskPlan({ ask }: { ask: AskState }) {
-  const { host, plan, reading, off, toggle, names, setNames, chosen, cards, apply, clear, run, kpi } = ask;
+  const { host, plan, reading, off, toggle, names, setNames, kinds, setKinds, chosen, cards, apply, clear, run, kpi } = ask;
   if (!host) return null;
   if (reading) return <AskReading text={reading} onCancel={clear} />;
   if (!plan) return null;
@@ -229,6 +234,12 @@ export function AskPlan({ ask }: { ask: AskState }) {
                     </div>
                     <Icon size={15} aria-hidden className="mt-px shrink-0 text-fg-2" />
                   </div>
+                  {chartKindsOf(b.spec).length > 1 && (
+                    <div className="flex items-center gap-2 border-t border-line/60 pt-1.5">
+                      <span className="text-[11px] text-fg-2">Tipo do gráfico</span>
+                      <ChartKindPicker kinds={chartKindsOf(b.spec)} value={kinds[b.id] ?? "line"} onChange={(k) => setKinds((s) => ({ ...s, [b.id]: k }))} labels what={names[b.id] ?? b.title} />
+                    </div>
+                  )}
                   {rows && rows.length > 0 && (
                     <ol className="space-y-0.5 border-t border-line/60 pt-1.5">
                       {rows.map((r, i) => (

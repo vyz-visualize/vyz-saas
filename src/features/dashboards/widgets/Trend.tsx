@@ -7,7 +7,7 @@
 // numa faixa "em maturação" (as conversões ainda chegam). Passar o mouse mostra o dia inteiro.
 
 import { Check, ChevronDown } from "lucide-react";
-import { useState, type PointerEvent } from "react";
+import { useId, useState, type PointerEvent } from "react";
 import { useElementSize } from "@/components/charts/useSize";
 import { niceStep } from "@/components/charts/axis";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/Menu";
@@ -18,6 +18,7 @@ import type { DayRow } from "@/features/metrics/source";
 import { sampleRowDate } from "@/features/metrics/filter-dataset";
 import { brl, brlCompact, decimal, int, pct } from "@/lib/format";
 import { hasGoal } from "@/features/metrics/targets";
+import type { ChartKind } from "../layout/chart-kind";
 import { isSampleSpendDerived } from "../metric-prefs";
 import { platformColor, type WidgetContext } from "./Widgets";
 
@@ -79,12 +80,13 @@ type Series = { id: string; label: string; color: string; daily: number[]; avg: 
 const MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]}`;
 
-export function TrendWidget({ ctx, metrics, title }: { ctx: WidgetContext; metrics: readonly MetricId[]; title?: string }) {
+export function TrendWidget({ ctx, metrics, title, kind = "line" }: { ctx: WidgetContext; metrics: readonly MetricId[]; title?: string; /** Linha (padrão), barras ou área: a escolha do editor. */ kind?: ChartKind }) {
   const options = metrics.filter((m) => !(ctx.hideSpend && isSampleSpendDerived(m)));
   const [picked, setPicked] = useState<MetricId>(options[0] ?? "conversions");
   const id = options.includes(picked) ? picked : (options[0] ?? "conversions");
   const def = metric(id, ctx.profile);
-  const cost = COST.has(id);
+  // custos em linha ou área: a média móvel de 7 dias; em barras, o valor de cada dia (barra de média não se lê)
+  const cost = COST.has(id) && kind !== "bar";
   const [showDaily, setShowDaily] = useState(false);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const rows = ctx.chart?.current ?? ctx.ds.current;
@@ -170,14 +172,16 @@ export function TrendWidget({ ctx, metrics, title }: { ctx: WidgetContext; metri
           <span className="size-2 rounded-[2px] bg-fg-2/25" aria-hidden /> em maturação
         </span>
       </div>
-      <Plot series={shown} cost={cost} showDaily={!cost || showDaily} dates={dates} goal={goal} format={(v) => formatValue(v, def.format)} axis={axisFmt(def.format)} label={def.label} />
+      <Plot kind={kind} series={shown} cost={cost} showDaily={!cost || showDaily} dates={dates} goal={goal} format={(v) => formatValue(v, def.format)} axis={axisFmt(def.format)} label={def.label} />
     </div>
   );
 }
 
-function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { series: Series[]; cost: boolean; showDaily: boolean; dates: string[]; goal?: number; format: (v: number) => string; axis: (v: number) => string; label: string }) {
+function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label }: { kind: ChartKind; series: Series[]; cost: boolean; showDaily: boolean; dates: string[]; goal?: number; format: (v: number) => string; axis: (v: number) => string; label: string }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const bars = kind === "bar";
   const W = size?.width ?? 0;
   const H = Math.max(110, size?.height ?? 0);
   const n = dates.length;
@@ -189,7 +193,8 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
   const rawMax = pool.length ? Math.max(...pool) : 1;
   const rawMin = pool.length ? Math.min(...pool) : 0;
   // custo e taxas: o eixo começa perto do menor valor (as linhas não ficam achatadas no meio); volume começa no zero
-  const from = cost || rawMin > rawMax * 0.5 ? rawMin * 0.85 : 0;
+  // barras sempre partem do zero (a altura da barra é o valor)
+  const from = !bars && (cost || rawMin > rawMax * 0.5) ? rawMin * 0.85 : 0;
   const step = niceStep(rawMax - from || 1, Math.max(2, Math.min(5, Math.floor(H / 44))));
   const lo = Math.max(0, Math.floor(from / step) * step);
   const hi = Math.ceil((rawMax * 1.04) / step) * step || 1;
@@ -200,7 +205,12 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
   const bottom = 20;
   const pw = Math.max(10, W - left - right);
   const ph = Math.max(10, H - top - bottom);
-  const x = (i: number) => left + (n > 1 ? (i / (n - 1)) * pw : pw / 2);
+  // linha e área: um ponto por dia, de ponta a ponta; barras: uma faixa por dia, com as séries lado a lado
+  const slot = pw / Math.max(1, n);
+  const x = (i: number) => (bars ? left + (i + 0.5) * slot : left + (n > 1 ? (i / (n - 1)) * pw : pw / 2));
+  const group = Math.max(1, slot * (slot > 8 ? 0.72 : 0.9));
+  const barW = group / Math.max(1, series.length);
+  const colorOf = (s: Series) => (s.total && series.length > 1 ? "var(--fg)" : s.total ? "var(--accent)" : s.color);
   const y = (v: number) => top + ph - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * ph;
   const path = (v: number[]) => {
     let d = "";
@@ -216,14 +226,15 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
     return d;
   };
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
-  const matX = x(Math.max(0, n - MATURING)) - (n > 1 ? pw / (n - 1) / 2 : 0);
+  const matX = bars ? left + Math.max(0, n - MATURING) * slot : x(Math.max(0, n - MATURING)) - (n > 1 ? pw / (n - 1) / 2 : 0);
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.round(((e.clientX - r.left - left) / pw) * (n - 1));
+    const i = bars ? Math.floor((e.clientX - r.left - left) / slot) : Math.round(((e.clientX - r.left - left) / pw) * (n - 1));
     setHover(i >= 0 && i < n ? i : null);
   };
   const single = series.length === 1;
-  const summary = `${label} por dia${cost ? ", média móvel de 7 dias" : ""}: ${series.map((s) => `${s.label} ${format(main(s).filter(Number.isFinite).at(-1) ?? NaN)}`).join(", ")}.`;
+  const fillId = (k: number) => `trend-fill-${uid}-${k}`;
+  const summary = `${label} por dia${bars ? ", em barras" : ""}${cost ? ", média móvel de 7 dias" : ""}: ${series.map((s) => `${s.label} ${format(main(s).filter(Number.isFinite).at(-1) ?? NaN)}`).join(", ")}.`;
 
   return (
     <div ref={ref} role="img" aria-label={summary} data-chart-theme className="relative min-h-[110px] flex-1 select-none" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
@@ -231,8 +242,8 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
         <svg width={W} height={H} className="absolute inset-0 overflow-visible" aria-hidden>
           <defs>
             {series.map((s, k) => (
-              <linearGradient key={s.id} id={`trend-fill-${k}`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={s.total ? "var(--accent)" : s.color} stopOpacity={0.22} />
+              <linearGradient key={s.id} id={fillId(k)} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={s.total ? "var(--accent)" : s.color} stopOpacity={kind === "area" ? (single ? 0.42 : 0.3) : 0.22} />
                 <stop offset="100%" stopColor={s.total ? "var(--accent)" : s.color} stopOpacity={0} />
               </linearGradient>
             ))}
@@ -248,22 +259,33 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
           {/* dias em maturação */}
           <rect x={matX} y={top} width={Math.max(0, left + pw - matX)} height={ph} fill="var(--fg-2)" opacity={0.08} rx={4} />
           {goal !== undefined && <line x1={left} x2={left + pw} y1={y(goal)} y2={y(goal)} stroke="var(--fg-2)" strokeDasharray="5 4" strokeWidth={1.2} />}
-          {/* uma série: área suave embaixo da linha */}
-          {single && (() => {
-            const v = main(series[0]);
-            const first = v.findIndex(Number.isFinite);
-            const lastI = v.length - 1 - [...v].reverse().findIndex(Number.isFinite);
-            if (first < 0) return null;
-            return <path d={`${path(v)}L${x(lastI)},${top + ph}L${x(first)},${top + ph}Z`} fill="url(#trend-fill-0)" />;
-          })()}
+          {/* área embaixo da linha: sempre com uma série só; com várias, quando o tipo escolhido é área */}
+          {!bars &&
+            (single || kind === "area") &&
+            series.map((s, k) => {
+              const v = main(s);
+              const first = v.findIndex(Number.isFinite);
+              const lastI = v.length - 1 - [...v].reverse().findIndex(Number.isFinite);
+              if (first < 0) return null;
+              return <path key={s.id} d={`${path(v)}L${x(lastI)},${top + ph}L${x(first)},${top + ph}Z`} fill={`url(#${fillId(k)})`} />;
+            })}
+          {bars &&
+            series.map((s, k) =>
+              main(s).map((v, i) => {
+                if (!Number.isFinite(v)) return null;
+                const h = Math.max(1, top + ph - y(v));
+                return <rect key={`${s.id}-${i}`} data-trend-bar x={x(i) - group / 2 + k * barW} y={top + ph - h} width={Math.max(1, barW - (barW > 4 ? 1 : 0))} height={h} rx={Math.min(3, barW / 2)} fill={colorOf(s)} opacity={hover == null || hover === i ? (s.total && !single ? 0.8 : 0.92) : 0.4} />;
+              }),
+            )}
           {showDaily &&
             cost &&
             series.map((s) =>
               s.daily.map((v, i) => (Number.isFinite(v) ? <circle key={`${s.id}-${i}`} cx={x(i)} cy={y(v)} r={1.8} fill={s.total ? "var(--fg-2)" : s.color} opacity={0.45} /> : null)),
             )}
-          {series.map((s) => (
+          {!bars &&
+            series.map((s) => (
             <path key={s.id} d={path(main(s))} fill="none" stroke={s.total && !single ? "var(--fg)" : s.total ? "var(--accent)" : s.color} strokeWidth={s.total ? 2.4 : 2} strokeDasharray={s.total && !single ? "0" : undefined} strokeLinejoin="round" strokeLinecap="round" opacity={s.total && !single ? 0.85 : 1} />
-          ))}
+            ))}
           {dates.map((dt, i) =>
             i % labelEvery === (n - 1) % labelEvery ? (
               <text key={i} x={x(i)} y={H - 4} textAnchor={i === n - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize={10.5} fill="var(--fg-2)">
@@ -273,8 +295,8 @@ function Plot({ series, cost, showDaily, dates, goal, format, axis, label }: { s
           )}
           {hover != null && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={top} y2={top + ph} stroke="var(--fg-2)" strokeOpacity={0.6} strokeDasharray="3 3" />
-              {series.map((s) => {
+              {!bars && <line x1={x(hover)} x2={x(hover)} y1={top} y2={top + ph} stroke="var(--fg-2)" strokeOpacity={0.6} strokeDasharray="3 3" />}
+              {!bars && series.map((s) => {
                 const v = main(s)[hover];
                 return Number.isFinite(v) ? <circle key={s.id} cx={x(hover)} cy={y(v)} r={3.5} fill="var(--card)" stroke={s.total && !single ? "var(--fg)" : s.total ? "var(--accent)" : s.color} strokeWidth={2} /> : null;
               })}

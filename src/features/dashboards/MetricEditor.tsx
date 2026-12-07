@@ -13,6 +13,8 @@ import { TrendSpark } from "@/components/charts/TrendSpark";
 import { Modal } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { AskInput, AskPlan, useAsk, type AskHost, type AskState } from "./ask/AskBar";
+import type { ChartKind } from "./layout/chart-kind";
+import { ChartKindPicker } from "./layout/ChartKindPicker";
 import { KPIS_ID, kindOf, widthLabel } from "./layout/model";
 import { DRAG_TYPE, markLeaveGuardSettling, type MetricEditor } from "./metric-edit-context";
 import { flipChange } from "./metric-flip";
@@ -123,7 +125,7 @@ type Metrics = ReturnType<typeof useMetricPrefsState>;
 export type MetricValue = { text: string; spark?: readonly (number | null)[] };
 
 /** Um bloco da aba no painel: o nome, a largura e se foi somado pela pessoa (sai de vez) ou é do modelo (fica oculto). */
-export type BlockRow = { id: string; label: string; w: number; added: boolean };
+export type BlockRow = { id: string; label: string; w: number; added: boolean; /** Tipo do gráfico e os que o bloco aceita (só blocos de série por dia). */ chart?: { value: ChartKind; kinds: readonly ChartKind[] } };
 
 /** Os gráficos e tabelas da aba aberta (só nas abas com grade). */
 export type EditorBlocks = {
@@ -135,6 +137,8 @@ export type EditorBlocks = {
   kpiStrip: "shown" | "hidden" | "none";
   hide: (id: string) => void;
   show: (id: string) => void;
+  /** Troca o tipo do gráfico de um bloco (linha, barras, área). */
+  setChart?: (id: string, kind: ChartKind) => void;
   /** A aba precisa de pelo menos um bloco. */
   canHide: boolean;
   /** Cards por plataforma: a lista para somar e quantos a aba já tem. */
@@ -663,7 +667,8 @@ function HomeView({ state, ask }: { state: EditorState; ask: AskState }) {
           )}
           <ul className="flex flex-col gap-0.5" aria-label="Na aba">
             {blocks.shown.map((b) => (
-              <BlockLine key={b.id} id={b.id} label={b.label} meta={widthLabel(b.w)} state={state}>
+              <BlockLine key={b.id} id={b.id} label={b.label} meta={b.chart && blocks.setChart ? undefined : widthLabel(b.w)} state={state}>
+                {b.chart && blocks.setChart && <ChartKindPicker kinds={b.chart.kinds} value={b.chart.value} onChange={(k) => blocks.setChart?.(b.id, k)} what={b.label} />}
                 <button type="button" disabled={!blocks.canHide} onClick={() => blocks.hide(b.id)} aria-label={`${b.added ? "Remover" : "Ocultar"} ${b.label}`} title={blocks.canHide ? (b.added ? "Tirar da aba" : "Ocultar (volta por aqui)") : "A aba precisa de pelo menos um bloco"} className={ROW_OFF}>
                   {b.added ? <X size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />} {b.added ? "Remover" : "Ocultar"}
                 </button>
