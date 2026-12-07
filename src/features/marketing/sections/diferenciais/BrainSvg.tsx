@@ -6,7 +6,7 @@
 // Movimento só com SMIL (animateMotion e animate): sem JS por quadro, e o PlayWhenVisible pausa
 // fora da tela. Parado ("reduzir movimento" ou aparelho fraco): os pulsos ficam no meio do caminho.
 
-import { siGoogleads, siGoogleanalytics, siInstagram, siMeta } from "simple-icons";
+import { BrandGlyph } from "@/components/brand/PlatformIcon";
 import { BRAIN, type Region } from "./brain-model";
 
 const REGIONS: Region[] = [0, 1, 2];
@@ -39,12 +39,12 @@ const TWINKLE = BRAIN.nodes.map((_, i) => i).filter((i) => i % 7 === 3);
 
 function Logo({ k, y }: { k: number; y: number }) {
   // só as plataformas que já funcionam (AVAILABLE_PLATFORMS)
-  const icon = [siMeta, siGoogleads, siGoogleanalytics, siInstagram][k];
+  const id = (["meta", "google", "ga4", "instagram"] as const)[k];
   return (
     <g>
       <circle cx={LOGO_X} cy={y} r={15} fill="#fff" />
       <svg x={LOGO_X - 9} y={y - 9} width={18} height={18} viewBox="0 0 24 24">
-        <path d={icon.path} fill={`#${icon.hex}`} />
+        <BrandGlyph id={id} />
       </svg>
     </g>
   );
