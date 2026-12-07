@@ -7,7 +7,7 @@
 
 import { ContactRound } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { siGoogleads, siGoogleanalytics, siMeta, type SimpleIcon } from "simple-icons";
+import { BrandGlyph } from "@/components/brand/PlatformIcon";
 import { ScaledPreview } from "@/components/ui/ScaledPreview";
 import { TemplatePreview, TemplateThumb } from "@/features/dashboards/TemplatePreview";
 import type { ProviderId } from "@/features/integrations/providers";
@@ -51,10 +51,10 @@ function ClientCard({ client, segment, compact = false }: { client: string; segm
   );
 }
 
-// Logos no hub: a marca oficial de cada plataforma (simple-icons, CC0), na cor da marca, sobre
+// Logos no hub: a marca de cada plataforma, nas cores dela (BrandGlyph, o mesmo do painel), sobre
 // fundo branco e com respiro em volta (nada esticado, recolorido nem com efeito). O CRM é
 // genérico (RD Station e HubSpot): ícone neutro, sem logo de uma marca só.
-const HUB_LOGO: Partial<Record<string, SimpleIcon>> = { meta: siMeta, google: siGoogleads, ga4: siGoogleanalytics };
+const HUB_LOGO: readonly string[] = ["meta", "google", "ga4"];
 
 function Hub({ connected, justConnected, compact = false }: { connected: readonly ProviderId[]; justConnected: ProviderId | null; compact?: boolean }) {
   const nodes = [
@@ -86,7 +86,7 @@ function Hub({ connected, justConnected, compact = false }: { connected: readonl
       {nodes.map((n) => {
         const on = connected.includes(n.id as ProviderId);
         const fresh = justConnected === n.id;
-        const logo = HUB_LOGO[n.id];
+        const logo = HUB_LOGO.includes(n.id);
         const LOGO = 26;
         return (
           <g key={n.label} data-node={n.id} data-on={on || undefined}>
@@ -95,7 +95,7 @@ function Hub({ connected, justConnected, compact = false }: { connected: readonl
             <g opacity={on || !n.extra ? 1 : 0.75}>
               {logo ? (
                 <svg x={n.x - LOGO / 2} y={n.y - LOGO / 2} width={LOGO} height={LOGO} viewBox="0 0 24 24" data-logo={n.id}>
-                  <path d={logo.path} fill={`#${logo.hex}`} />
+                  <BrandGlyph id={n.id} />
                 </svg>
               ) : (
                 <ContactRound x={n.x - 12} y={n.y - 12} width={24} height={24} color="#4b5563" strokeWidth={2} data-logo={n.id} />
