@@ -11,7 +11,7 @@ import { API_AD_PLATFORMS, IMPORT_PLATFORMS, isGenericAdPlatform } from "@/featu
 import { CRM_PLATFORMS } from "@/features/sync/crm";
 import type { DashboardCategory, DashboardTemplate, PageId, PageLayout, SkinId } from "../types";
 
-export type VisualId = "vyz" | "lavanda" | "pulso" | "noturno" | "areia" | "fachada";
+export type VisualId = "vyz" | "lavanda" | "pulso" | "noturno" | "areia" | "fachada" | "astro";
 export type Visual = {
   id: VisualId;
   name: string;
