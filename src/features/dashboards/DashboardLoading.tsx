@@ -81,8 +81,8 @@ function BlockHead({ wide = false }: { wide?: boolean }) {
   );
 }
 
-/** O gráfico grande: as linhas se desenham por trás do aviso com a barra de progresso. */
-function ChartBlock({ pct, step }: { pct: number; step: string }) {
+/** O gráfico grande: as linhas se desenham ao fundo. */
+function ChartBlock() {
   return (
     <div className="relative flex min-h-0 flex-col rounded-card border border-line/70 bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -123,19 +123,6 @@ function ChartBlock({ pct, step }: { pct: number; step: string }) {
             strokeLinejoin="round"
           />
         </svg>
-        <div className="absolute inset-0 flex items-center justify-center p-3">
-          <div className="w-full max-w-[320px] rounded-[18px] border border-line/80 bg-[color-mix(in_srgb,var(--card)_88%,transparent)] px-5 py-4 text-center shadow-[0_18px_44px_-26px_rgb(0_0_0/0.55)] backdrop-blur-md">
-            <p className="text-[13.5px] font-medium text-fg" aria-live="polite">
-              {step}…
-            </p>
-            <div className="mt-3 flex items-center gap-2.5">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Carregando o dashboard" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-                <div className="sk-bar h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
-              </div>
-              <span className="w-9 text-right text-[12px] text-fg-2 tabular-nums">{Math.round(pct)}%</span>
-            </div>
-          </div>
-        </div>
       </div>
       <div className="mt-3 flex justify-between">
         {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -188,7 +175,7 @@ export function DashboardLoading() {
   const pct = useProgress();
   const step = STEPS[Math.min(STEPS.length - 1, Math.floor((pct / CEILING) * STEPS.length))];
   return (
-    <div className="sk-root space-y-3" role="status" aria-busy="true" aria-label="Carregando o dashboard">
+    <div className="sk-root relative space-y-3" role="status" aria-busy="true" aria-label="Carregando o dashboard">
       {/* a barra do topo: marca, nome, período e as abas */}
       <div className="rounded-[20px] border border-line/80 bg-[color-mix(in_srgb,var(--card)_80%,transparent)] px-3 py-2.5">
         <div className="flex items-center gap-3">
@@ -214,9 +201,24 @@ export function DashboardLoading() {
       </div>
 
       <div className="grid h-[max(300px,calc(100dvh-470px))] gap-3 lg:h-[max(340px,calc(100dvh-350px))] lg:grid-cols-[2fr_1fr_1fr]">
-        <ChartBlock pct={pct} step={step} />
+        <ChartBlock />
         <FunnelBlock />
         <ListBlock />
+      </div>
+
+      {/* o aviso com a barra de progresso, no centro da janela (por cima da silhueta) */}
+      <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4">
+        <div className="w-full max-w-[340px] rounded-[18px] border border-line/80 bg-[color-mix(in_srgb,var(--card)_90%,transparent)] px-5 py-4 text-center shadow-[0_18px_44px_-22px_rgb(0_0_0/0.55)] backdrop-blur-md">
+          <p className="text-[13.5px] font-medium text-fg" aria-live="polite">
+            {step}…
+          </p>
+          <div className="mt-3 flex items-center gap-2.5">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Carregando o dashboard" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+              <div className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="w-9 text-right text-[12px] text-fg-2 tabular-nums">{Math.round(pct)}%</span>
+          </div>
+        </div>
       </div>
     </div>
   );
