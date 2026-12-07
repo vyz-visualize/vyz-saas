@@ -12,6 +12,9 @@ import { brl, brlCompact, decimal, int, pct } from "@/lib/format";
 import { Thumb } from "../ui";
 import { CARD_GROUP_LABEL, CARD_GROUPS, CARD_MAX, CARD_METRICS, CARD_MIN, cardLabel, cardShort, formatCard, metricsFor, type CardCreative, type CardMetric } from "./card-metrics";
 import { PostLink } from "./PostLink";
+import { LineChart } from "@/components/charts/LineChart";
+import { addDays, diffDays } from "@/features/sync/dates";
+import { ddmm } from "../ranges";
 
 /** A escolha dos cards no dashboard aberto: os ids, quem pode trocar e o que esconder (investimento oculto). */
 export type CardPrefs = { ids: string[]; set?: (ids: string[]) => void; hideSpend?: boolean };
@@ -99,43 +102,125 @@ export function CreativeCard({ c, aside, footer, fill = false, className = "" }:
   );
 }
 
-/** O detalhe do criativo: a imagem grande, todas as métricas (as de vídeo só no vídeo) e o post original. */
+/** O detalhe do criativo: a imagem, os números principais, o dia a dia com o pico e as métricas por grupo. */
 export function CreativeDetailModal({ c, open, onClose }: { c: CardCreative; open: boolean; onClose: () => void }) {
   const prefs = useCardPrefs();
+  const byId = new Map(CARD_METRICS.map((m) => [m.id, m]));
+  const head = ["spend", "result", "costPerResult", "linkCtr"].map((id) => byId.get(id)!).filter((m) => !(prefs?.hideSpend && m.spendDerived));
+  const shown = new Set(head.map((m) => m.id));
+  const empty: string[] = [];
   return (
     <Modal open={open} onClose={onClose} title={c.name} wide>
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" data-detalhe-criativo={c.id}>
-        <div>
-          <Thumb seed={c.id} url={c.thumbnailUrl} label={c.name} badge={c.format} className="aspect-square rounded-[12px]" />
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-fg-2">
-            {c.campaignName && <span className="min-w-0 truncate">{c.campaignName}</span>}
-            <PostLink url={c.postUrl} className="ml-auto" />
-          </div>
+      <div className="grid gap-6 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]" data-detalhe-criativo={c.id}>
+        <div className="space-y-3">
+          <Thumb seed={c.id} url={c.thumbnailUrl} label={c.name} badge={c.format} className="aspect-square rounded-[14px]" />
+          {c.campaignName && (
+            <p className="text-[12px] leading-snug text-fg-2">
+              <span className="block text-[10.5px] font-semibold tracking-[0.08em] uppercase">Campanha</span>
+              {c.campaignName}
+            </p>
+          )}
+          <PostLink url={c.postUrl} />
         </div>
-        <div className="space-y-4">
-          {CARD_GROUPS.map((g) => {
-            const list = CARD_METRICS.filter((m) => m.group === g && !(m.videoOnly && !c.video));
-            if (!list.length) return null;
-            return (
-              <section key={g}>
-                <h3 className="mb-1.5 text-[11px] font-semibold tracking-[0.1em] text-fg-2 uppercase">{CARD_GROUP_LABEL[g]}</h3>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] tnum sm:grid-cols-3">
-                  {list.map((m) => (
-                    <div key={m.id} className="min-w-0">
-                      <dt className="truncate text-fg-2" title={m.help}>
-                        {cardLabel(m, c)}
-                      </dt>
-                      <dd className="text-[15px] font-semibold">{cardValue(m, c, prefs?.hideSpend)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            );
-          })}
-          <p className="text-[11px] text-fg-2">Sem o dado para este criativo, a métrica fica em branco (—).</p>
+        <div className="min-w-0 space-y-5">
+          {/* os números que decidem, grandes */}
+          <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {head.map((m) => (
+              <div key={m.id} className="min-w-0 rounded-[14px] border border-line bg-surface-2/40 px-3.5 py-3">
+                <dt className="truncate text-[11px] font-medium text-fg-2" title={m.help}>
+                  {cardLabel(m, c)}
+                </dt>
+                <dd className="mt-1 truncate text-[19px] leading-tight font-bold tnum">{cardValue(m, c, prefs?.hideSpend)}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {c.daily && c.daily.length > 1 && <CreativeDays c={c} hideSpend={prefs?.hideSpend} />}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {CARD_GROUPS.map((g) => {
+              const list = CARD_METRICS.filter((m) => m.group === g && !(m.videoOnly && !c.video) && !shown.has(m.id)).filter((m) => {
+                const has = m.value(c) != null;
+                if (!has) empty.push(cardLabel(m, c));
+                return has;
+              });
+              if (!list.length) return null;
+              return (
+                <section key={g} className="rounded-[14px] border border-line p-3.5">
+                  <h3 className="mb-2.5 text-[11px] font-semibold tracking-[0.1em] text-fg-2 uppercase">{CARD_GROUP_LABEL[g]}</h3>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[12px] tnum">
+                    {list.map((m) => (
+                      <div key={m.id} className="min-w-0">
+                        <dt className="leading-tight text-fg-2" title={m.help}>
+                          {cardLabel(m, c)}
+                        </dt>
+                        <dd className="mt-0.5 text-[15px] font-semibold">{cardValue(m, c, prefs?.hideSpend)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              );
+            })}
+          </div>
+          {empty.length > 0 && <p className="text-[11px] text-fg-2">Sem dado para este criativo: {empty.join(", ")}.</p>}
         </div>
       </div>
     </Modal>
+  );
+}
+
+type DayKey = "result" | "spend" | "linkClicks" | "impressions";
+
+/** O dia a dia do criativo no período: escolhe a métrica e vê o pico. */
+function CreativeDays({ c, hideSpend }: { c: CardCreative; hideSpend?: boolean }) {
+  const days = c.daily ?? [];
+  const keys: { id: DayKey; label: string }[] = [
+    { id: "result", label: c.result.label || "Resultado" },
+    ...(hideSpend ? [] : [{ id: "spend" as const, label: "Investimento" }]),
+    { id: "linkClicks", label: "Cliques" },
+    { id: "impressions", label: "Impressões" },
+  ];
+  const [key, setKey] = useState<DayKey>("result");
+  const fmt = fmtFor(c);
+  const show = (v: number) => (key === "spend" ? fmt.money(v) : int(v));
+  const values = days.map((d) => d[key]);
+  const peakAt = values.indexOf(Math.max(...values));
+  const peak = days[peakAt];
+  const total = values.reduce((a, v) => a + v, 0);
+  const last = days.at(-1)?.date ?? "";
+  const ago = days.map((d) => diffDays(d.date, addDays(last, 1)));
+  const label = keys.find((k) => k.id === key)?.label ?? "";
+  return (
+    <section className="rounded-[14px] border border-line p-3.5" data-dia-a-dia>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[11px] font-semibold tracking-[0.1em] text-fg-2 uppercase">Dia a dia</h3>
+        <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Métrica do gráfico">
+          {keys.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              aria-pressed={key === k.id}
+              onClick={() => setKey(k.id)}
+              className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors ${key === k.id ? "bg-accent text-on-accent" : "text-fg-2 hover:bg-surface-2 hover:text-fg"}`}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {total > 0 && peak ? (
+        <>
+          <p className="mt-2 text-[12px] text-fg-2 tnum">
+            Pico em <b className="text-fg">{ddmm(peak.date)}</b>: <b className="text-fg">{show(peak[key])}</b> · total {show(total)}
+          </p>
+          <div className="mt-2">
+            <LineChart height={170} values={values} ago={ago} formatY={(v) => show(v)} summary={`${label} por dia: pico de ${show(peak[key])} em ${ddmm(peak.date)}; ${show(total)} no período.`} />
+          </div>
+        </>
+      ) : (
+        <p className="py-6 text-center text-[12px] text-fg-2">Sem {label.toLowerCase()} no período.</p>
+      )}
+    </section>
   );
 }
 

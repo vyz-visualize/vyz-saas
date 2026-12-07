@@ -4,7 +4,7 @@
 // valem para criativo de vídeo. Puro: painel, link público e testes.
 
 import type { Dataset } from "@/features/metrics/source";
-import type { CreativeVM } from "../types";
+import type { CreativeDay, CreativeVM } from "../types";
 
 export type CardMetricGroup = "entrega" | "clique" | "video" | "resultado";
 export const CARD_GROUP_LABEL: Record<CardMetricGroup, string> = { entrega: "Entrega", clique: "Clique", video: "Vídeo", resultado: "Resultado" };
@@ -41,6 +41,8 @@ export type CardCreative = {
   roas: number | null;
   /** CTR do link por dia (curva de vida) e o cansaço entre as metades do período, quando a galeria traz. */
   ctrSpark?: (number | null)[];
+  /** O dia a dia do período (o gráfico do detalhe), quando a galeria traz. */
+  daily?: CreativeDay[];
   fatigue?: { frequencyChange: number; ctrChange: number } | null;
   /** Moeda dos valores (a galeria do servidor vem em reais; o conjunto do dashboard, em centavos). */
   cents: boolean;
@@ -193,6 +195,7 @@ export function fromGallery(list: readonly CreativeVM[]): CardCreative[] {
     revenue: c.hasRevenue ? c.value : null,
     roas: c.hasRevenue ? c.roas : null,
     ctrSpark: c.ctrSpark,
+    daily: c.daily,
     fatigue: c.fatigue,
     cents: false,
   }));

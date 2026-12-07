@@ -211,7 +211,12 @@ export type CreativeVM = {
   };
   /** CTR do link por dia (sparkline). */
   ctrSpark: (number | null)[];
+  /** O dia a dia do período (o gráfico do detalhe). */
+  daily?: CreativeDay[];
 };
+
+/** Um dia de um criativo. */
+export type CreativeDay = { date: string; spend: number; impressions: number; linkClicks: number; result: number };
 
 /** Linha da lista de criativos (todos os planos). */
 export type CreativeListVM = {
