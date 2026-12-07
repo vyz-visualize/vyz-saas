@@ -28,6 +28,7 @@ type Target = "revenue" | "conversions" | "spend";
 const ELASTICITY = 0.72;
 
 import { monthClose, monthLeft, type Forecast } from "./insights";
+import { MonthCloseChart } from "./extras";
 
 export function PrevisaoSkin({ ctx, grid }: SkinProps) {
   const current = ctx.ds.current;
@@ -148,32 +149,36 @@ export function PrevisaoSkin({ ctx, grid }: SkinProps) {
               }
             >
               <span hidden data-fecha={mc?.total} data-fecha-alvo={target} />
-              <ForecastChart f={f} />
-              <div className="mt-2 flex shrink-0 flex-wrap justify-between gap-2 text-[11px] text-fg-2">
-                <span>{dayLabel(days.length - 1, ctx.today)}</span>
-                <span className="flex flex-wrap gap-3">
-                  <span>━ realizado</span>
-                  <span>┅ previsto</span>
-                  <span>▒ faixa de 95%</span>
-                  <span className="text-error-fg">● fora do padrão</span>
-                </span>
-                <span>fim do mês</span>
-              </div>
-              <p className="mt-3 shrink-0 text-[12.5px]">
-                Fechamento previsto de {label(ctx, metricId).toLowerCase()}:{" "}
-                <b className="tnum">
-                  {fmt(mc?.total ?? 0)}
-                </b>{" "}
-                (entre{" "}
-                <span className="tnum">
-                  {fmt(mc?.totalLo ?? 0)}
-                </span>{" "}
-                e{" "}
-                <span className="tnum">
-                  {fmt(mc?.totalHi ?? 0)}
-                </span>
-                ).
-              </p>
+              {mc ? (
+                <>
+                  {/* o número primeiro: onde o mês fecha, a faixa e quanto já foi */}
+                  <div className="flex shrink-0 flex-wrap items-end gap-x-6 gap-y-2">
+                    <div>
+                      <p className="text-[11.5px] text-fg-2">Previsto para o fim do mês</p>
+                      <p className="text-[28px] leading-tight font-bold tnum">{fmt(mc.total)}</p>
+                    </div>
+                    <div className="pb-1 text-[12px] text-fg-2">
+                      <p className="tnum">
+                        até hoje <b className="text-fg">{fmt(mc.done.at(-1) ?? 0)}</b> · faltam {mc.left} {mc.left === 1 ? "dia" : "dias"}
+                      </p>
+                      <p className="tnum">
+                        deve ficar entre <b className="text-fg">{fmt(mc.totalLo)}</b> e <b className="text-fg">{fmt(mc.totalHi)}</b>
+                      </p>
+                    </div>
+                  </div>
+                  <MonthCloseChart
+                    m={mc}
+                    color="var(--accent)"
+                    tone={{ fg: "var(--fg)", fg2: "var(--fg-2)", line: "var(--line)", accent: "var(--accent)", good: "var(--accent)", bad: "var(--error-fg)" }}
+                    format={(v) => fmt(v)}
+                    label={`${label(ctx, metricId)} no mês: ${fmt(mc.done.at(-1) ?? 0)} até hoje; previsto ${fmt(mc.total)} no fim do mês.`}
+                    className="mt-4 min-h-[120px] flex-[1_1_200px] pr-1 pl-0"
+                  />
+                  <p className="mt-2 shrink-0 text-[11px] text-fg-2">Somado no mês. Linha cheia: o que já aconteceu · tracejada: a previsão · sombra: onde deve ficar (95% de chance)</p>
+                </>
+              ) : (
+                <p className="m-auto text-center text-[12.5px] text-fg-2">Ainda poucos dias com dados para prever o mês (precisa de pelo menos 2).</p>
+              )}
             </Panel>
           ),
           "s-simulador": (
@@ -282,89 +287,5 @@ export function PrevisaoSkin({ ctx, grid }: SkinProps) {
         }}
       />
     </div>
-  );
-}
-
-function ForecastChart({ f }: { f: Forecast }) {
-  const w = 800;
-  const h = 220;
-  const all = [...f.hist, ...f.hi];
-  const max = Math.max(...all, 1) * 1.05;
-  const n = f.hist.length + f.future.length;
-  const x = (i: number) => (i / Math.max(1, n - 1)) * w;
-  const y = (v: number) => h - (v / max) * h;
-  const line = (vals: number[], off = 0) =>
-    vals
-      .map(
-        (v, i) => `${i ? "L" : "M"}${x(i + off).toFixed(1)},${y(v).toFixed(1)}`,
-      )
-      .join("");
-  const off = f.hist.length - 1;
-  const last = f.hist[f.hist.length - 1];
-  const band = `${line([last, ...f.hi], off)} ${[...f.lo]
-    .reverse()
-    .map((v, i) => `L${x(n - 1 - i).toFixed(1)},${y(v).toFixed(1)}`)
-    .join("")} L${x(off)},${y(last)} Z`;
-  return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      preserveAspectRatio="none"
-      className="min-h-[96px] w-full flex-[1_1_220px]"
-      aria-label="Realizado e previsão com faixa de confiança"
-    >
-      {[0.25, 0.5, 0.75].map((g) => (
-        <line
-          key={g}
-          x1="0"
-          x2={w}
-          y1={h * g}
-          y2={h * g}
-          stroke="var(--line)"
-          strokeDasharray="2 4"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
-      <rect
-        x={x(off)}
-        y="0"
-        width={w - x(off)}
-        height={h}
-        fill="var(--accent-soft)"
-        opacity="0.25"
-      />
-      <path d={band} fill="var(--accent)" opacity="0.15" />
-      <path
-        d={line(f.fit)}
-        fill="none"
-        stroke="var(--fg-2)"
-        strokeWidth="1"
-        opacity="0.5"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={line(f.hist)}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2.2"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={line([last, ...f.future], off)}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2.2"
-        strokeDasharray="6 5"
-        vectorEffect="non-scaling-stroke"
-      />
-      {f.anomalies.map((i) => (
-        <circle
-          key={i}
-          cx={x(i)}
-          cy={y(f.hist[i])}
-          r="4"
-          fill="var(--error-fg)"
-        />
-      ))}
-    </svg>
   );
 }
