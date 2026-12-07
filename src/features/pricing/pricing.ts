@@ -53,7 +53,7 @@ export const DASH_CUSTOM = { unico: 190000, recorrente: { setup: 99000, mensal: 
 export const LP_TEAM_PRICE = 95000; // "Landing page feita pelo time", já com GTM
 export const LP_CARE_MONTHLY = 9900; // hospedagem e ajustes, por LP, opcional
 export const DASH_EXTRA_PRICE = 9900; // R$ 99, pagamento único (não é mensalidade)
-export const WHATSAPP_NUMBER = "5571999575898"; // trocar quando a VYZ tiver número próprio
+export const WHATSAPP_NUMBER = "5571999205992"; // (71) 99920-5992, informado pelo Gustavo em 07/12/2026
 
 /** Teto de cada extra. */
 export const MAX_EXTRA = 10;

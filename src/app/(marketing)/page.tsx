@@ -14,6 +14,7 @@ import { PorDentro } from "@/features/marketing/sections/PorDentro";
 import { Planos } from "@/features/marketing/sections/Planos";
 import { PlanProvider } from "@/features/marketing/state/PlanProvider";
 import { UrlSync } from "@/features/marketing/state/UrlSync";
+import { WhatsAppFloat } from "@/features/marketing/WhatsAppFloat";
 
 export default function Home() {
   return (
@@ -56,6 +57,7 @@ export default function Home() {
       <Suspense>
         <Footer />
       </Suspense>
+      <WhatsAppFloat />
     </PlanProvider>
   );
 }

@@ -88,8 +88,8 @@ describe("dashboards e usuários por plano", () => {
 });
 
 describe("contas conectadas por plano", () => {
-  it("contas de cada plataforma por cliente: Básico 1, Padrão 3, Avançado 40, Personalizado 40", () => {
-    expect(TIERS.map((t) => ENTITLEMENTS[t].maxAccountsPerPlatform)).toEqual([1, 3, 40, 40]);
+  it("contas de cada plataforma por cliente: Básico 1, Padrão 3, Avançado 20, Personalizado 40", () => {
+    expect(TIERS.map((t) => ENTITLEMENTS[t].maxAccountsPerPlatform)).toEqual([1, 3, 20, 40]);
     // nenhum plano dá menos que o de baixo, e o banco aceita de 1 a 50 (check da coluna)
     const values = TIERS.map((t) => ENTITLEMENTS[t].maxAccountsPerPlatform);
     expect([...values].sort((a, b) => a - b)).toEqual(values);
@@ -100,14 +100,14 @@ describe("contas conectadas por plano", () => {
     expect(TIERS.map(accountsLabel)).toEqual([
       "1 conta de cada plataforma por cliente",
       "Até 3 contas de cada plataforma por cliente",
-      "Até 40 contas de cada plataforma por cliente",
+      "Até 20 contas de cada plataforma por cliente",
       "Até 40 contas de cada plataforma por cliente",
     ]);
   });
 
-  it("tabela de limites: a linha de contas mostra 1, até 3 e até 40", () => {
+  it("tabela de limites: a linha de contas mostra 1, até 3 e até 20", () => {
     const row = LIMIT_ROWS.find((r) => r.label === "Contas de cada plataforma por cliente")!;
-    expect(LIMIT_TIERS.map(row.value)).toEqual(["1", "até 3", "até 40"]);
+    expect(LIMIT_TIERS.map(row.value)).toEqual(["1", "até 3", "até 20"]);
   });
 });
 
@@ -115,7 +115,7 @@ describe("clareza dos planos: quantidades primeiro e dicas", () => {
   it("as quatro quantidades de cada plano, na mesma ordem e com as mesmas palavras", () => {
     expect(planQuantities("base").map((q) => q.text)).toEqual(["Até 3 workspaces (clientes)", "1 conta de cada plataforma por cliente", "Até 3 dashboards", "1 usuário"]);
     expect(planQuantities("pro").map((q) => q.text)).toEqual(["Até 5 workspaces (clientes)", "Até 3 contas de cada plataforma por cliente", "Até 10 dashboards", "Usuários ilimitados"]);
-    expect(planQuantities("avancado").map((q) => q.text)).toEqual(["Workspaces ilimitados (clientes)", "Até 40 contas de cada plataforma por cliente", "Até 40 dashboards", "Usuários ilimitados"]);
+    expect(planQuantities("avancado").map((q) => q.text)).toEqual(["Workspaces ilimitados (clientes)", "Até 20 contas de cada plataforma por cliente", "Até 40 dashboards", "Usuários ilimitados"]);
     for (const t of STORE_PLAN_TIERS) expect(planQuantities(t).map((q) => q.tip)).toEqual(["workspaces", "accounts", "dashboards", "members"]);
   });
 

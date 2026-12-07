@@ -28,6 +28,8 @@ import { addAccountsToProject, setAccountActive } from "@/server/projects/accoun
 import { moveAccountToProject } from "@/server/projects/actions";
 import type { ProjectAccountsData } from "../types";
 import { plural } from "@/lib/format";
+import { msgCustomPlan, waLink } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 
 const platformName = (id: string) => PLATFORMS[id as PlatformId]?.name ?? id;
 const PLATFORM_ORDER = Object.keys(PLATFORMS);
@@ -69,6 +71,23 @@ function Toggle({ checked, disabled, label, onChange }: { checked: boolean; disa
 }
 
 /** "Adicionar contas": escolher a plataforma, depois as contas dos logins (ou conectar um login). */
+/**
+ * No Avançado (o maior plano de prateleira), quem chega ao limite de contas de uma plataforma
+ * recebe o convite para um plano personalizado, já com a conversa aberta no WhatsApp.
+ */
+function CustomPlanOffer({ limit, platform, className = "" }: { limit: number; platform: string; className?: string }) {
+  return (
+    <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-fg-2 ${className}`}>
+      <span>
+        Chegou às {limit} contas de {platform}. <span className="font-semibold text-fg">Deseja um plano personalizado?</span>
+      </span>
+      <a href={waLink(msgCustomPlan(limit, platform))} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-accent underline-offset-4 hover:underline">
+        <WhatsAppIcon size={14} /> Fale conosco
+      </a>
+    </p>
+  );
+}
+
 function AddAccounts({ data, projectId, projectName, onDone }: { data: ProjectAccountsData; projectId: string; projectName: string; onDone: (msg?: string) => void }) {
   const [provider, setProvider] = useState<ProviderId | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -180,6 +199,7 @@ function AddAccounts({ data, projectId, projectName, onDone }: { data: ProjectAc
                     {free === 0 ? `Limite do plano: ${data.maxAccountsPerPlatform} por workspace` : `Cabem mais ${free} aqui`}
                   </span>
                 </legend>
+                {free === 0 && data.tier === "avancado" && <CustomPlanOffer limit={data.maxAccountsPerPlatform} platform={platformName(platformId)} className="pb-1" />}
                 <ul className="divide-y divide-line rounded-[calc(var(--r-card)-4px)] border border-line">
                   {list
                     .filter((a) => a.platformId === platformId)
@@ -315,6 +335,9 @@ export function WorkspaceAccounts({ data, projectId, projectName }: { data: Proj
                     {rows !== on && <span className="text-fg-2"> · {rows} ligadas (mesma BM conta uma)</span>}
                   </span>
                 </header>
+                {data.canManage && data.tier === "avancado" && on >= data.maxAccountsPerPlatform && (
+                  <CustomPlanOffer limit={data.maxAccountsPerPlatform} platform={platformName(platformId)} className="border-b border-line bg-surface-2/40 px-4 py-2.5 sm:px-5" />
+                )}
                 <ul className="divide-y divide-line">
                   {list.map((a) => {
                     const st = accountState(a, data.now, data.timeZone);

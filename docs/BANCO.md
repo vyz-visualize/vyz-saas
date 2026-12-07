@@ -79,6 +79,7 @@ Nomes: a tabela `workspaces` é a **organização** na interface (plano, cobran�
 | `annual_exact_total` | (função `fulfill_checkout`) | anual com o total exato do ano (ver "Preço anual" abaixo) |
 | `free_trial` | `billing_provider` + `trial`; `workspace_access.is_trial` e `trial_ended`; função `start_free_trial` | conta grátis com teste de 7 dias (ver "Teste grátis" abaixo) |
 | `accounts_per_platform_40` | (valores de `plan_entitlements.max_accounts_per_platform`) | contas de cada plataforma por workspace: Avançado e Personalizado passam a 40 (Básico 1 e Padrão 3 não mudam) |
+| `accounts_per_platform_20` | (valores de `plan_entitlements.max_accounts_per_platform`) | o Avançado baixa de 40 para 20 contas de cada plataforma por workspace; o Personalizado fica em 40. Contas já ligadas acima de 20 continuam; o gatilho só recusa ligar mais uma |
 
 ### Fluxo de compra
 

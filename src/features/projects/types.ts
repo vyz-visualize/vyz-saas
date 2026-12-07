@@ -90,6 +90,8 @@ export type ProjectAccountsData = {
   /** Os outros workspaces (para mover uma conta). */
   projects: { id: string; name: string }[];
   maxAccountsPerPlatform: number;
+  /** O plano da organização: no Avançado, quem chega ao limite vê o convite para o plano personalizado. */
+  tier: Tier;
   canManage: boolean;
   canSync: boolean;
   mock: boolean;

@@ -44,7 +44,6 @@ Situação de cada uma em `docs/PLATAFORMAS.md`. Funcionam de ponta a ponta hoje
 | Publicar LP em subdomínio | Só em `/p/<slug>`; a tela mostra `slug.vyz.app` como exemplo | Domínio e hospedagem das LPs |
 | Teste de GTM e Pixel | As tags só rodam na página publicada | Depende da publicação |
 | Indexação do site | A home segue com `noindex` até `SITE_INDEXABLE = true` (`src/lib/flags.ts`); as páginas legais já são indexáveis | Virar no lançamento |
-| WhatsApp do site | Número provisório (`WHATSAPP_NUMBER` em `src/features/pricing/pricing.ts`) | Número próprio da VYZ |
 | Lighthouse mobile da home | Medições locais entre 83 e 93 | Medir no PageSpeed com o site no ar |
 
 ## Privacidade e exclusão de dados

@@ -110,6 +110,7 @@ export async function getProjectAccounts(projectId: string): Promise<ProjectAcco
     loginReady: state.loginReady,
     projects: state.projects.filter((p) => p.id !== projectId),
     maxAccountsPerPlatform: state.limit.maxAccountsPerPlatform,
+    tier: s.access.tier ?? "base",
     canManage: state.canManage,
     canSync: state.canSync,
     mock: state.mock,
