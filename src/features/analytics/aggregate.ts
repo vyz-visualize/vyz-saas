@@ -27,6 +27,7 @@ import type {
   BasicRow,
   CampaignRowVM,
   ChannelVM,
+  CreativeDay,
   CreativeVM,
   DailyPoint,
   DashboardView,
@@ -451,6 +452,7 @@ export function creatives(rows: WarehouseRows): CreativeVM[] {
         p100: videoViews ? ratio(sumNullable(list, (r) => r.videoP100), videoViews) : null,
       },
       ctrSpark: ctrSpark(list, dates),
+      daily: creativeDaily(list, dates, objectives.get(ad.campaignId)),
     });
   }
   return out.sort((a, b) => (b.spend ?? 0) - (a.spend ?? 0));
@@ -521,6 +523,16 @@ export function creativeDays(rows: WarehouseRows): CompareAd[] {
     });
   }
   return out;
+}
+
+/** O dia a dia do criativo (o gráfico do detalhe): investimento, impressões, cliques no link e o resultado do objetivo. */
+function creativeDaily(list: AdDayRow[], dates: string[], objective: string | null | undefined): CreativeDay[] {
+  const byDate = groupBy(list, (r) => r.date);
+  return dates.map((date) => {
+    const g = byDate.get(date) ?? [];
+    const tt = totalsOf(g);
+    return { date, spend: tt.spend, impressions: tt.impressions, linkClicks: tt.linkClicks ?? tt.clicks, result: g.length ? (resultOf(objective, g).value ?? 0) : 0 };
+  });
 }
 
 function ctrSpark(list: AdDayRow[], dates: string[]): (number | null)[] {
