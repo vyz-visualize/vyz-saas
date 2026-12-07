@@ -219,6 +219,29 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     ],
     notes: ["Quando o token vencer, o VYZ avisa: gere outro na mesma integração e use Trocar token."],
   },
+
+  salesforce: {
+    provider: "salesforce",
+    title: "Conectar o Salesforce com token",
+    intro: "Você copia o token de acesso da sua sessão do Salesforce e cola aqui com o endereço da sua organização. Não precisa criar aplicativo no Salesforce.",
+    steps: [
+      {
+        title: "Entre pelo Salesforce CLI",
+        text: "Instale o Salesforce CLI e rode sf org login web. Entre com o seu usuário do Salesforce no navegador que abrir.",
+        link: { href: "https://developer.salesforce.com/tools/salesforcecli", label: "Baixar o Salesforce CLI" },
+      },
+      { title: "Copie o token e o endereço", text: "Rode sf org display. Copie o Access Token e o Instance Url que aparecem." },
+      { title: "Cole aqui", text: "O endereço é como https://suaempresa.my.salesforce.com. O token começa com 00D." },
+    ],
+    fields: [
+      { name: "domain", label: "Endereço da organização (Instance Url)", placeholder: "https://suaempresa.my.salesforce.com" },
+      { name: "token", label: "Token de acesso (Access Token)", hint: "Fica guardado criptografado e não aparece de novo." },
+    ],
+    notes: [
+      "O token de sessão do Salesforce vence em algumas horas (o padrão é 2 horas). Quando vencer, os números do CRM param de atualizar até você colar um token novo em Trocar token.",
+      "Para não precisar trocar o token, o caminho é o login do Salesforce, que ainda vai ser liberado.",
+    ],
+  },
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */

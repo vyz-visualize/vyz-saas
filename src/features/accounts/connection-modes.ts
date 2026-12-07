@@ -101,6 +101,12 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     writes: [],
     note: "Login do Kommo: leitura do CRM.",
   },
+  salesforce: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Token do Salesforce: leitura do CRM (oportunidades e leads).",
+  },
   crm: {
     mode: "import",
     status: "no_api",

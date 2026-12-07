@@ -43,6 +43,7 @@ const HINT: Partial<Record<PlatformId, string>> = {
   hubspot: "CRM: leads, negócios e vendas ganhas",
   pipedrive: "CRM: leads, negócios e vendas ganhas",
   kommo: "CRM: leads, negócios e vendas ganhas",
+  salesforce: "CRM: leads, oportunidades e vendas ganhas",
 };
 
 const STEPS = ["Objetivo", "Visual", "Plataformas", "Recursos", "Páginas", "Marca e nome"];

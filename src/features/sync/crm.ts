@@ -1,5 +1,5 @@
 // CRM no formato do armazém: o que a sincronização grava em crm_daily.
-// Vale para o gerador simulado e para as APIs do RD Station CRM, HubSpot, Pipedrive e Kommo.
+// Vale para o gerador simulado e para as APIs do RD Station CRM, HubSpot, Pipedrive, Kommo e Salesforce.
 //
 // Convenções: datas "YYYY-MM-DD" no fuso da conta; uma linha por dia e etapa.
 // A etapa TOTAL ("*") guarda o dia: leads novos, negócios criados, ganhos e perdidos
@@ -8,7 +8,7 @@
 
 import { localDate } from "./dates";
 
-export const CRM_PLATFORMS = ["rdstation", "hubspot", "pipedrive", "kommo"] as const;
+export const CRM_PLATFORMS = ["rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const;
 export type CrmPlatform = (typeof CRM_PLATFORMS)[number];
 export const isCrmSyncPlatform = (value: unknown): value is CrmPlatform => (CRM_PLATFORMS as readonly unknown[]).includes(value);
 

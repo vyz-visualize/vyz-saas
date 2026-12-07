@@ -151,6 +151,8 @@ Ressalva do Meta: sem a Análise do App, o token lê com segurança as contas da
 
 **Pipedrive e Kommo:** mesmo caminho (app na plataforma, redirecionamento `.../api/integrations/<pipedrive|kommo>/callback`, variáveis `<PLATAFORMA>_CLIENT_ID` e `<PLATAFORMA>_CLIENT_SECRET`). Os números dos CRMs vão para `crm_daily` (`src/server/sync/live/crm.ts`).
 
+**Salesforce:** por enquanto só conexão por token (sem aplicativo no Salesforce). O cliente cola o Instance Url e o Access Token (do `sf org display`, no Salesforce CLI); o VYZ guarda `instancia|token` e lê Opportunity, OpportunityStage e Lead por SOQL. O token de sessão vence em horas (padrão 2 h) e não renova: quando vencer, a sincronização recusa e a pessoa cola um novo em Trocar token. Para o login de verdade: criar um External Client App e preencher `SALESFORCE_CLIENT_ID` e `SALESFORCE_CLIENT_SECRET`.
+
 ## Mercado Ads (Mercado Livre)
 
 1. Em developers.mercadolivre.com.br (DevCenter), crie o app.

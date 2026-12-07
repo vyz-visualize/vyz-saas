@@ -234,4 +234,31 @@ describe("checkToken (LinkedIn, HubSpot, Pipedrive e Kommo)", () => {
     expect(r.accounts.map((a) => `${a.platform_id}:${a.external_id}`)).toEqual(["kommo:loja"]);
     await expect(checkToken("kommo", { domain: "loja.exemplo.com", token: jwt })).rejects.toMatchObject({ fields: { domain: expect.any(String) } });
   });
+
+  it("Salesforce: confere o token na instância, guarda instância|token e lista a organização", async () => {
+    const sf = `00D5g000000LOJA!AQ${"x".repeat(90)}`;
+    routes = [
+      (url, init) => {
+        if (url.host !== "loja.my.salesforce.com") return undefined;
+        expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${sf}`);
+        if (url.pathname === "/services/oauth2/userinfo") return json({ user_id: "0055g000001", organization_id: "00D5g000000LOJA", name: "Ana" });
+        if (url.pathname.endsWith("/query")) return json({ records: [{ Id: "00D5g000000LOJA", Name: "Loja SA", TimeZoneSidKey: "America/Sao_Paulo" }], done: true });
+        return undefined;
+      },
+    ];
+    const r = await checkToken("salesforce", { domain: "https://loja.my.salesforce.com/lightning/page/home", token: ` ${sf} ` });
+    expect(r.tokens.accessToken).toBe(`loja.my.salesforce.com|${sf}`);
+    expect(r.tokens.scopes).toContain(TOKEN_SCOPE);
+    expect(r.accounts.map((a) => `${a.platform_id}:${a.external_id}:${a.name}`)).toEqual(["salesforce:00D5g000000LOJA:Loja SA"]);
+    // o token nunca vai para um host fora do Salesforce
+    await expect(checkToken("salesforce", { domain: "loja.exemplo.com", token: sf })).rejects.toMatchObject({ fields: { domain: expect.any(String) } });
+    await expect(checkToken("salesforce", { domain: "loja.my.salesforce.com", token: "curto" })).rejects.toMatchObject({ fields: { token: expect.any(String) } });
+    expect(calls.every((u) => u.host === "loja.my.salesforce.com")).toBe(true);
+  });
+
+  it("Salesforce: token vencido vira o passo de colar um novo", async () => {
+    const sf = `00D5g000000LOJA!AQ${"y".repeat(90)}`;
+    routes = [(url) => (url.host === "loja.my.salesforce.com" ? json([{ errorCode: "INVALID_SESSION_ID" }], 401) : undefined)];
+    await expect(checkToken("salesforce", { domain: "loja.my.salesforce.com", token: sf })).rejects.toMatchObject({ fields: { token: expect.stringContaining("venceu") } });
+  });
 });

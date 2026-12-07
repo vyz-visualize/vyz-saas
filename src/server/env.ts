@@ -68,6 +68,9 @@ const Schema = z
     PIPEDRIVE_CLIENT_SECRET: optional,
     KOMMO_CLIENT_ID: optional,
     KOMMO_CLIENT_SECRET: optional,
+    // login do Salesforce (ainda não usado: por enquanto só conexão por token)
+    SALESFORCE_CLIENT_ID: optional,
+    SALESFORCE_CLIENT_SECRET: optional,
     /** Push no iPhone (APNs): chave .p8 do Apple Developer (Keys), o Key ID e o Team ID. */
     APNS_KEY_ID: optional,
     APNS_TEAM_ID: optional,

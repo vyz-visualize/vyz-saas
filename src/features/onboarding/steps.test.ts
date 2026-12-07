@@ -174,7 +174,7 @@ describe("ajustes do teste real", () => {
   });
 
   it("mais plataformas: as de docs/PLATAFORMAS.md; Mercado Ads é sempre Em breve; planilha entra por Contas", () => {
-    expect(EXTRA_PLATFORMS.map((x) => x.id)).toEqual(["tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "planilha", "mercado"]);
+    expect(EXTRA_PLATFORMS.map((x) => x.id)).toEqual(["tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "planilha", "mercado"]);
     expect(EXTRA_PLATFORMS.find((x) => x.id === "mercado")?.soon).toBe(true);
     expect(EXTRA_PLATFORMS.find((x) => x.id === "planilha")).toMatchObject({ later: "Depois, em Contas" });
   });
