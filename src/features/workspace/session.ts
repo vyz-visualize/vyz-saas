@@ -45,6 +45,8 @@ export type WorkspaceUsage = {
   projects: number;
 };
 
+export type SessionProject = { id: string; name: string; color?: string | null; logoUrl?: string | null };
+
 export type WorkspaceSession = {
   user: { id: string; email: string; fullName: string; avatarUrl: string | null };
   workspace: {
@@ -65,9 +67,35 @@ export type WorkspaceSession = {
   role: MemberRole;
   access: WorkspaceAccess;
   usage: WorkspaceUsage;
-  memberships: { id: string; name: string; role: MemberRole }[];
+  /**
+   * Organizações de que a pessoa participa (a sua e as compartilhadas com ela, com o papel dela em
+   * cada uma) e os workspaces de cada uma que ela acessa: o seletor do topo mostra tudo junto.
+   */
+  memberships: { id: string; name: string; role: MemberRole; projects?: SessionProject[] }[];
   /** Workspaces (clientes; na tabela, projetos) que a pessoa acessa, do mais antigo para o mais novo. */
-  projects?: { id: string; name: string; color?: string | null; logoUrl?: string | null }[];
+  projects?: SessionProject[];
   /** Workspace aberto por último (cookie vyz-project), se a pessoa ainda acessa; null sem nenhum. */
   currentProjectId?: string | null;
 };
+
+type Membership = WorkspaceSession["memberships"][number];
+
+/**
+ * As organizações em dois grupos: as da pessoa (ela é dona) e as compartilhadas com ela (outra
+ * pessoa a convidou). Quem só tem organizações de outros (cliente convidado) fica sem "suas".
+ * Em cada grupo, a aberta primeiro e depois por nome.
+ */
+export function organizationGroups(memberships: readonly Membership[], openId: string): { own: Membership[]; shared: Membership[] } {
+  const order = (a: Membership, b: Membership) => (a.id === openId ? -1 : b.id === openId ? 1 : a.name.localeCompare(b.name, "pt-BR"));
+  return {
+    own: memberships.filter((m) => m.role === "owner").sort(order),
+    shared: memberships.filter((m) => m.role !== "owner").sort(order),
+  };
+}
+
+/** A organização aberta é de outra pessoa e a pessoa tem uma própria para onde voltar? */
+export function inSharedOrganization(memberships: readonly Membership[], openId: string): { shared: boolean; home: Membership | null } {
+  const open = memberships.find((m) => m.id === openId);
+  const home = memberships.find((m) => m.role === "owner" && m.id !== openId) ?? null;
+  return { shared: !!open && open.role !== "owner" && memberships.length > 1, home };
+}

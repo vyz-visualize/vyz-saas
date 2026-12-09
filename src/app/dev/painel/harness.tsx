@@ -2,6 +2,7 @@
 
 // Sessão e dados de exemplo para ver o painel sem banco. ?tela= escolhe a página,
 // ?papel=viewer troca o papel e ?plano=base|pro|avancado troca o plano; ?tour=1 mostra o tour do painel.
+// ?org=compartilhada abre a organização de outra pessoa (convidado como Editor), com a faixa de aviso.
 // No editor (?tela=editor): &personalizadas=Nome A,Nome B (páginas personalizadas que já existem),
 // &ocultas=funil (páginas ocultas) e &aba=paginas (aba aberta). Criar página e o Personalizar gravam só na memória.
 
@@ -44,7 +45,27 @@ const NOW = "2026-11-13T15:00:00.000Z";
 const at = (min: number) => new Date(Date.parse(NOW) - min * 60_000).toISOString();
 const day = (ago: number) => new Date(Date.parse(NOW) - ago * 86_400_000).toISOString();
 
-function session(tier: Exclude<Tier, "personalizado">, role: MemberRole): WorkspaceSession {
+const SHARED_PROJECTS = [
+  { id: "00000000-0000-4000-8000-0000000000a1", name: "Costa Imóveis", color: "#7c3aed" },
+  { id: "00000000-0000-4000-8000-0000000000a2", name: "Costa Consórcios", color: "#0ea5a0" },
+];
+
+function session(tier: Exclude<Tier, "personalizado">, role: MemberRole, sharedOpen = false): WorkspaceSession {
+  if (sharedOpen) {
+    const base = session(tier, "owner");
+    return {
+      ...base,
+      workspace: { ...base.workspace, id: "ws2", name: "Marina Costa", slug: "marina-costa" },
+      role: "member",
+      memberships: [
+        { id: "ws1", name: "Agência Exemplo", role: "owner", projects: BENCH_PROJECTS },
+        { id: "ws2", name: "Marina Costa", role: "member", projects: SHARED_PROJECTS },
+        { id: "ws3", name: "Clínica Bem Estar", role: "viewer", projects: [] },
+      ],
+      projects: SHARED_PROJECTS,
+      currentProjectId: SHARED_PROJECTS[0].id,
+    };
+  }
   return {
     user: { id: "u1", email: "pedro@exemplo.com", fullName: "Pedro Freitas", avatarUrl: null },
     workspace: { id: "ws1", name: "Agência Exemplo", slug: "agencia-exemplo", businessTypeId: "ecommerce", brandColor: "#4B5320", brandLogoUrl: null, hideVyzBrand: false, onboardingStep: "done", onboardingCompletedAt: NOW, timezone: "America/Sao_Paulo", currency: "BRL", product: "dash" },
@@ -52,8 +73,9 @@ function session(tier: Exclude<Tier, "personalizado">, role: MemberRole): Worksp
     access: { hasAccess: true, tier, status: "active", interval: "year", accountsQuantity: PLAN_PROJECTS[tier], currentPeriodEnd: day(-200), cancelAtPeriodEnd: false, entitlements: ENTITLEMENTS[tier] },
     usage: { dashboards: 4, landingPages: 0, publishedLandingPages: 0, enabledAdAccounts: 5, billableAccounts: 5, activeConnections: 2, projects: 3 },
     memberships: [
-      { id: "ws1", name: "Agência Exemplo", role },
-      { id: "ws2", name: "Estúdio Norte", role: "admin" },
+      { id: "ws1", name: "Agência Exemplo", role, projects: BENCH_PROJECTS },
+      { id: "ws2", name: "Marina Costa", role: "member", projects: SHARED_PROJECTS },
+      { id: "ws3", name: "Clínica Bem Estar", role: "viewer", projects: [] },
     ],
     projects: BENCH_PROJECTS,
     currentProjectId: P1,
@@ -363,7 +385,7 @@ export function PanelHarness() {
   const role: MemberRole = papel === "viewer" || papel === "member" || papel === "admin" ? papel : "owner";
   if (!screen) return <p className="p-6">Tela &quot;{key}&quot; não existe. Opções: {Object.keys(SCREENS).join(", ")}.</p>;
   return (
-    <WorkspaceProvider session={session(tier, role)}>
+    <WorkspaceProvider session={session(tier, role, params.get("org") === "compartilhada")}>
       <AppShell isAdmin previewPath={screen.path} simulatedBilling={params.get("simulado") === "1"} tour={params.get("tour") === "1" ? "preview" : false}>
         {screen.node(tier, role, params)}
       </AppShell>
