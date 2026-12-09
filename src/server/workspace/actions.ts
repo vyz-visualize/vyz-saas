@@ -10,7 +10,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { normalizePhone } from "@/features/checkout/phone";
 import { LOGO_MAX_BYTES, LOGO_MESSAGES, sniffLogo } from "@/features/workspace/logo";
-import { ACTIVE_WORKSPACE_COOKIE } from "@/lib/supabase/cookies";
+import { ACTIVE_PROJECT_COOKIE, ACTIVE_WORKSPACE_COOKIE } from "@/lib/supabase/cookies";
 import { activeWorkspaceCookieOptions } from "@/server/http/request";
 import { BRAND_BUCKET, publicAssetUrl } from "@/lib/supabase/storage";
 import { getSessionUser } from "@/server/auth/session";
@@ -188,13 +188,24 @@ export async function updateProfile(input: ProfileInput): Promise<ActionResult<{
 // ---- workspace aberto ------------------------------------------------------------------
 
 /** Abre outro workspace do usuário. */
-export async function switchWorkspace(workspaceId: string) {
+/**
+ * Troca de organização (a sua ou uma compartilhada com a pessoa). Com `projectId`, já abre esse
+ * workspace dela (o seletor do topo lista os workspaces de todas as organizações).
+ */
+export async function switchWorkspace(workspaceId: string, projectId?: string) {
   const viewer = await getViewer();
   if (!viewer) redirect("/entrar");
   if (!z.uuid().safeParse(workspaceId).success || !viewer.memberships.some((m) => m.workspace.id === workspaceId)) redirect("/painel");
-  (await cookies()).set(ACTIVE_WORKSPACE_COOKIE, workspaceId, await activeWorkspaceCookieOptions());
+  const jar = await cookies();
+  jar.set(ACTIVE_WORKSPACE_COOKIE, workspaceId, await activeWorkspaceCookieOptions());
   const supabase = await createServerSupabase();
+  // o workspace precisa ser dessa organização e visível para a pessoa (o RLS corta os outros)
+  const project =
+    projectId && z.uuid().safeParse(projectId).success
+      ? (await supabase.from("projects").select("id").eq("id", projectId).eq("workspace_id", workspaceId).is("archived_at", null).maybeSingle()).data
+      : null;
+  if (project) jar.set(ACTIVE_PROJECT_COOKIE, project.id, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   await supabase.from("profiles").update({ default_workspace_id: workspaceId }).eq("id", viewer.user.id);
   await logActivity({ workspaceId, actorId: viewer.user.id, event: "workspace.opened", entityType: "workspace", entityId: workspaceId });
-  redirect("/painel");
+  redirect(project ? `/painel/workspaces/${project.id}` : "/painel");
 }

@@ -9,7 +9,7 @@
 // O dashboard (ver, editar e montar) abre em tela cheia: sem o menu do produto, só uma barra
 // fina com o botão de voltar (isFocusPath), e o conteúdo dele fica nos tokens da marca.
 
-import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, ChevronRight, ChevronsUpDown, FolderKanban, Info, LogOut, Menu, Moon, Plug, Settings, Sun } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, ChevronRight, ChevronsUpDown, FolderKanban, Info, LogOut, Menu, Moon, Plug, Settings, Sun, Users } from "lucide-react";
 import { LazyMotion, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,7 @@ import { switchWorkspace } from "@/server/workspace/actions";
 import { FOCUS_ACTIONS_ID, isFocusPath } from "./focus";
 import { AdminContext, flat, isActive, mobilePrimary, PreviewPathContext, projectHref, rememberProject, useNavGroups, useOpenProject, usePanelPath, type NavIcon } from "./nav";
 import { subscriptionNotice } from "./notice";
-import { ROLE_LABEL } from "./session";
+import { inSharedOrganization, ROLE_LABEL } from "./session";
 import { initials, planLine, Sidebar } from "./Sidebar";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 
@@ -164,7 +164,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           );
         })}
 
-        <p className={sheetLabel}>Sua organização</p>
+        <p className={sheetLabel}>{inSharedOrganization(memberships, org.id).shared ? "Compartilhada com você" : "Sua organização"}</p>
         <Link href="/painel/plano" className={`mx-1 flex items-center gap-3 rounded-[14px] border border-line bg-card p-3 shadow-card ${ring}`}>
           <Avatar name={org.name} size="lg" />
           <span className="min-w-0 flex-1">
@@ -205,8 +205,10 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
                     className={`${sheetRow} disabled:opacity-50`}
                   >
                     <Avatar name={mb.name} size="sm" tone="soft" />
-                    <span className="min-w-0 flex-1 truncate">Trocar para {mb.name}</span>
-                    <span className="text-[12px] font-normal text-fg-2">{switching ? "…" : ROLE_LABEL[mb.role]}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">Trocar para {mb.name}</span>
+                      <span className="block truncate text-[12px] font-normal text-fg-2">{switching ? "Abrindo…" : mb.role === "owner" ? "Sua organização" : `Compartilhada com você · ${ROLE_LABEL[mb.role]}`}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -260,6 +262,32 @@ function SubscriptionBanner({ wide = false }: { wide?: boolean }) {
         <Link href={notice.action.href} className="shrink-0 font-semibold underline-offset-2 outline-none hover:underline focus-visible:underline">
           {notice.action.label}
         </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Faixa do topo enquanto a pessoa está na organização de outra (convidada): de quem é, o papel
+ * dela ali e o atalho de volta para a própria. Some quando ela só tem organizações de outros.
+ */
+function SharedOrgBanner() {
+  const { workspace: org, memberships, role } = useWorkspaceSession();
+  const [switching, startSwitch] = useTransition();
+  const { shared, home } = inSharedOrganization(memberships, org.id);
+  if (!shared) return null;
+  return (
+    <div role="status" data-shared-banner className={`px-4 py-2 text-[13px] sm:px-6 lg:px-8 2xl:px-10 ${NOTICE_STYLE.info} print:hidden`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Users size={15} aria-hidden className="shrink-0" />
+        <p className="min-w-0 flex-1">
+          Você está em <strong className="font-semibold">{org.name}</strong>, compartilhada com você ({ROLE_LABEL[role]}).<span className="hidden md:inline"> O que você criar aqui fica nessa organização.</span>
+        </p>
+        {home && (
+          <button type="button" disabled={switching} onClick={() => startSwitch(() => switchWorkspace(home.id))} className="shrink-0 pl-[27px] font-semibold underline-offset-2 outline-none hover:underline focus-visible:underline disabled:opacity-50 max-md:basis-full max-md:text-left md:pl-0">
+            {switching ? "Voltando…" : `Voltar para ${home.name}`}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -376,6 +404,7 @@ function Shell({ children, tour }: { children: ReactNode; tour: boolean | "previ
               <div className="shell-content min-h-dvh min-w-0 flex-1 bg-bg md:my-2 md:mr-2 md:h-[calc(100dvh-16px)] md:min-h-0 md:overflow-y-auto md:rounded-[20px] md:shadow-[0_0_0_1px_var(--frame-line)] print:m-0 print:h-auto print:overflow-visible print:rounded-none print:shadow-none">
                 <MobileTop onMore={() => setMore(true)} />
                 <SubscriptionBanner />
+                <SharedOrgBanner />
                 <main id="conteudo" className="w-full px-4 pt-5 pb-36 sm:px-6 md:pb-16 lg:px-8 lg:pt-8 2xl:px-10 print:max-w-none print:p-0">
                   {children}
                 </main>
