@@ -9,7 +9,7 @@
 // ícones pelo botão do rodapé ou com "[", e o estado fica no <html data-sidebar>, aplicado
 // antes da primeira pintura.
 
-import { ArrowUpRight, Check, ChevronsUpDown, FolderKanban, Gem, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plug, Plus, Search, Settings, Sun } from "lucide-react";
+import { ArrowUpRight, Check, ChevronsUpDown, FolderKanban, Gem, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plug, Plus, Search, Settings, Sun, Users } from "lucide-react";
 import { m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,7 @@ import { signOut } from "@/server/auth/actions";
 import { switchWorkspace } from "@/server/workspace/actions";
 import { planBadge } from "./home-steps";
 import { activeHref, isOrgPage, projectFromPath, projectHref, rememberProject, useNavGroups, useOpenProject, usePanelPath, type NavGroup } from "./nav";
-import { hasRole, ROLE_LABEL } from "./session";
+import { hasRole, inSharedOrganization, organizationGroups, ROLE_LABEL, type SessionProject } from "./session";
 import { trialEndLabel } from "./trial";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { fold } from "@/lib/text";
@@ -95,7 +95,16 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
   const [q, setQ] = useState("");
   const [switching, startSwitch] = useTransition();
   const lp = org.product === "lp";
-  const list = projects.filter((p) => !q.trim() || fold(p.name).includes(fold(q.trim())));
+  const term = fold(q.trim());
+  const match = (p: SessionProject) => !term || fold(p.name).includes(term);
+  // com mais de uma organização: os workspaces de todas, separados em "seus" e "compartilhados com você"
+  const many = memberships.length > 1;
+  const groups = organizationGroups(memberships, org.id);
+  const orgProjects = (id: string) => (id === org.id ? projects : (memberships.find((m) => m.id === id)?.projects ?? []));
+  const total = many ? memberships.reduce((a, m) => a + orgProjects(m.id).length, 0) : projects.length;
+  const list = projects.filter(match);
+  const firstHit = many ? memberships.flatMap((m) => orgProjects(m.id).filter(match).map((p) => ({ org: m.id, p })))[0] : list[0] ? { org: org.id, p: list[0] } : undefined;
+  const { shared } = inSharedOrganization(memberships, org.id);
   const title = lp || !open ? org.name : open.name;
   // nas páginas da organização (todos os workspaces, Conexões, Plano, Configurações), o seletor fica aceso
   const orgPage = isOrgPage(path);
@@ -109,14 +118,69 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
     const tab = projectFromPath(path)?.tab ?? "";
     router.push(projectHref(id, (["dashboards", "contas", "pessoas", "acessos", "ajustes"].includes(tab) ? tab : "") as Parameters<typeof projectHref>[1]));
   };
+  /** Workspace de qualquer organização: na aberta, navega; em outra, troca de organização e abre ele. */
+  const pick = (orgId: string, projectId?: string) => {
+    if (orgId === org.id) {
+      if (projectId) go(projectId);
+      return;
+    }
+    startSwitch(() => switchWorkspace(orgId, projectId));
+  };
+
+  const row = (orgId: string, p: SessionProject) => {
+    const on = orgId === org.id && p.id === open?.id;
+    return (
+      <li key={p.id} role="option" aria-selected={on}>
+        <button
+          type="button"
+          disabled={switching}
+          onClick={() => pick(orgId, p.id)}
+          className={`flex h-10 w-full items-center gap-2.5 rounded-control px-2 text-left text-[13.5px] transition-colors hover:bg-surface-2 disabled:opacity-50 ${on ? "font-semibold" : ""}`}
+        >
+          <WorkspaceAvatar name={p.name} color={p.color} logoUrl={p.logoUrl} size={28} fallback={on ? "bg-accent text-on-accent" : "bg-surface-2 text-fg-2"} />
+          <span className="min-w-0 flex-1 truncate">{p.name}</span>
+          {on && <Check size={16} aria-hidden className="shrink-0 text-accent" />}
+        </button>
+      </li>
+    );
+  };
+
+  /** Uma organização no seletor: o nome, o papel da pessoa nela e os workspaces dela que batem com a busca. */
+  const orgBlock = (m: (typeof memberships)[number], kind: "own" | "shared") => {
+    const items = orgProjects(m.id).filter(match);
+    if (term && !items.length) return null;
+    const here = m.id === org.id;
+    return (
+      <li key={m.id} className="pt-1" data-org={m.id}>
+        <button
+          type="button"
+          disabled={switching || here}
+          onClick={() => pick(m.id)}
+          title={here ? "Organização aberta" : `Abrir ${m.name}`}
+          className="flex w-full items-center gap-2 rounded-control px-2 py-1 text-left enabled:hover:bg-surface-2 disabled:cursor-default"
+        >
+          <span aria-hidden className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] text-[9.5px] font-bold ${kind === "shared" ? "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent" : "bg-surface-2 text-fg-2"}`}>
+            {initials(m.name)}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-fg">{m.name}</span>
+          {kind === "shared" && <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10.5px] text-fg-2">{ROLE_LABEL[m.role]}</span>}
+          {here && <span className="shrink-0 text-[10.5px] text-accent">aberta</span>}
+        </button>
+        <ul role="listbox" aria-label={`Workspaces de ${m.name}`}>
+          {items.map((p) => row(m.id, p))}
+          {!items.length && <li className="px-2 py-1.5 pl-9 text-[12.5px] text-fg-2">Nenhum workspace que você acessa aqui.</li>}
+        </ul>
+      </li>
+    );
+  };
 
   return (
     <Popover.Root open={show} onOpenChange={setShow}>
       <Tooltip content={title} disabled={!collapsed}>
         <Popover.Trigger
           data-tour="workspaces"
-          aria-label={`${title}, ${sub}. Trocar de workspace`}
-          className={`group flex h-[60px] w-full items-center gap-3 overflow-hidden rounded-[16px] bg-[var(--frame-hover)] px-2.5 text-left shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ring-1 transition-colors duration-150 hover:bg-[var(--frame-hover-2)] data-[state=open]:bg-[var(--frame-hover-2)] sb-closed:px-1.5 ${orgPage ? "ring-[var(--frame-accent)]/60" : "ring-[var(--frame-line)]"} ${frameFocus}`}
+          aria-label={`${title}, ${shared ? `compartilhado com você por ${org.name}` : sub}. Trocar de workspace`}
+          className={`group flex h-[60px] w-full items-center gap-3 overflow-hidden rounded-[16px] bg-[var(--frame-hover)] px-2.5 text-left shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ring-1 transition-colors duration-150 hover:bg-[var(--frame-hover-2)] data-[state=open]:bg-[var(--frame-hover-2)] sb-closed:px-1.5 ${orgPage || shared ? "ring-[var(--frame-accent)]/60" : "ring-[var(--frame-line)]"} ${frameFocus}`}
         >
           {lp || !open ? (
             <Avatar name={title} tone="org" size={40} />
@@ -125,7 +189,15 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
           )}
           <span className={`min-w-0 flex-1 ${fade}`}>
             <span className="block truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-[var(--frame-fg)]">{title}</span>
-            <span className="mt-1 block truncate text-[12px] leading-tight text-[var(--frame-muted)]">{lp || !open ? sub : org.name}</span>
+            {shared ? (
+              // organização de outra pessoa: fica escrito, não só no menu
+              <span className="mt-1 flex min-w-0 items-center gap-1 text-[12px] leading-tight text-[var(--frame-accent)]" data-shared-org title={`Compartilhado com você por ${org.name}`}>
+                <Users size={12} aria-hidden className="shrink-0" />
+                <span className="truncate">de {org.name}</span>
+              </span>
+            ) : (
+              <span className="mt-1 block truncate text-[12px] leading-tight text-[var(--frame-muted)]">{lp || !open ? sub : org.name}</span>
+            )}
           </span>
           <span className={`inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-[var(--frame-hover)] text-[var(--frame-muted)] transition-colors group-hover:text-[var(--frame-fg)] ${fade}`}>
             <ChevronsUpDown size={14} aria-hidden />
@@ -138,44 +210,57 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
           align="start"
           sideOffset={6}
           collisionPadding={10}
+          // sem a busca, o foco vai para o painel (não acende a primeira linha); o Tab continua andando pela lista
+          onOpenAutoFocus={(e) => {
+            if (total > 6) return;
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus();
+          }}
+          tabIndex={-1}
           className="pop z-[80] w-[300px] overflow-hidden rounded-card border border-line bg-card text-fg shadow-pop outline-none"
         >
           {!lp && (
             <div className="p-1.5">
-              <p className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Workspaces · {projects.length}</p>
-              {projects.length > 6 && (
-                <label className="relative mb-1 block px-1">
+              {!many && <p className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Workspaces · {projects.length}</p>}
+              {total > 6 && (
+                <label className={`relative mb-1 block px-1 ${many ? "pt-1" : ""}`}>
                   <span className="sr-only">Buscar workspace</span>
-                  <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg-2" />
+                  <Search size={15} aria-hidden className={`pointer-events-none absolute left-3.5 -translate-y-1/2 text-fg-2 ${many ? "top-[calc(50%+2px)]" : "top-1/2"}`} />
                   <input
                     autoFocus
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && list[0] && go(list[0].id)}
-                    placeholder="Buscar workspace…"
+                    onKeyDown={(e) => e.key === "Enter" && firstHit && pick(firstHit.org, firstHit.p.id)}
+                    placeholder={many ? "Buscar em todas as organizações…" : "Buscar workspace…"}
                     className="h-9 w-full rounded-control border border-line bg-field pr-2 pl-8 text-[13.5px] outline-none focus:border-accent"
                   />
                 </label>
               )}
-              <ul className="max-h-[264px] overflow-y-auto overscroll-contain" role="listbox" aria-label="Workspaces">
-                {list.map((p) => {
-                  const on = p.id === open?.id;
-                  return (
-                    <li key={p.id} role="option" aria-selected={on}>
-                      <button
-                        type="button"
-                        onClick={() => go(p.id)}
-                        className={`flex h-10 w-full items-center gap-2.5 rounded-control px-2 text-left text-[13.5px] transition-colors hover:bg-surface-2 ${on ? "font-semibold" : ""}`}
-                      >
-                        <WorkspaceAvatar name={p.name} color={p.color} logoUrl={p.logoUrl} size={28} fallback={on ? "bg-accent text-on-accent" : "bg-surface-2 text-fg-2"} />
-                        <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                        {on && <Check size={16} aria-hidden className="shrink-0 text-accent" />}
-                      </button>
-                    </li>
-                  );
-                })}
-                {!list.length && <li className="px-2 py-3 text-[13px] text-fg-2">{projects.length ? "Nenhum workspace com esse nome." : "Nenhum workspace ainda."}</li>}
-              </ul>
+              {many ? (
+                <div className="max-h-[360px] overflow-y-auto overscroll-contain" data-org-groups>
+                  {groups.own.length > 0 && (
+                    <section aria-label="Seus workspaces">
+                      <p className="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Seus workspaces</p>
+                      <ul>{groups.own.map((m) => orgBlock(m, "own"))}</ul>
+                    </section>
+                  )}
+                  {groups.shared.length > 0 && (
+                    <section aria-label="Compartilhados com você" className={groups.own.length ? "mt-1.5 border-t border-line pt-1" : ""}>
+                      <p className="flex items-center gap-1.5 px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">
+                        <Users size={12} aria-hidden /> Compartilhados com você
+                      </p>
+                      <ul>{groups.shared.map((m) => orgBlock(m, "shared"))}</ul>
+                    </section>
+                  )}
+                  {term && !firstHit && <p className="px-2 py-3 text-[13px] text-fg-2">Nenhum workspace com esse nome.</p>}
+                  {switching && <p className="px-2 py-1.5 text-[12px] text-fg-2" aria-live="polite">Abrindo…</p>}
+                </div>
+              ) : (
+                <ul className="max-h-[264px] overflow-y-auto overscroll-contain" role="listbox" aria-label="Workspaces">
+                  {list.map((p) => row(org.id, p))}
+                  {!list.length && <li className="px-2 py-3 text-[13px] text-fg-2">{projects.length ? "Nenhum workspace com esse nome." : "Nenhum workspace ainda."}</li>}
+                </ul>
+              )}
               <div className="mt-1 grid gap-0.5 border-t border-line pt-1">
                 <Link href="/painel/workspaces" onClick={() => setShow(false)} className="flex h-9 items-center gap-2.5 rounded-control px-2 text-[13.5px] text-fg-2 hover:bg-surface-2 hover:text-fg">
                   <FolderKanban size={15} aria-hidden /> Todos os workspaces
@@ -200,7 +285,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-semibold">{org.name}</span>
-                <span className="block truncate text-[11.5px] text-fg-2">Organização · {planLine(session, org.product)}</span>
+                <span className="block truncate text-[11.5px] text-fg-2">{shared ? `Compartilhada com você · ${ROLE_LABEL[role]}` : `Organização · ${planLine(session, org.product)}`}</span>
               </span>
             </div>
             <Link href="/painel/plano" onClick={() => setShow(false)} className="flex h-9 items-center gap-2.5 rounded-control px-2 text-[13.5px] text-fg-2 hover:bg-card hover:text-fg">
@@ -212,7 +297,8 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
             <Link href="/painel/configuracoes#workspace" onClick={() => setShow(false)} className="flex h-9 items-center gap-2.5 rounded-control px-2 text-[13.5px] text-fg-2 hover:bg-card hover:text-fg">
               <Settings size={15} aria-hidden /> Configurações da organização
             </Link>
-            {memberships.length > 1 && (
+            {/* a troca de organização fica na lista de cima (os workspaces de cada uma) */}
+            {lp && memberships.length > 1 && (
               <div className="mt-1 border-t border-line pt-1">
                 <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Trocar de organização</p>
                 {memberships.map((mb) => (

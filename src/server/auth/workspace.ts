@@ -100,12 +100,18 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
     viewer.memberships.find((m) => m.workspace.id === viewer.profile?.default_workspace_id) ??
     viewer.memberships[0];
 
-  const [access, usage, projects] = await Promise.all([
+  const others = viewer.memberships.map((m) => m.workspace.id).filter((id) => id !== current.workspace.id);
+  const [access, usage, projects, otherProjects] = await Promise.all([
     supabase.from("workspace_access").select("*").eq("workspace_id", current.workspace.id).maybeSingle(),
     supabase.from("workspace_usage").select("*").eq("workspace_id", current.workspace.id).maybeSingle(),
     // os workspaces (projetos) que a pessoa acessa: o RLS já corta os de outros
     supabase.from("projects").select("id, name, color, logo_path").eq("workspace_id", current.workspace.id).is("archived_at", null).order("created_at").limit(500),
+    // os das outras organizações (a sua e as compartilhadas): o seletor mostra tudo e troca direto
+    others.length
+      ? supabase.from("projects").select("id, name, color, logo_path, workspace_id").in("workspace_id", others).is("archived_at", null).order("created_at").limit(500)
+      : Promise.resolve({ data: [] as { id: string; name: string; color: string | null; logo_path: string | null; workspace_id: string }[], error: null }),
   ]);
+  if (otherProjects.error) console.error("[vyz] workspaces das outras organizações", otherProjects.error);
   if (access.error) console.error("[vyz] acesso do workspace", access.error);
   if (usage.error) console.error("[vyz] uso do workspace", usage.error);
   if (projects.error) console.error("[vyz] workspaces da organização", projects.error);
@@ -158,7 +164,15 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
       activeConnections: u?.active_connections ?? 0,
       projects: u?.projects ?? 0,
     },
-    memberships: viewer.memberships.map((m) => ({ id: m.workspace.id, name: m.workspace.name, role: m.role })),
+    memberships: viewer.memberships.map((m) => ({
+      id: m.workspace.id,
+      name: m.workspace.name,
+      role: m.role,
+      projects:
+        m.workspace.id === current.workspace.id
+          ? projectList
+          : (otherProjects.data ?? []).filter((p) => p.workspace_id === m.workspace.id).map((p) => ({ id: p.id, name: p.name, color: p.color, logoUrl: publicAssetUrl(p.logo_path) })),
+    })),
     projects: projectList,
     currentProjectId: openProject,
   };
