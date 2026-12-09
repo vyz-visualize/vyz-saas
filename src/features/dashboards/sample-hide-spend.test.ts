@@ -33,7 +33,7 @@ describe("dashboard de exemplo", () => {
 
   it("coluna oculta some da tabela", () => {
     const prefs = { sample: { columns: { hidden: ["ctr"], shown: [] } } };
-    const header = /<th scope="col"[^>]*>CTR</;
+    const header = /<th scope="col"[^>]*>CTR \(link\)</;
     expect(render(spec("vyz-ecommerce", "campanhas"))).toMatch(header);
     expect(render(spec("vyz-ecommerce", "campanhas", prefs))).not.toMatch(header);
   });
