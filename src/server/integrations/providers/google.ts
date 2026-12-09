@@ -19,6 +19,7 @@ import "server-only";
 // .../google-ads/api/rest/auth.
 
 import { serverEnv } from "@/server/env";
+import { isVyzServiceAccount, vyzServiceAccountTokens } from "./google-service-account";
 import { fetchJson, fetchOk, form } from "./http";
 import { ProviderError, type DiscoveredAccount, type OAuthProvider, type OAuthTokens } from "./types";
 
@@ -27,7 +28,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 export const ADS = "https://googleads.googleapis.com/v26";
-const ADWORDS_SCOPE = "https://www.googleapis.com/auth/adwords";
+export const ADWORDS_SCOPE = "https://www.googleapis.com/auth/adwords";
 const SCOPES = ["openid", "email", "profile", ADWORDS_SCOPE];
 const MAX_ROOTS = 50;
 const MAX_PAGES = 5;
@@ -109,6 +110,50 @@ async function search(customerId: string, query: string, headers: Record<string,
   return rows;
 }
 
+/** Contas de anúncio abaixo de uma conta acessível (ela mesma, ou as que um MCC administra). */
+async function addAccountsUnder(root: string, headers: Record<string, string>, found: Map<string, DiscoveredAccount>): Promise<void> {
+  let rows: CustomerClient[];
+  try {
+    rows = await search(root, HIERARCHY_QUERY, headers);
+  } catch (err) {
+    // Conta acessível que não abre na API (cancelada, sem permissão) não derruba a lista.
+    if (err instanceof ProviderError && err.status && err.status < 500 && err.status !== 429) return;
+    throw err;
+  }
+  const self = rows.find((c) => Number(c.level ?? 0) === 0);
+  const viaManager = self?.manager === true;
+  for (const c of rows) {
+    // MCCs não têm métricas; entram só as contas de anúncio.
+    if (!c.id || c.manager === true || found.has(c.id)) continue;
+    found.set(c.id, {
+      platform_id: "google",
+      external_id: dashed(c.id),
+      name: (c.descriptiveName?.trim() || `Conta ${dashed(c.id)}`).slice(0, 200),
+      currency: c.currencyCode && /^[A-Z]{3}$/.test(c.currencyCode) ? c.currencyCode : "BRL",
+      timezone: c.timeZone || "America/Sao_Paulo",
+      status: accountStatus(c.status),
+      business_external_id: null,
+      business_name: null,
+      manager_external_id: viaManager ? dashed(root) : null,
+      // login_customer_id: cabeçalho que a sincronização usa para ler esta conta.
+      metadata: {
+        source: "google",
+        customer_id: c.id,
+        login_customer_id: viaManager ? root : c.id,
+        manager_name: viaManager ? (self?.descriptiveName ?? null) : null,
+        test_account: c.testAccount === true,
+      },
+    });
+  }
+}
+
+/** Contas de anúncio de um ID informado pelo cliente (conexão pela conta de serviço do VYZ). */
+export async function googleAccountsUnder(accessToken: string, customerId: string): Promise<DiscoveredAccount[]> {
+  const found = new Map<string, DiscoveredAccount>();
+  await addAccountsUnder(customerId, adsHeaders(accessToken), found);
+  return [...found.values()];
+}
+
 export function googleProvider(): OAuthProvider {
   return {
     id: "google",
@@ -162,45 +207,13 @@ export function googleProvider(): OAuthProvider {
         .slice(0, MAX_ROOTS);
 
       const found = new Map<string, DiscoveredAccount>();
-      for (const root of roots) {
-        let rows: CustomerClient[];
-        try {
-          rows = await search(root, HIERARCHY_QUERY, headers);
-        } catch (err) {
-          // Conta acessível que não abre na API (cancelada, sem permissão) não derruba a lista.
-          if (err instanceof ProviderError && err.status && err.status < 500 && err.status !== 429) continue;
-          throw err;
-        }
-        const self = rows.find((c) => Number(c.level ?? 0) === 0);
-        const viaManager = self?.manager === true;
-        for (const c of rows) {
-          // MCCs não têm métricas; entram só as contas de anúncio.
-          if (!c.id || c.manager === true || found.has(c.id)) continue;
-          found.set(c.id, {
-            platform_id: "google",
-            external_id: dashed(c.id),
-            name: (c.descriptiveName?.trim() || `Conta ${dashed(c.id)}`).slice(0, 200),
-            currency: c.currencyCode && /^[A-Z]{3}$/.test(c.currencyCode) ? c.currencyCode : "BRL",
-            timezone: c.timeZone || "America/Sao_Paulo",
-            status: accountStatus(c.status),
-            business_external_id: null,
-            business_name: null,
-            manager_external_id: viaManager ? dashed(root) : null,
-            // login_customer_id: cabeçalho que a sincronização usa para ler esta conta.
-            metadata: {
-              source: "google",
-              customer_id: c.id,
-              login_customer_id: viaManager ? root : c.id,
-              manager_name: viaManager ? (self?.descriptiveName ?? null) : null,
-              test_account: c.testAccount === true,
-            },
-          });
-        }
-      }
+      for (const root of roots) await addAccountsUnder(root, headers, found);
       return [...found.values()];
     },
 
     async refresh(refreshToken) {
+      // conexão pela conta de serviço do VYZ: token novo de 1 hora com a chave do servidor
+      if (isVyzServiceAccount(refreshToken)) return vyzServiceAccountTokens(ADWORDS_SCOPE);
       const { clientId, clientSecret } = credentials();
       const res = await fetchJson<TokenResponse>(TOKEN_URL, {
         ...form({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),

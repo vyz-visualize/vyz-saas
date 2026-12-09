@@ -153,7 +153,7 @@ describe("checkToken (GA4 por conta de serviço)", () => {
   });
 
   it("o que não é chave de conta de serviço nem sai do servidor", async () => {
-    await expect(checkToken("ga4", { json: '{"type":"authorized_user"}' })).rejects.toMatchObject({ fields: { json: expect.stringContaining("passo 3") } });
+    await expect(checkToken("ga4", { json: '{"type":"authorized_user"}' })).rejects.toMatchObject({ fields: { json: expect.stringContaining("arquivo JSON") } });
     expect(calls).toHaveLength(0);
   });
 });

@@ -5,6 +5,7 @@
 // Só dados e regras puras: o tutorial aparece na tela e o servidor usa as mesmas regras.
 
 import type { ProviderId } from "./providers";
+import { VYZ_SA_EMAIL } from "./vyz-service-account";
 
 /** Marca gravada nos escopos da conexão: o token veio colado pelo cliente, do app dele. */
 export const TOKEN_SCOPE = "vyz:token";
@@ -24,6 +25,8 @@ export type TokenStep = {
   link?: { href: string; label: string };
   /** Lista que acompanha o passo (permissões a marcar, por exemplo). */
   items?: string[];
+  /** Texto para copiar com um clique (o e-mail da conta de serviço do VYZ, por exemplo). */
+  copy?: string;
 };
 
 export type TokenGuide = {
@@ -83,40 +86,67 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     ],
   },
 
-  ga4: {
-    provider: "ga4",
-    title: "Conectar o GA4 com uma conta de serviço",
+  google: {
+    provider: "google",
+    title: "Conectar o Google Ads sem o login do Google",
     intro:
-      "Sem login do Google: você cria uma conta de serviço no Google Cloud, dá a ela acesso de Leitor no GA4 e cola aqui a chave dela. A chave não expira. Leva uns 10 minutos.",
+      "Use se o login do Google mostrar \"Este app está bloqueado\" ou se a sua empresa não deixa autorizar apps. Você dá ao VYZ acesso só de leitura na conta do Google Ads e informa o ID dela. Leva 2 minutos e não precisa de senha nem de chave.",
     steps: [
       {
-        title: "Crie um projeto e ligue as APIs",
-        text: "No Google Cloud, crie um projeto (ou use um que já tenha) e ative a Google Analytics Data API e a Google Analytics Admin API.",
-        link: { href: "https://console.cloud.google.com/apis/library", label: "Abrir a biblioteca de APIs" },
+        title: "Copie o e-mail de leitura do VYZ",
+        text: "É uma conta de serviço do VYZ, usada só para ler os dados dos seus anúncios.",
+        copy: VYZ_SA_EMAIL,
       },
       {
-        title: "Crie a conta de serviço",
-        text: "Em IAM e administrador > Contas de serviço, clique em Criar conta de serviço, dê um nome (por exemplo, vyz) e conclua sem escolher papéis.",
-        link: { href: "https://console.cloud.google.com/iam-admin/serviceaccounts", label: "Abrir contas de serviço" },
+        title: "Adicione como Somente leitura no Google Ads",
+        text: "No Google Ads, clique em Administrador (ícone de engrenagem) > Acesso e segurança > botão + . Cole o e-mail, escolha o nível Somente leitura e clique em Adicionar conta. Não precisa aceitar convite: o acesso vale na hora. Se você usa uma conta de administrador (MCC), pode adicionar nela para liberar todas as contas de baixo.",
+        link: { href: "https://ads.google.com/aw/accountaccess/users", label: "Abrir Acesso e segurança" },
       },
       {
-        title: "Baixe a chave JSON",
-        text: "Abra a conta de serviço, vá em Chaves > Adicionar chave > Criar nova chave e escolha JSON. O arquivo baixa no computador.",
+        title: "Informe o ID da conta",
+        text: "O ID tem 10 números (123-456-7890) e aparece no topo do Google Ads, ao lado do nome da conta. Se adicionou numa MCC, informe o ID da MCC. O VYZ confere na hora e mostra as contas que enxerga.",
+      },
+    ],
+    fields: [{ name: "customer_id", label: "ID da conta do Google Ads", placeholder: "123-456-7890" }],
+    notes: [
+      "O VYZ só lê: não altera campanhas, orçamentos nem anúncios. Para cortar o acesso, desconecte aqui ou tire o e-mail em Acesso e segurança.",
+      "Se o Google Ads recusar o e-mail por regra de domínio da sua empresa, peça ao administrador da conta para liberar ou use a conta de administrador (MCC) de quem cuida dos anúncios.",
+    ],
+  },
+
+  ga4: {
+    provider: "ga4",
+    title: "Conectar o GA4 sem o login do Google",
+    intro:
+      "Use se o login do Google mostrar \"Este app está bloqueado\" ou se a sua empresa não deixa autorizar apps. O jeito mais rápido é dar ao VYZ acesso de Leitor na propriedade e informar o ID dela (2 minutos, sem senha nem chave). Se preferir, cole a chave JSON de uma conta de serviço sua (veja no fim).",
+    steps: [
+      {
+        title: "Copie o e-mail de leitura do VYZ",
+        text: "É uma conta de serviço do VYZ, usada só para ler os relatórios do GA4.",
+        copy: VYZ_SA_EMAIL,
       },
       {
-        title: "Dê acesso de Leitor no GA4",
-        text: "No GA4, vá em Administrador > Gerenciamento de acesso à propriedade (ou à conta, para liberar todas as propriedades dela), clique em + e adicione o e-mail da conta de serviço (termina em iam.gserviceaccount.com) com a função Leitor.",
+        title: "Adicione como Leitor no GA4",
+        text: "No GA4, vá em Administrador > Gerenciamento de acesso à propriedade > botão + > Adicionar usuários. Cole o e-mail, desmarque \"Notificar novos usuários por e-mail\", escolha a função Leitor e clique em Adicionar.",
         link: { href: "https://analytics.google.com/analytics/web/", label: "Abrir o GA4" },
       },
       {
-        title: "Cole a chave aqui",
-        text: "Abra o arquivo JSON num editor de texto, copie tudo e cole no campo abaixo. O VYZ confere na hora e mostra as propriedades que a conta de serviço enxerga.",
+        title: "Informe o ID da propriedade",
+        text: "Em Administrador > Detalhes da propriedade, copie o ID da propriedade (só números, como 412345678) e cole abaixo. O VYZ confere na hora.",
       },
     ],
-    fields: [{ name: "json", label: "Chave JSON da conta de serviço", placeholder: '{ "type": "service_account", … }', hint: "Fica guardada criptografada e não aparece de novo." }],
+    fields: [
+      { name: "property", label: "ID da propriedade do GA4", placeholder: "412345678" },
+      {
+        name: "json",
+        label: "Ou: chave JSON da sua conta de serviço (opcional)",
+        placeholder: '{ "type": "service_account", … }',
+        hint: "Só se a sua empresa não deixa adicionar e-mails de fora. Com a chave colada, o ID acima não é usado. Fica guardada criptografada e não aparece de novo.",
+      },
+    ],
     notes: [
-      "Se o Google Cloud não deixar criar a chave, a sua empresa bloqueou chaves de conta de serviço: peça ao administrador do Google Workspace ou use um projeto de uma conta pessoal.",
-      "Para cortar o acesso, desconecte aqui ou tire a conta de serviço do GA4.",
+      "Chave própria: no Google Cloud, crie um projeto, ative a Google Analytics Data API e a Admin API, crie uma conta de serviço em IAM e administrador > Contas de serviço, baixe a chave em Chaves > Adicionar chave > JSON, adicione o e-mail dela como Leitor no GA4 e cole o conteúdo do arquivo no campo acima.",
+      "O VYZ só lê. Para cortar o acesso, desconecte aqui ou tire o e-mail do GA4.",
     ],
   },
 
@@ -245,7 +275,7 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */
-export const PLAIN_FIELDS = new Set(["app_id", "domain"]);
+export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property"]);
 
 /** O auth_code do TikTok, colado sozinho ou dentro do endereço do retorno. */
 export function tiktokAuthCode(raw: string): string {

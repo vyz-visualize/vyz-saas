@@ -10,7 +10,9 @@ import { cleanToken, jwtExpiry, metaTokenProblem, tiktokAuthCode, TOKEN_SCOPE } 
 import { AppError, appError } from "@/server/supabase/errors";
 import { markOwnAppToken } from "./meta-auth";
 import { GA4_SCOPE, ga4Provider } from "./providers/ga4";
-import { packServiceAccount, parseServiceAccountKey, serviceAccountTokens } from "./providers/google-service-account";
+import { googleCustomerId, ga4PropertyId, VYZ_SA_EMAIL, VYZ_SA_SCOPE } from "@/features/integrations/vyz-service-account";
+import { packServiceAccount, parseServiceAccountKey, serviceAccountTokens, vyzServiceAccountTokens } from "./providers/google-service-account";
+import { ADWORDS_SCOPE, googleAccountsUnder } from "./providers/google";
 import { fetchJson } from "./providers/http";
 import { kommoDomain, kommoProvider } from "./providers/kommo";
 import { linkedinProvider } from "./providers/linkedin";
@@ -28,8 +30,11 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
   switch (provider) {
     case "meta":
       return checkMetaToken(fields.token ?? "");
+    case "google":
+      return checkGoogleVyz(fields.customer_id ?? "");
     case "ga4":
-      return checkGa4Key(fields.json ?? "");
+      // Com a chave colada, usa a conta de serviço do cliente; sem ela, a do VYZ e o ID da propriedade.
+      return (fields.json ?? "").trim() ? checkGa4Key(fields.json ?? "") : checkGa4Vyz(fields.property ?? "");
     case "tiktok":
       return checkTiktok(fields);
     case "linkedin":
@@ -131,7 +136,7 @@ async function checkMetaToken(raw: string): Promise<TokenCheck> {
 
 async function checkGa4Key(raw: string): Promise<TokenCheck> {
   const key = parseServiceAccountKey(raw);
-  if (!key) throw fieldError("Isso não parece a chave JSON de uma conta de serviço do Google. Cole o conteúdo inteiro do arquivo baixado no passo 3.", "json");
+  if (!key) throw fieldError("Isso não parece a chave JSON de uma conta de serviço do Google. Cole o conteúdo inteiro do arquivo JSON baixado (como fazer, no fim do tutorial).", "json");
   const packed = packServiceAccount(key);
   let tokens: OAuthTokens;
   try {
@@ -141,15 +146,63 @@ async function checkGa4Key(raw: string): Promise<TokenCheck> {
   }
   try {
     const accounts = await ga4Provider().listAccounts(tokens.accessToken);
-    if (!accounts.length) throw fieldError(`A conta de serviço não enxerga nenhuma propriedade. Adicione ${key.client_email} como Leitor no GA4 (passo 4) e tente de novo.`, "json");
+    if (!accounts.length) throw fieldError(`A conta de serviço não enxerga nenhuma propriedade. Adicione ${key.client_email} como Leitor no GA4 e tente de novo.`, "json");
     return {
       tokens: { ...tokens, scopes: [GA4_SCOPE, TOKEN_SCOPE] },
       profile: asToken({ id: key.client_email, name: key.client_email, email: key.client_email }),
       accounts,
     };
   } catch (err) {
-    throw platformError(err, "Google", { field: "json", forbidden: "O Google recusou a leitura: confira se a Google Analytics Admin API e a Data API estão ativas no projeto (passo 1)." });
+    throw platformError(err, "Google", { field: "json", forbidden: "O Google recusou a leitura: confira se a Google Analytics Admin API e a Data API estão ativas no projeto da conta de serviço." });
   }
+}
+
+// ---- Google Ads e GA4 pela conta de serviço do VYZ ---------------------------------------------
+// O cliente adiciona VYZ_SA_EMAIL como usuário de leitura e informa o ID. Só entram as contas
+// desse ID (a conta de serviço é uma só para todos os clientes); actions.ts ainda confere que
+// nenhum outro workspace já conectou o mesmo ID por este caminho.
+
+const vyzProfile = (kind: string, id: string, label: string): ProviderProfile => ({ id: `vyzsa:${kind}:${id}`, name: `Acesso de leitura VYZ · ${label}`, email: VYZ_SA_EMAIL });
+
+async function checkGoogleVyz(raw: string): Promise<TokenCheck> {
+  const id = googleCustomerId(raw);
+  if (!id) throw fieldError("O ID da conta do Google Ads tem 10 números, como 123-456-7890 (aparece no topo do Google Ads).", "customer_id");
+  const dashedId = `${id.slice(0, 3)}-${id.slice(3, 6)}-${id.slice(6)}`;
+  let tokens: OAuthTokens;
+  try {
+    tokens = await vyzServiceAccountTokens(ADWORDS_SCOPE);
+  } catch (err) {
+    throw platformError(err, "Google", { field: "customer_id" });
+  }
+  let accounts: DiscoveredAccount[];
+  try {
+    accounts = await googleAccountsUnder(tokens.accessToken, id);
+  } catch (err) {
+    throw platformError(err, "Google Ads", { field: "customer_id" });
+  }
+  if (!accounts.length) {
+    throw fieldError(`O VYZ ainda não enxerga a conta ${dashedId}. Confira o passo 2 (${VYZ_SA_EMAIL} como Somente leitura nessa conta) e tente de novo em 1 minuto.`, "customer_id");
+  }
+  return { tokens: { ...tokens, scopes: [ADWORDS_SCOPE, TOKEN_SCOPE, VYZ_SA_SCOPE] }, profile: vyzProfile("google", id, dashedId), accounts };
+}
+
+async function checkGa4Vyz(raw: string): Promise<TokenCheck> {
+  const id = ga4PropertyId(raw);
+  if (!id) throw fieldError("O ID da propriedade do GA4 só tem números (Administrador > Detalhes da propriedade). Ou cole a chave JSON da sua conta de serviço.", "property");
+  let tokens: OAuthTokens;
+  try {
+    tokens = await vyzServiceAccountTokens(GA4_SCOPE);
+  } catch (err) {
+    throw platformError(err, "Google", { field: "property" });
+  }
+  let accounts: DiscoveredAccount[];
+  try {
+    accounts = (await ga4Provider().listAccounts(tokens.accessToken)).filter((a) => a.external_id === id);
+  } catch (err) {
+    throw platformError(err, "GA4", { field: "property" });
+  }
+  if (!accounts.length) throw fieldError(`O VYZ ainda não enxerga a propriedade ${id}. Confira o passo 2 (${VYZ_SA_EMAIL} como Leitor nessa propriedade) e tente de novo em 1 minuto.`, "property");
+  return { tokens: { ...tokens, scopes: [GA4_SCOPE, TOKEN_SCOPE, VYZ_SA_SCOPE] }, profile: vyzProfile("ga4", id, `propriedade ${id}`), accounts };
 }
 
 // ---- TikTok (app do cliente) ----------------------------------------------------------------

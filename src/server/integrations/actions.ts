@@ -29,6 +29,7 @@ import { syncAdAccount } from "@/server/sync/run";
 import { connectClock, saveConnection } from "./flow";
 import { providerForConnection } from "./providers";
 import { checkToken } from "./token-flow";
+import { isVyzServiceAccountConnection, VYZ_SA_SCOPE } from "@/features/integrations/vyz-service-account";
 import { readConnectionTokens } from "./tokens";
 import { trialLocksProvider } from "@/features/workspace/trial";
 
@@ -192,6 +193,24 @@ export async function connectWithToken(provider: string, fields: Record<string, 
     } catch (err) {
       await log("integration.connect_failed", { code: err instanceof Error && "code" in err ? String(err.code) : "unknown" });
       throw err;
+    }
+    // Conta de serviço do VYZ (uma só para todos): a mesma conta do Google Ads ou propriedade do
+    // GA4 só pode ser ligada por este caminho em um workspace. Evita alguém ler a conta de outro
+    // cliente só sabendo o ID.
+    if (isVyzServiceAccountConnection(checked.tokens.scopes)) {
+      const ids = checked.accounts.map((a) => a.external_id);
+      const { data: taken } = await admin
+        .from("ad_accounts")
+        .select("external_id, connections!inner(scopes)")
+        .eq("platform_id", provider)
+        .in("external_id", ids)
+        .neq("workspace_id", workspaceId)
+        .contains("connections.scopes", [VYZ_SA_SCOPE]);
+      if (taken?.length) {
+        await log("integration.connect_failed", { code: "vyz_sa_taken" });
+        const msg = "Essa conta já está conectada em outro workspace pelo acesso de leitura do VYZ. Fale com o suporte do VYZ.";
+        throw appError("validation", msg, { [provider === "google" ? "customer_id" : "property"]: msg });
+      }
     }
     const { enabled } = await saveConnection({ admin, workspaceId, userId: session.user.id, provider, isMock: false, ...checked, connectStartedAt, log });
     refresh();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VYZ_SA_EMAIL } from "./vyz-service-account";
 import { PROVIDER_IDS } from "./providers";
 import { cleanToken, isTokenConnection, jwtExpiry, META_TOKEN_PERMISSIONS, metaTokenProblem, tiktokAuthCode, TOKEN_GUIDES, TOKEN_SCOPE, tokenGuide } from "./token-connect";
 
@@ -41,9 +42,9 @@ describe("conexão por token", () => {
     }
   });
 
-  it("token em todas as plataformas com API e conferência pronta; Google Ads e RD Station seguem só pelo login", () => {
-    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "hubspot", "kommo", "linkedin", "meta", "pipedrive", "salesforce", "tiktok"]);
-    expect(tokenGuide("google")).toBeNull();
+  it("token em todas as plataformas com API e conferência pronta; Google Ads pelo e-mail de leitura do VYZ; RD Station só pelo login", () => {
+    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "google", "hubspot", "kommo", "linkedin", "meta", "pipedrive", "salesforce", "tiktok"]);
+    expect(tokenGuide("google")?.steps[0]?.copy).toBe(VYZ_SA_EMAIL);
     expect(tokenGuide("rdstation")).toBeNull();
     for (const g of Object.values(TOKEN_GUIDES)) {
       expect(g!.fields.length).toBeGreaterThan(0);

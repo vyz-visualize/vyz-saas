@@ -31,7 +31,7 @@ export default function Privacidade() {
       <ul>
         <li><strong>Cadastro:</strong> nome, e-mail, senha (guardada apenas como hash) e, se você entrar com Google ou Apple, o identificador e o e-mail fornecidos por esses serviços.</li>
         <li><strong>Empresa e cobrança:</strong> razão social ou nome, CPF ou CNPJ, endereço de cobrança, plano contratado e histórico de faturas. Os dados de pagamento são processados pelo parceiro de pagamentos ou pela loja de aplicativos; não armazenamos os dados completos do meio de pagamento.</li>
-        <li><strong>Contas de anúncio conectadas:</strong> quando você autoriza, pela Meta (anúncios no Facebook e no Instagram) e pelo Google Ads (GA4 em breve), recebemos tokens de acesso, os dados das contas de anúncio e as métricas das campanhas (investimento, impressões, cliques, conversões e receita), com os nomes e as prévias dos anúncios. Das Páginas do Facebook e dos perfis do Instagram que você escolher, recebemos os números do perfil e dos posts (seguidores, alcance, visualizações e interações).</li>
+        <li><strong>Contas de anúncio conectadas:</strong> quando você autoriza, pela Meta (anúncios no Facebook e no Instagram) e pelo Google Ads e pelo Google Analytics 4 (GA4), recebemos tokens de acesso, os dados das contas de anúncio e as métricas das campanhas (investimento, impressões, cliques, conversões e receita), com os nomes e as prévias dos anúncios. Das Páginas do Facebook e dos perfis do Instagram que você escolher, recebemos os números do perfil e dos posts (seguidores, alcance, visualizações e interações).</li>
         <li><strong>Conteúdo:</strong> dashboards, landing pages, logotipos e configurações que você cria.</li>
         <li><strong>WhatsApp:</strong> o número que você cadastrar para receber relatórios e alertas, se usar esse recurso.</li>
         <li><strong>Uso e segurança:</strong> endereço IP, tipo de navegador ou aparelho, data e hora de acesso, ações realizadas no Serviço e registros de login, mantidos para segurança e auditoria.</li>
@@ -68,8 +68,15 @@ export default function Privacidade() {
             <li><code>instagram_manage_insights</code>: ler o alcance, as visualizações e as interações do perfil, dos posts, dos reels e dos stories.</li>
           </ul>
         </li>
-        <li><strong>Google:</strong> <code>https://www.googleapis.com/auth/adwords</code> (ler as contas do Google Ads; é a única permissão que o Google oferece para essa API, mas o {C.name} não faz alterações) e <code>openid</code>, <code>email</code> e <code>profile</code> (mostrar qual login está conectado).</li>
+        <li><strong>Google:</strong> <code>https://www.googleapis.com/auth/adwords</code> (ler as contas do Google Ads; é a única permissão que o Google oferece para essa API, mas o {C.name} não faz alterações), <code>https://www.googleapis.com/auth/analytics.readonly</code> (ler, só para leitura, as propriedades do GA4 que você escolher: sessões, usuários, origens de tráfego, páginas e conversões) e <code>openid</code>, <code>email</code> e <code>profile</code> (mostrar qual login está conectado).</li>
       </ul>
+      <p>
+        O uso e a transferência, pelo {C.name}, de informações recebidas das APIs do Google seguem a{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Política de dados do usuário dos serviços de API do Google</a>,
+        incluindo os requisitos de Uso Limitado. Os dados do Google Ads e do GA4 servem só para montar os dashboards, alertas, relatórios e sugestões que
+        você vê no {C.name}; não são usados para publicidade, não são vendidos nem repassados a corretores de dados e não são usados para treinar modelos
+        de inteligência artificial.
+      </p>
 
       <h2>5. O que não fazemos</h2>
       <p>Não vendemos seus dados e não os compartilhamos com terceiros para publicidade. Os dados das contas conectadas servem só para prestar o Serviço a você.</p>
@@ -80,7 +87,11 @@ export default function Privacidade() {
         <li>hospedagem e banco de dados (infraestrutura em nuvem);</li>
         <li>processamento de pagamentos e gestão de assinaturas da loja de aplicativos;</li>
         <li>envio de e-mails, de mensagens de WhatsApp e de notificações;</li>
-        <li>as plataformas de anúncio que você mesmo conectou, para a leitura e as alterações autorizadas por você.</li>
+        <li>as plataformas de anúncio que você mesmo conectou, só para a leitura autorizada por você;</li>
+        <li>
+          provedor de inteligência artificial (Anthropic, pela API do Claude), quando você usa a Vyz, a assistente do {C.name}: recebe as métricas do
+          dashboard usadas para responder à sua pergunta, trata os dados em nosso nome e, pelos termos comerciais da API, não os usa para treinar modelos.
+        </li>
       </ul>
       <p>Também podemos compartilhar dados quando exigido por lei ou por ordem de autoridade competente.</p>
 
@@ -101,7 +112,7 @@ export default function Privacidade() {
       <ul>
         <li>Dados da conta: enquanto ela existir.</li>
         <li>Tokens de acesso: até você desconectar a conta ou revogar o acesso.</li>
-        <li>Métricas de anúncios já importadas: até a exclusão da organização, mesmo depois de desconectar a conta.</li>
+        <li>Métricas de anúncios e do GA4 já importadas: até a exclusão da organização, mesmo depois de desconectar a conta. Você pode pedir a exclusão desses dados a qualquer momento pelo e-mail de privacidade ou pela página de exclusão de dados.</li>
         <li>Registros de acesso: no mínimo 6 meses, como exige o Marco Civil da Internet.</li>
         <li>Faturas e dados fiscais: pelo prazo da legislação tributária (em geral, 5 anos), sem vínculo com seu perfil depois da exclusão da conta.</li>
       </ul>

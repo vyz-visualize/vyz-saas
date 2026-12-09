@@ -4,7 +4,7 @@
 // token; o servidor confere na hora (connectWithToken) e grava a conexão como o login faria.
 // Só aparece para quem pode conectar e nas plataformas com tutorial (token-connect.ts).
 
-import { CircleCheck, ExternalLink, KeyRound, LoaderCircle } from "lucide-react";
+import { Check, CircleCheck, Copy, ExternalLink, KeyRound, LoaderCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Modal, ModalActions, TextField } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
@@ -18,7 +18,10 @@ import { useOptionalWorkspaceSession } from "@/features/workspace/WorkspaceProvi
 
 type Result = { accounts: number; enabled: number };
 
-export function TokenConnectButton({ provider, canManage = true, locked = false, label = "Usar token", className = "" }: { provider: ProviderId; canManage?: boolean; /** Teste grátis: plataforma travada, sem o token. */ locked?: boolean; label?: string; className?: string }) {
+/** Google Ads e GA4 conectam pela conta de serviço do VYZ, sem token: o botão diz isso. */
+const DEFAULT_LABEL: Partial<Record<ProviderId, string>> = { google: "Conectar sem login do Google", ga4: "Conectar sem login do Google" };
+
+export function TokenConnectButton({ provider, canManage = true, locked = false, label, className = "" }: { provider: ProviderId; canManage?: boolean; /** Teste grátis: plataforma travada, sem o token. */ locked?: boolean; label?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const guide = tokenGuide(provider);
   const session = useOptionalWorkspaceSession();
@@ -26,8 +29,8 @@ export function TokenConnectButton({ provider, canManage = true, locked = false,
   if (!guide || !canManage || trialLocked) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`${btnSmallGhost} ${className}`} aria-label={`Conectar ${PROVIDERS[provider].name} com token`}>
-        <KeyRound size={15} aria-hidden /> {label}
+      <button type="button" onClick={() => setOpen(true)} className={`${btnSmallGhost} ${className}`} aria-label={`${label ?? DEFAULT_LABEL[provider] ?? "Usar token"}: ${PROVIDERS[provider].name}`}>
+        <KeyRound size={15} aria-hidden /> {label ?? DEFAULT_LABEL[provider] ?? "Usar token"}
       </button>
       {open && <TokenModal guide={guide} onClose={() => setOpen(false)} />}
     </>
@@ -55,7 +58,7 @@ function TokenModal({ guide, onClose }: { guide: TokenGuide; onClose: () => void
           <p className="flex items-start gap-2.5 text-[15px] leading-relaxed">
             <CircleCheck size={20} aria-hidden className="mt-0.5 shrink-0 text-success" />
             <span>
-              Conectado. O token enxerga {plural(done.accounts, "conta", "contas")}
+              Conectado. O VYZ enxerga {plural(done.accounts, "conta", "contas")}
               {done.enabled ? `; ${plural(done.enabled, "já está ligada", "já estão ligadas")} e sincronizando.` : ". Escolha quais ligar na lista de contas."}
             </span>
           </p>
@@ -93,6 +96,7 @@ function TokenModal({ guide, onClose }: { guide: TokenGuide; onClose: () => void
                       ))}
                     </ul>
                   )}
+                  {s.copy && <CopyBox text={s.copy} />}
                   {s.link && (
                     <a href={s.link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-accent hover:underline">
                       {s.link.label} <ExternalLink size={13} aria-hidden />
@@ -143,5 +147,26 @@ function TokenModal({ guide, onClose }: { guide: TokenGuide; onClose: () => void
         </form>
       )}
     </Modal>
+  );
+}
+
+function CopyBox({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-2 rounded-control border border-line bg-card px-3 py-2">
+      <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-fg select-all">{text}</code>
+      <button
+        type="button"
+        className={btnSmallGhost}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          });
+        }}
+      >
+        {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />} {copied ? "Copiado" : "Copiar"}
+      </button>
+    </div>
   );
 }

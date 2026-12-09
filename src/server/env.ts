@@ -53,6 +53,8 @@ const Schema = z
     GOOGLE_OAUTH_CLIENT_ID: optional,
     GOOGLE_OAUTH_CLIENT_SECRET: optional,
     GOOGLE_ADS_DEVELOPER_TOKEN: optional,
+    /** Chave JSON (ou JSON em base64) da conta de serviço do VYZ: conexão do Google Ads e do GA4 sem login. */
+    VYZ_GOOGLE_SA_KEY: optional,
     /** Logins das demais plataformas (OAuth). Sem o par, o botão Conectar não aparece. */
     TIKTOK_APP_ID: optional,
     TIKTOK_APP_SECRET: optional,

@@ -6,6 +6,7 @@ import "server-only";
 // (JWT assinado com a chave, RFC 7523). A chave nunca sai do servidor nem vai para log.
 
 import { createSign } from "node:crypto";
+import { serverEnv } from "@/server/env";
 import { fetchJson, form } from "./http";
 import { ProviderError, type OAuthTokens } from "./types";
 
@@ -63,4 +64,27 @@ export async function serviceAccountTokens(packed: string, scope: string): Promi
     expiresAt: new Date(Date.now() + (res.expires_in ?? 3600) * 1000).toISOString(),
     scopes: [scope],
   };
+}
+
+// ---- Conta de serviço do VYZ -----------------------------------------------------------------
+// Uma só, do projeto do VYZ (que tem acesso à Google Ads API). O cliente adiciona o e-mail dela
+// como usuário de leitura no Google Ads ou no GA4. A chave fica só na variável de ambiente
+// VYZ_GOOGLE_SA_KEY (JSON ou JSON em base64); no Vault vai só a marca "vyzsa:<escopo>".
+
+const VYZ_PREFIX = "vyzsa:";
+export const isVyzServiceAccount = (refresh: string | null | undefined) => !!refresh?.startsWith(VYZ_PREFIX);
+
+function vyzKey(): ServiceAccountKey {
+  const raw = serverEnv().VYZ_GOOGLE_SA_KEY?.trim();
+  if (!raw) throw new ProviderError("nao_configurado", "Google: falta VYZ_GOOGLE_SA_KEY (chave da conta de serviço do VYZ)");
+  const text = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+  const key = parseServiceAccountKey(text);
+  if (!key) throw new ProviderError("nao_configurado", "Google: VYZ_GOOGLE_SA_KEY não é uma chave de conta de serviço");
+  return key;
+}
+
+/** Token de 1 hora da conta de serviço do VYZ; o "refresh token" guardado é só a marca. */
+export async function vyzServiceAccountTokens(scope: string): Promise<OAuthTokens> {
+  const tokens = await serviceAccountTokens(packServiceAccount(vyzKey()), scope);
+  return { ...tokens, refreshToken: `${VYZ_PREFIX}${scope}` };
 }
