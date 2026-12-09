@@ -50,6 +50,11 @@ const SHARED_PROJECTS = [
   { id: "00000000-0000-4000-8000-0000000000a2", name: "Costa Consórcios", color: "#0ea5a0" },
 ];
 
+const SECOND_OWN = [
+  { id: "00000000-0000-4000-8000-0000000000b1", name: "Workspace 1", color: "#dc2626" },
+  { id: "00000000-0000-4000-8000-0000000000b2", name: "Workspace 2", color: "#c2410c" },
+];
+
 function session(tier: Exclude<Tier, "personalizado">, role: MemberRole, sharedOpen = false): WorkspaceSession {
   if (sharedOpen) {
     const base = session(tier, "owner");
@@ -58,9 +63,10 @@ function session(tier: Exclude<Tier, "personalizado">, role: MemberRole, sharedO
       workspace: { ...base.workspace, id: "ws2", name: "Marina Costa", slug: "marina-costa" },
       role: "member",
       memberships: [
-        { id: "ws1", name: "Agência Exemplo", role: "owner", projects: BENCH_PROJECTS },
-        { id: "ws2", name: "Marina Costa", role: "member", projects: SHARED_PROJECTS },
-        { id: "ws3", name: "Clínica Bem Estar", role: "viewer", projects: [] },
+        { id: "ws1", name: "Agência Exemplo", role: "owner", plan: "Padrão", projects: BENCH_PROJECTS },
+        { id: "ws4", name: "AGÊNCIA EXEMPLO", role: "owner", plan: "Sem plano", projects: SECOND_OWN },
+        { id: "ws2", name: "Marina Costa", role: "member", plan: "Avançado", projects: SHARED_PROJECTS },
+        { id: "ws3", name: "Clínica Bem Estar", role: "viewer", plan: "Básico", projects: [] },
       ],
       projects: SHARED_PROJECTS,
       currentProjectId: SHARED_PROJECTS[0].id,
@@ -73,9 +79,11 @@ function session(tier: Exclude<Tier, "personalizado">, role: MemberRole, sharedO
     access: { hasAccess: true, tier, status: "active", interval: "year", accountsQuantity: PLAN_PROJECTS[tier], currentPeriodEnd: day(-200), cancelAtPeriodEnd: false, entitlements: ENTITLEMENTS[tier] },
     usage: { dashboards: 4, landingPages: 0, publishedLandingPages: 0, enabledAdAccounts: 5, billableAccounts: 5, activeConnections: 2, projects: 3 },
     memberships: [
-      { id: "ws1", name: "Agência Exemplo", role, projects: BENCH_PROJECTS },
-      { id: "ws2", name: "Marina Costa", role: "member", projects: SHARED_PROJECTS },
-      { id: "ws3", name: "Clínica Bem Estar", role: "viewer", projects: [] },
+      { id: "ws1", name: "Agência Exemplo", role, plan: TIER_LABEL[tier], projects: BENCH_PROJECTS },
+      // a segunda organização própria, de nome parecido (o caso que confundia no seletor)
+      { id: "ws4", name: "AGÊNCIA EXEMPLO", role: "owner", plan: "Sem plano", projects: SECOND_OWN },
+      { id: "ws2", name: "Marina Costa", role: "member", plan: "Avançado", projects: SHARED_PROJECTS },
+      { id: "ws3", name: "Clínica Bem Estar", role: "viewer", plan: "Básico", projects: [] },
     ],
     projects: BENCH_PROJECTS,
     currentProjectId: P1,

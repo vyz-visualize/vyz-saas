@@ -10,7 +10,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { parsePlanDbId } from "@/features/pricing/pricing";
-import { ENTITLEMENTS, TIERS, type Entitlements, type Tier } from "@/features/pricing/entitlements";
+import { ENTITLEMENTS, TIER_LABEL, TIERS, type Entitlements, type Tier } from "@/features/pricing/entitlements";
 import { hasRole, type MemberRole, type OnboardingStep, type SubscriptionStatus, type WorkspaceSession } from "@/features/workspace/session";
 import { ACTIVE_PROJECT_COOKIE, ACTIVE_WORKSPACE_COOKIE } from "@/lib/supabase/cookies";
 import type { Tables } from "@/lib/supabase/database.types";
@@ -101,7 +101,7 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
     viewer.memberships[0];
 
   const others = viewer.memberships.map((m) => m.workspace.id).filter((id) => id !== current.workspace.id);
-  const [access, usage, projects, otherProjects] = await Promise.all([
+  const [access, usage, projects, otherProjects, otherAccess] = await Promise.all([
     supabase.from("workspace_access").select("*").eq("workspace_id", current.workspace.id).maybeSingle(),
     supabase.from("workspace_usage").select("*").eq("workspace_id", current.workspace.id).maybeSingle(),
     // os workspaces (projetos) que a pessoa acessa: o RLS já corta os de outros
@@ -110,8 +110,19 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
     others.length
       ? supabase.from("projects").select("id, name, color, logo_path, workspace_id").in("workspace_id", others).is("archived_at", null).order("created_at").limit(500)
       : Promise.resolve({ data: [] as { id: string; name: string; color: string | null; logo_path: string | null; workspace_id: string }[], error: null }),
+    // o plano de cada uma: no seletor, diferencia organizações de nome parecido ("Vyz · Padrão", "VYZ · Sem plano")
+    others.length
+      ? supabase.from("workspace_access").select("workspace_id, plan_id, has_access, is_trial, trial_ended").in("workspace_id", others)
+      : Promise.resolve({ data: [] as { workspace_id: string | null; plan_id: string | null; has_access: boolean | null; is_trial: boolean | null; trial_ended: boolean | null }[], error: null }),
   ]);
   if (otherProjects.error) console.error("[vyz] workspaces das outras organizações", otherProjects.error);
+  if (otherAccess.error) console.error("[vyz] plano das outras organizações", otherAccess.error);
+  const planOf = (row: { plan_id: string | null; has_access: boolean | null; is_trial: boolean | null; trial_ended: boolean | null } | null | undefined): string => {
+    const tier = tierOf(row?.plan_id);
+    if (row?.has_access && row.is_trial) return "Teste grátis";
+    if (row?.has_access && tier) return TIER_LABEL[tier];
+    return row?.trial_ended ? "Teste encerrado" : "Sem plano";
+  };
   if (access.error) console.error("[vyz] acesso do workspace", access.error);
   if (usage.error) console.error("[vyz] uso do workspace", usage.error);
   if (projects.error) console.error("[vyz] workspaces da organização", projects.error);
@@ -168,6 +179,7 @@ export async function composeWorkspaceSession(supabase: DB, viewer: Viewer, pref
       id: m.workspace.id,
       name: m.workspace.name,
       role: m.role,
+      plan: planOf(m.workspace.id === current.workspace.id ? a : (otherAccess.data ?? []).find((r) => r.workspace_id === m.workspace.id)),
       projects:
         m.workspace.id === current.workspace.id
           ? projectList

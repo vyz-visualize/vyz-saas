@@ -127,52 +127,58 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
     startSwitch(() => switchWorkspace(orgId, projectId));
   };
 
-  const row = (orgId: string, p: SessionProject) => {
+  /** Um workspace. Com mais de uma organização, a de cada um vem embaixo (com o plano ou o papel da pessoa). */
+  const row = (orgId: string, p: SessionProject, sub?: string) => {
     const on = orgId === org.id && p.id === open?.id;
     return (
-      <li key={p.id} role="option" aria-selected={on}>
+      <li key={`${orgId}-${p.id}`} role="option" aria-selected={on} data-org={orgId}>
         <button
           type="button"
           disabled={switching}
           onClick={() => pick(orgId, p.id)}
-          className={`flex h-10 w-full items-center gap-2.5 rounded-control px-2 text-left text-[13.5px] transition-colors hover:bg-surface-2 disabled:opacity-50 ${on ? "font-semibold" : ""}`}
+          className={`flex w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors hover:bg-surface-2 disabled:opacity-50 ${sub ? "h-12" : "h-10"}`}
         >
           <WorkspaceAvatar name={p.name} color={p.color} logoUrl={p.logoUrl} size={28} fallback={on ? "bg-accent text-on-accent" : "bg-surface-2 text-fg-2"} />
-          <span className="min-w-0 flex-1 truncate">{p.name}</span>
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate text-[13.5px] ${on ? "font-semibold" : ""}`}>{p.name}</span>
+            {sub && <span className="block truncate text-[11.5px] leading-tight text-fg-2">{sub}</span>}
+          </span>
           {on && <Check size={16} aria-hidden className="shrink-0 text-accent" />}
         </button>
       </li>
     );
   };
 
-  /** Uma organização no seletor: o nome, o papel da pessoa nela e os workspaces dela que batem com a busca. */
-  const orgBlock = (m: (typeof memberships)[number], kind: "own" | "shared") => {
-    const items = orgProjects(m.id).filter(match);
-    if (term && !items.length) return null;
-    const here = m.id === org.id;
+  /**
+   * Um grupo (seus ou compartilhados): só workspaces, cada um com a organização embaixo. Organização
+   * sem workspace para a pessoa vira uma linha de "abrir a organização" no fim, apagada.
+   */
+  const group = (members: typeof memberships, kind: "own" | "shared") => {
+    // com uma organização só no grupo, o nome dela embaixo de cada workspace seria repetição
+    const named = kind === "shared" || members.length > 1;
+    const sub = (m: (typeof memberships)[number]) => (!named ? undefined : kind === "shared" ? `${m.name} · ${ROLE_LABEL[m.role]}` : m.plan ? `${m.name} · ${m.plan}` : m.name);
+    const rows = members.flatMap((m) => orgProjects(m.id).filter(match).map((p) => row(m.id, p, sub(m))));
+    const empty = term ? [] : members.filter((m) => !orgProjects(m.id).length);
     return (
-      <li key={m.id} className="pt-1" data-org={m.id}>
-        <button
-          type="button"
-          disabled={switching || here}
-          onClick={() => pick(m.id)}
-          title={here ? "Organização aberta" : `Abrir ${m.name}`}
-          className="flex w-full items-center gap-2 rounded-control px-2 py-1 text-left enabled:hover:bg-surface-2 disabled:cursor-default"
-        >
-          <span aria-hidden className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] text-[9.5px] font-bold ${kind === "shared" ? "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent" : "bg-surface-2 text-fg-2"}`}>
-            {initials(m.name)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-fg">{m.name}</span>
-          {kind === "shared" && <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10.5px] text-fg-2">{ROLE_LABEL[m.role]}</span>}
-          {here && <span className="shrink-0 text-[10.5px] text-accent">aberta</span>}
-        </button>
-        <ul role="listbox" aria-label={`Workspaces de ${m.name}`}>
-          {items.map((p) => row(m.id, p))}
-          {!items.length && <li className="px-2 py-1.5 pl-9 text-[12.5px] text-fg-2">Nenhum workspace que você acessa aqui.</li>}
-        </ul>
-      </li>
+      <ul role="listbox" aria-label={kind === "own" ? "Seus workspaces" : "Compartilhados com você"}>
+        {rows}
+        {empty.map((m) => (
+          <li key={m.id} data-org={m.id}>
+            <button type="button" disabled={switching || m.id === org.id} onClick={() => pick(m.id)} className="flex h-12 w-full items-center gap-2.5 rounded-control px-2 text-left text-fg-2 enabled:hover:bg-surface-2 disabled:cursor-default">
+              <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] border border-dashed border-line text-[10px] font-bold">
+                {initials(m.name)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px]">{m.id === org.id ? m.name : `Abrir ${m.name}`}</span>
+                <span className="block truncate text-[11.5px] leading-tight">Organização sem workspaces para você{kind === "shared" ? ` · ${ROLE_LABEL[m.role]}` : ""}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     );
   };
+  const count = (members: typeof memberships) => members.reduce((n, m) => n + orgProjects(m.id).length, 0);
 
   return (
     <Popover.Root open={show} onOpenChange={setShow}>
@@ -237,19 +243,19 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
                 </label>
               )}
               {many ? (
-                <div className="max-h-[360px] overflow-y-auto overscroll-contain" data-org-groups>
+                <div className="max-h-[min(460px,52dvh)] overflow-y-auto overscroll-contain" data-org-groups>
                   {groups.own.length > 0 && (
                     <section aria-label="Seus workspaces">
-                      <p className="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Seus workspaces</p>
-                      <ul>{groups.own.map((m) => orgBlock(m, "own"))}</ul>
+                      <p className="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">Seus workspaces · {count(groups.own)}</p>
+                      {group(groups.own, "own")}
                     </section>
                   )}
                   {groups.shared.length > 0 && (
                     <section aria-label="Compartilhados com você" className={groups.own.length ? "mt-1.5 border-t border-line pt-1" : ""}>
                       <p className="flex items-center gap-1.5 px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-[0.07em] text-fg-2 uppercase">
-                        <Users size={12} aria-hidden /> Compartilhados com você
+                        <Users size={12} aria-hidden /> Compartilhados com você · {count(groups.shared)}
                       </p>
-                      <ul>{groups.shared.map((m) => orgBlock(m, "shared"))}</ul>
+                      {group(groups.shared, "shared")}
                     </section>
                   )}
                   {term && !firstHit && <p className="px-2 py-3 text-[13px] text-fg-2">Nenhum workspace com esse nome.</p>}

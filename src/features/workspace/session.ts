@@ -71,7 +71,7 @@ export type WorkspaceSession = {
    * Organizações de que a pessoa participa (a sua e as compartilhadas com ela, com o papel dela em
    * cada uma) e os workspaces de cada uma que ela acessa: o seletor do topo mostra tudo junto.
    */
-  memberships: { id: string; name: string; role: MemberRole; projects?: SessionProject[] }[];
+  memberships: { id: string; name: string; role: MemberRole; /** Rótulo do plano da organização ("Padrão", "Teste grátis", "Sem plano"). */ plan?: string; projects?: SessionProject[] }[];
   /** Workspaces (clientes; na tabela, projetos) que a pessoa acessa, do mais antigo para o mais novo. */
   projects?: SessionProject[];
   /** Workspace aberto por último (cookie vyz-project), se a pessoa ainda acessa; null sem nenhum. */
