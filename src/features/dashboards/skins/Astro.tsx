@@ -40,6 +40,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { metric } from "@/features/metrics/definitions";
 import { PAGES } from "@/features/templates/pages";
+import { PAGE_PLATFORM } from "@/features/templates/dashboards/composed";
 import type { PageId } from "@/features/templates/types";
 import { SkinBar, SkinChrome, SkinPage } from "./bklit-blocks";
 import { SkinGrid } from "./SkinGrid";
@@ -89,7 +90,10 @@ const groupOf = (p: PageId) => GROUP[p] ?? "Mídia paga";
 
 /** A parte do título que qualifica a aba, no degradê ("Visão geral Google + Meta"). */
 function qualifier(p: PageId, platforms: string[]): string {
-  if (p === "visao-geral" || p === "campanhas" || p === "criativos") return platforms.length ? platforms.join(" + ") : "consolidado";
+  // aba de uma plataforma só (Criativos e Público são da Meta): o nome dela, não a soma
+  const only = PAGE_PLATFORM[p];
+  if (p === "criativos" && only) return platformLabel(only);
+  if (p === "visao-geral" || p === "campanhas") return platforms.length ? platforms.join(" + ") : "consolidado";
   if (p === "meta-ads") return "Facebook + Instagram";
   if (p === "google-ads") return "detalhado";
   if (p === "site") return "GA4";
@@ -113,7 +117,7 @@ export function AstroSkin({ ctx, name, client, pages, active, onPage, periodLabe
   const platforms = adPlatforms(ctx);
   const compare = ctx.compare !== false;
   const strength = useMemo(() => strengths(ctx.ds.campaigns, compare), [ctx.ds.campaigns, compare]);
-  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds.current]);
+  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds]);
   const chosen = ctx.ds.campaigns.find((c) => c.id === selected) ?? null;
   const pick = (id: string) => {
     setSelected(id);
