@@ -138,6 +138,12 @@ export function astroVars(t: Tokens): CSSProperties {
     "--a-compare": t.compare,
     "--a-sidebar": t.sidebar,
     "--a-gradient": GRADIENT,
+    // tokens da VYZ que a barra do topo e os controles usam (período, comparar, ações): sem eles, no escuro, ficavam com as cores do claro
+    "--surface-2": t.muted2,
+    "--nav-bg": t.card,
+    "--field": t.card,
+    "--elev-card": t.shadowCard,
+    "--elev-pop": t.shadowFloat,
     // gráficos da Bklit: a grade, o rótulo dos eixos e a mira na paleta do Astro
     "--chart-grid": t.scheme === "dark" ? "#26222f" : "#eceef5",
     "--chart-crosshair": t.violet,

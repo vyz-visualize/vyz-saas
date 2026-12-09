@@ -56,8 +56,8 @@ export function TrendPanel({ ctx, t }: { ctx: Ctx; t: T }) {
   const m = options.some((o) => o.value === chosen) ? chosen : options[0].value;
   const platforms = adPlatforms(ctx);
   const showPrev = ctx.compare !== false && ctx.ds.previous.length > 0;
-  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds.current]);
-  const prevDays = useMemo(() => chrono(ctx.ds.previous), [ctx.ds.previous]);
+  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds]);
+  const prevDays = useMemo(() => chrono(ctx.ds.previous), [ctx.ds]);
 
   const pick = (d: DayRow, id: PlatformId | null): number => {
     const p = id ? d.byPlatform[id] : null;
