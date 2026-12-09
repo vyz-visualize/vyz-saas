@@ -341,6 +341,8 @@ export function DailyChart({ points, dates, labels, series, format, formatY, sum
   const data = useMemo(() => points.map((p, i) => ({ date: dates[i], ...p })), [points, dates]);
   const peak = Math.max(1, ...points.flatMap((p) => series.map((s) => p[s.key] ?? 0)));
   const left = Math.ceil(textWidth(formatY(peak), 11)) + 16;
+  // tudo inteiro (contagens, centavos): o eixo só marca inteiros, sem repetir número
+  const integerY = points.every((p) => series.every((s) => Number.isInteger(p[s.key] ?? 0)));
   return (
     <div role="img" aria-label={summary} className="flex min-h-0 flex-1 flex-col text-[11px]">
       <FitChart className="flex-1" minHeight={150}>
@@ -359,7 +361,7 @@ export function DailyChart({ points, dates, labels, series, format, formatY, sum
                   <Line key={s.key} dataKey={s.key} stroke={s.color} strokeWidth={2.3} curve={curveMonotoneX} fadeEdges={false} />
                 ),
               )}
-              <YAxis formatValue={(v) => (v === 0 ? "" : formatY(v))} numTicks={4} />
+              <YAxis formatValue={(v) => (v === 0 ? "" : formatY(v))} numTicks={4} integerTicks={integerY} />
               <XAxis labels={labels} numTicks={ticks} />
               <ChartTooltip showDatePill={false} rows={(p) => series.map((s) => ({ color: s.color, label: s.label, value: format(s.key, Number(p[s.key] ?? 0)) }))} />
             </ComposedChart>

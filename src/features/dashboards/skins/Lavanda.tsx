@@ -5,6 +5,7 @@
 // painel escuro com a lista de campanhas e o detalhe da escolhida em lilás. Sem dado
 // inventado: o status das campanhas não vem das plataformas, então não aparece.
 
+import { useTabsScroll } from "./useTabsScroll";
 import {
   AlertCircle,
   ArrowDownRight,
@@ -108,6 +109,8 @@ export function LavandaSkin({
 }: SkinProps) {
   // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
   const pageName = usePageName();
+  // abas que não cabem: rolam de lado, com a borda esmaecida do lado em que há mais
+  const [tabsRef, tabsStyle] = useTabsScroll<HTMLElement>(active);
   // "Mês anterior fechado": o mês inteiro contra o mês antes dele (não contra o trecho do período anterior)
   const monthOn = !!month?.active && !!month.before;
   const ctx = monthOn ? { ...baseCtx, prev: month!.before! } : baseCtx;
@@ -777,16 +780,20 @@ export function LavandaSkin({
           >
             {days.length}
           </span>
+          {/* o fundo escuro fica por fora: o esmaecido das abas que não cabem não apaga a pílula */}
+          <div className="flex min-w-0 max-w-full rounded-full p-1" style={{ background: C.dark }}>
           <nav
+            ref={tabsRef}
             data-tour="abas"
-            className="flex min-w-0 max-w-full flex-nowrap gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
-            style={{ background: C.dark }}
+            className="flex min-w-0 max-w-full flex-nowrap gap-1 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
+            style={tabsStyle}
           >
             {pages.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => onPage?.(p)}
+                aria-current={p === active ? "page" : undefined}
                 className="rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors"
                 style={
                   p === active
@@ -799,6 +806,7 @@ export function LavandaSkin({
               </button>
             ))}
           </nav>
+          </div>
           {/* os atalhos de enfeite (PDF, agenda, link, sino) e o avatar repetido não tinham ação: saíram */}
         </div>
 

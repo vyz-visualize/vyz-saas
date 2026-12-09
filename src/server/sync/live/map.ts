@@ -430,6 +430,8 @@ const PLACEMENT_OF: Record<string, string> = {
   "messenger|messenger_inbox": "messenger_inbox",
   "messenger|messenger_stories": "messenger_stories",
   "threads|threads_feed": "threads_feed",
+  "whatsapp|whatsapp_status": "whatsapp_status",
+  "whatsapp|status": "whatsapp_status",
 };
 
 const DEVICE_OF: Record<string, string> = { android_smartphone: "android", android_tablet: "tablet", iphone: "iphone", ipad: "tablet", ipod: "iphone", desktop: "desktop" };

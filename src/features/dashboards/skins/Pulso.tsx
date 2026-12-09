@@ -415,7 +415,7 @@ export function PulsoSkin({
                           <div className="min-w-0 px-1 pb-5">
                             <p className="text-[10.5px] text-white/70">{label(ctx, "convRate")}</p>
                             <p className="text-[15px] leading-tight font-semibold whitespace-nowrap tnum @[420px]:text-[18px] @[520px]:text-[22px]">{value(ctx, "convRate")}</p>
-                            <p className="text-[11px] text-white/70">{GOAL_INVITE} de custo</p>
+                            <p className="text-[11px] text-white/70">{ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}</p>
                           </div>
                         )}
                       </div>
@@ -460,7 +460,7 @@ export function PulsoSkin({
                         <div className="min-w-0">
                           <p className="text-[26px] leading-tight font-bold tnum">{value(ctx, cost)}</p>
                           <p className="text-[11px] text-white/85">
-                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : `${GOAL_INVITE} de custo`}
+                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}
                           </p>
                         </div>
                         {pages.includes("campanhas") && (
@@ -486,7 +486,7 @@ export function PulsoSkin({
                         </>
                       ) : (
                         <p className="m-auto text-center text-[12.5px]" style={{ color: C.fg2 }}>
-                          {ctx.hideSpend ? "Investimento oculto neste link." : `${BUDGET_INVITE} para ver se o mês vai estourar ou sobrar.`}
+                          {ctx.hideSpend ? "Investimento oculto neste link." : ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para ver se o mês vai estourar ou sobrar.`}
                         </p>
                       )}
                     </Card>

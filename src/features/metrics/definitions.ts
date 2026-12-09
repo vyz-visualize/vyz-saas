@@ -74,9 +74,9 @@ export const VOCAB: Record<Profile, { conv: string; one: string; cpa: string }> 
 const BASE: Record<MetricId, MetricDef> = {
   spend: { id: "spend", label: "Investimento", format: "brlCompact", better: "neutral" },
   impressions: { id: "impressions", label: "Impressões", format: "int", better: "up" },
-  clicks: { id: "clicks", label: "Cliques", format: "int", better: "up" },
-  ctr: { id: "ctr", label: "CTR", format: "pct", better: "up", help: "Cliques ÷ impressões do período inteiro, não média de médias." },
-  cpc: { id: "cpc", label: "CPC", format: "brl", better: "down" },
+  clicks: { id: "clicks", label: "Cliques no link", format: "int", better: "up", help: "Na Meta, os cliques no link (não todos os cliques); no Google, os cliques." },
+  ctr: { id: "ctr", label: "CTR (link)", format: "pct", better: "up", help: "Cliques no link ÷ impressões do período inteiro, não média de médias." },
+  cpc: { id: "cpc", label: "CPC (link)", format: "brl", better: "down", help: "Investimento ÷ cliques no link." },
   cpm: { id: "cpm", label: "CPM", format: "brl", better: "down" },
   conversions: { id: "conversions", label: "Conversões", format: "int", better: "up", help: "Confirmadas na fonte de verdade (GA4 ou CRM), sem dupla contagem." },
   cpa: { id: "cpa", label: "CPA", format: "brl", better: "down" },

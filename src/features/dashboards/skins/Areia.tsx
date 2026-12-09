@@ -6,6 +6,7 @@
 // mostra o detalhe dela embaixo. Sem CRM, as etapas dele viram um convite só. Nas abas de cada
 // plataforma, "de onde vem o lead" (AreiaParts). Gráficos da Bklit UI.
 
+import { useTabsScroll } from "./useTabsScroll";
 import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
 import { BadgeCheck, CalendarDays, CircleDollarSign, Handshake, Percent, Target, Users } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -53,6 +54,8 @@ const TONE = { fg: P.fg, fg2: P.fg2, line: P.line, accent: P.accent, good: TEAL,
 export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, pageCtx, cards: creativeCards }: SkinProps) {
   // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
   const pageName = usePageName();
+  // abas que não cabem: rolam de lado, com a borda esmaecida do lado em que há mais
+  const [tabsRef, tabsStyle] = useTabsScroll<HTMLElement>(active);
   const [mode, setMode] = useState<"dia" | "semana">("dia");
   // o trilho do funil: a etapa escolhida (começa no lead)
   const [stagePick, setStagePick] = useState("lead");
@@ -140,7 +143,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
         title={label(ctx, costKey)}
         v={value(ctx, costKey)}
         delta={hide ? undefined : change(ctx, costKey)}
-        note={hide ? "oculto neste link" : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })} · ${ctx.cur[costKey] <= ctx.ds.goal ? "dentro" : "acima"}` : GOAL_INVITE}
+        note={hide ? "oculto neste link" : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })} · ${ctx.cur[costKey] <= ctx.ds.goal ? "dentro" : "acima"}` : ctx.quiet ? undefined : GOAL_INVITE}
         // com alvo: a barra com o marcador do alvo no lugar da minilinha
         values={hide || hasGoal(ctx.ds) ? undefined : daily(ctx, costKey)}
         footer={!hide && hasGoal(ctx.ds) ? <BulletBar value={ctx.cur[costKey]} target={ctx.ds.goal} color={ctx.cur[costKey] <= ctx.ds.goal ? TEAL : P.error} tone={TONE} label={`${label(ctx, costKey)} ${value(ctx, costKey)} contra o alvo de ${brl(ctx.ds.goal, { decimals: false })}.`} /> : undefined}
@@ -228,7 +231,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
           <p className="text-[12px] text-fg-2">O investimento está oculto neste link.</p>
         ) : !hasBudget(ctx.ds) ? (
           <p className="text-[12px] text-fg-2">
-            <span className="font-medium text-accent">{BUDGET_INVITE}</span> para ver o quanto já foi usado e onde o mês fecha.
+            {ctx.quiet ? "Sem verba do mês definida." : <><span className="font-medium text-accent">{BUDGET_INVITE}</span> para ver o quanto já foi usado e onde o mês fecha.</>}
           </p>
         ) : (
           <>
@@ -348,7 +351,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
             </span>
             <p className="text-[13px] font-semibold tracking-tight">{client}</p>
           </div>
-          <nav data-tour="abas" className="order-last flex w-full min-w-0 flex-nowrap gap-x-5 overflow-x-auto [scrollbar-width:none] @[900px]:order-none @[900px]:w-auto @[900px]:flex-1 @[900px]:basis-0 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
+          <nav ref={tabsRef} style={tabsStyle} data-tour="abas" className="order-last flex w-full min-w-0 flex-nowrap gap-x-5 overflow-x-auto [scrollbar-width:none] @[900px]:order-none @[900px]:w-auto @[900px]:flex-1 @[900px]:basis-0 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
             {pages.map((p) => (
               <button
                 key={p}

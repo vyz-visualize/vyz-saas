@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CoverageNotice } from "@/features/dashboards/CoverageNotice";
 import { canArrangeLayout } from "@/features/dashboards/layout/model";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -71,7 +72,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
       />
     );
 
-  const { period, customDays } = periodFromQuery(query, d.settings);
+  const { period, customDays, range } = periodFromQuery(query, d.settings);
   const filters = parseFilters(query);
   // só a abertura da página conta: filtrar, limpar e trocar o período não
   if (!(await isSamePageNavigation(`/painel/dashboards/${d.id}`))) {
@@ -107,18 +108,19 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
       <div style={brandVars(color)}>
         {/* editar, compartilhar e exportar ficam na barra do topo da tela, não no dashboard */}
         <FocusBarActions>{actions}</FocusBarActions>
-        <Suspense key={`${period}:${customDays}`} fallback={<LiveDashboardSkeleton />}>
+        <Suspense key={`${period}:${customDays}:${range?.from ?? ""}:${range?.to ?? ""}`} fallback={<LiveDashboardSkeleton />}>
           <LiveDashboard
             dashboardId={d.id}
             period={period}
             customDays={customDays}
+            range={range}
             pageIds={d.pages}
             initialPage={q.page}
             creatives={access}
             metricPrefs={d.metricPrefs}
             filters={filters}
             canCustomize={canEdit}
-            toolbar={<PeriodNav period={period} customDays={customDays} />}
+            toolbar={<PeriodNav period={period} customDays={customDays} range={range} />}
             logo={<BrandMark brand={brand} />}
             autoRefresh
           />
@@ -133,7 +135,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
 
   const template = anyDashboardTemplate(d.templateId);
   // contas ligadas: o modelo desenha com os dados reais delas; sem nenhuma, a amostra (com o aviso fixo)
-  const { realData, linkedPlatforms, sourceExtras, sync, mmm } = await loadDashboardData(d, template, { period, customDays });
+  const { realData, linkedPlatforms, sourceExtras, sync, mmm, coverage } = await loadDashboardData(d, template, { period, customDays, range });
   const sample = !realData;
   // "Conectar" no aviso: com conta ativa no workspace, liga ao dashboard (editar); sem nenhuma, conecta em Contas
   const hasEnabledAccounts = sample ? await workspaceHasEnabledAccounts(session.workspace.id) : false;
@@ -142,6 +144,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   const coverData = hasCoverSkin(template?.skin) || d.pages.includes("mmm") ? await loadCoverData(await createServerSupabase(), d.id, session.workspace.id) : undefined;
   return (
     <>
+      <CoverageNotice coverage={coverage} />
       {sample && <SampleNotice connectHref={hasEnabledAccounts ? `/painel/dashboards/${d.id}/editar` : "/painel/contas"} canConnect={canEdit} />}
       <SampleDashboard
         realData={realData}
@@ -160,7 +163,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
           client: d.client,
           pages: d.pages,
           pageTitles: d.pageTitles,
-          settings: { ...d.settings, period, customDays },
+          settings: { ...d.settings, period, customDays, range },
           metricPrefs: d.metricPrefs,
           layout: d.layout,
           metricGoals: d.metricGoals,
@@ -174,10 +177,10 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
         initialFilters={filters}
         backHref="/painel/dashboards"
         creatives={
-          template && !realData ? sampleCreatives(template, { name: d.name, client: d.client, settings: d.settings }, d.pages, access, { period, customDays, filters }) : undefined
+          template && !realData ? sampleCreatives(template, { name: d.name, client: d.client, settings: d.settings }, d.pages, access, { period, customDays, range, filters }) : undefined
         }
         creativesAccess={{ tier: access.tier, upsell: true, tab: q.tab }}
-        extraMetrics={template && !realData ? sampleExtras(template, { name: d.name, client: d.client, settings: d.settings }, { period, customDays, filters }) : undefined}
+        extraMetrics={template && !realData ? sampleExtras(template, { name: d.name, client: d.client, settings: d.settings }, { period, customDays, range, filters }) : undefined}
       />
       {/* no modelo que toma a tela toda, a vitrine ganha de volta o respiro da página (globals.css) */}
       <div className="focus-extra">{upsell}</div>

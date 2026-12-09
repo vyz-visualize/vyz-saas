@@ -10,6 +10,7 @@
 // vendas e receita em venda, agendamentos em saúde. Com a planilha do lançamento ligada
 // (features/import/launch-sheet.ts), o funil e a origem dos leads passam a ser os dela.
 
+import { useTabsScroll } from "./useTabsScroll";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -47,7 +48,7 @@ import { useElementSize } from "@/components/charts/useSize";
 import type { PlatformId } from "@/features/accounts/platforms";
 import { platformPart } from "@/features/metrics/compute";
 import { metric, type MetricId } from "@/features/metrics/definitions";
-import { funnelRows, type FunnelRow } from "@/features/metrics/funnel";
+import { funnelRows, stepRate, type FunnelRow } from "@/features/metrics/funnel";
 import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
 import { PAGES } from "@/features/templates/pages";
 import { usePageName } from "../page-names";
@@ -150,10 +151,12 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
 function Rail({ pages, active, onPage, sections }: { pages: PageId[]; active: PageId; onPage?: (p: PageId) => void; /** Na primeira aba: atalhos para as seções dela. */ sections?: { id: string; label: string; icon: LucideIcon }[] }) {
   // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
   const pageName = usePageName();
+  // no estreito as abas viram uma faixa que rola de lado: a borda esmaece do lado em que há mais
+  const [tabsRef, tabsStyle] = useTabsScroll<HTMLElement>(active);
   return (
     // no largo, a barra de ícones fica no meio da altura da tela (coluna fixa da altura da tela, centralizada)
     <div className="contents @[900px]:sticky @[900px]:top-0 @[900px]:z-20 @[900px]:flex @[900px]:h-[calc(100dvh-6rem)] @[900px]:w-10 @[900px]:shrink-0 @[900px]:items-center @[900px]:self-start">
-    <nav data-tour="abas" aria-label="Páginas do dashboard" className="flex min-w-0 shrink-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] @[900px]:max-h-full @[900px]:w-10 @[900px]:flex-col @[900px]:overflow-visible @[900px]:pb-0">
+    <nav ref={tabsRef} style={tabsStyle} data-tour="abas" aria-label="Páginas do dashboard" className="flex min-w-0 shrink-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] @[900px]:max-h-full @[900px]:w-10 @[900px]:flex-col @[900px]:overflow-visible @[900px]:pb-0">
       {sections && sections.length > 1 && (
         <>
           {sections.map((sec) => (
@@ -567,8 +570,19 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
   const withGoal = hasGoal(ds);
   const costLabel = label(ctx, g.cost);
 
-  const funnel = useMemo(() => funnelRows(ds.funnel), [ds.funnel]);
   const counted = ds.funnel.some((s) => s.count != null);
+  // o card mostra, de cada etapa, a parte que passou da anterior (com contagem real) ou a parte do
+  // total (amostra), sempre com uma casa, pela regra de src/lib/format (pct): "13,0%", nunca "13%"
+  const funnel = useMemo(
+    () =>
+      funnelRows(ds.funnel).map((r, i) => {
+        if (i === 0) return r;
+        if (!counted) return { ...r, display: pct(r.value / 100, 1) };
+        const rate = stepRate(ds.funnel, i);
+        return { ...r, display: rate == null ? "—" : pct(rate / 100, 1) };
+      }),
+    [ds.funnel, counted],
+  );
 
   // sem o investimento (link que esconde a verba), os dois medidores de dinheiro saem e os outros ocupam a fileira
   // negócio local: de onde vêm (estados) e a hora de pico (as quebras da Meta; sem elas, os blocos saem)
@@ -602,7 +616,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
         campaigns={topCampaigns.map((c) => ({ id: c.id, name: c.name, note: `${platformName(c.platform)} · ${int(c.conversions)} ${resultLower}` }))}
         campaignShare={campaignTotal > 0 ? pct(topCampaigns.reduce((a, c) => a + c.conversions, 0) / campaignTotal, 0) : "—"}
         funnel={funnel}
-        funnelSource={launch ? "Planilha do lançamento" : funnel[0] ? `% sobre o total de ${plural(funnel[0].label.toLowerCase())}` : ""}
+        funnelSource={launch ? "Planilha do lançamento" : funnel[0] ? (counted ? "% de quem chegou à etapa anterior" : `% sobre o total de ${plural(funnel[0].label.toLowerCase())}`) : ""}
         funnelValue={launch ? (launch.value > 0 ? brlCompact(launch.value) : int(launch.sales)) : counted && funnel[0] ? funnel[0].display : int(total)}
         funnelUnit={launch ? (launch.value > 0 ? "em vendas" : "vendas") : counted && funnel[0] ? funnel[0].label.toLowerCase() : resultLower}
         platforms={ds.adPlatforms.map((id, i) => ({ id, name: platformName(id), color: colorAt(i) }))}
@@ -684,7 +698,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
               fecha em {brlCompact(projected)} de {brlCompact(budget.monthly)}
             </Status>
           ) : (
-            <span className="text-[11.5px] font-medium text-accent">{BUDGET_INVITE}</span>
+            <span className="text-[11.5px] font-medium text-accent">{ctx.quiet ? "" : BUDGET_INVITE}</span>
           )}
         </div>
         {spendBy.length > 1 && <Legend items={spendBy.map((s) => ({ label: s.label, color: s.color, note: spendTotal > 0 ? pct(s.value / spendTotal, 0) : undefined }))} />}
@@ -738,7 +752,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
           summary={withGoal ? `${costLabel}: ${value(ctx, g.cost)}, ${pct(cost / ds.goal, 0)} do alvo de ${brl(ds.goal, { decimals: false })}.` : `${costLabel}: ${value(ctx, g.cost)}. Alvo não definido.`}
         />
         <div className="mt-1 flex shrink-0 justify-center">
-          {withGoal ? <Status good={cost <= ds.goal}>{cost <= ds.goal ? "dentro do alvo" : "acima do alvo"}</Status> : <span className="text-[11.5px] font-medium text-accent">{GOAL_INVITE}</span>}
+          {withGoal ? <Status good={cost <= ds.goal}>{cost <= ds.goal ? "dentro do alvo" : "acima do alvo"}</Status> : (ctx.quiet ? null : <span className="text-[11.5px] font-medium text-accent">{GOAL_INVITE}</span>)}
         </div>
       </Card>
     ),

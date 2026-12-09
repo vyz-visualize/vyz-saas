@@ -182,7 +182,7 @@ export function attentionOf(ctx: Ctx, syncHours?: number): { items: Attention[];
     });
   for (const t of tiredCreatives(ctx.ds.creatives, 3))
     items.push({ id: `a-${t.creative.id}`, kind: "criativo", tone: "warn", title: t.creative.name, detail: `cansando: frequência ${decimal(t.creative.frequency, 1)} e CTR ${decimal(t.ctr * 100, 2)}% (média ${decimal(t.avgCtr * 100, 2)}%)`, creative: t.creative });
-  if (!pace && !ctx.hideSpend && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.` });
+  if (!pace && !ctx.hideSpend && !ctx.quiet && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.` });
   return { items, pace };
 }
 
@@ -409,7 +409,7 @@ export function ActionsPage({ ctx, syncHours, pages, onPage }: { ctx: Ctx; syncH
               </span>
             </p>
           ) : (
-            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.</p>
+            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.`}</p>
           )}
         </Section>
       )}

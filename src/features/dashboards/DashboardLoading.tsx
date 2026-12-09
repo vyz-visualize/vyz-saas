@@ -1,51 +1,12 @@
 "use client";
 
 // Carregando o dashboard: a silhueta da tela de verdade (barra do topo, indicadores e os blocos
-// na mesma grade), com um brilho que atravessa a tela inteira de uma vez, os gráficos se
-// desenhando e uma barra de progresso com o passo da vez. Cabe na janela, sem rolagem, e usa só
+// na mesma grade), com um brilho que atravessa a tela inteira de uma vez e os gráficos se
+// desenhando, e o aviso "Carregando o dashboard". Cabe na janela, sem rolagem, e usa só
 // as cores do tema: vale no painel e no link do cliente, em qualquer visual.
 //
-// A barra é uma estimativa (anda rápido no começo, desacelera e espera em 94% até a tela abrir):
-// o servidor não informa o quanto falta.
-
-import { useEffect, useState } from "react";
-
-const STEPS = ["Abrindo o dashboard", "Buscando os números das contas", "Calculando os indicadores", "Desenhando os gráficos"];
-/** Tempo em que a barra chega perto do fim, em segundos. */
-const SECONDS = 6;
-const CEILING = 94;
-
-// A tela passa por duas esperas seguidas (a página, depois os dados), cada uma com este
-// componente. O relógio fica fora dele para a barra seguir de onde estava em vez de voltar ao
-// zero; depois de um intervalo sem ninguém esperando, começa de novo.
-let startedAt = 0;
-let seenAt = 0;
-const RESTART_AFTER_MS = 1200;
-
-function elapsedSeconds(): number {
-  const now = performance.now();
-  if (!startedAt || now - seenAt > RESTART_AFTER_MS) startedAt = now;
-  seenAt = now;
-  return (now - startedAt) / 1000;
-}
-
-export function progressAt(seconds: number): number {
-  return Math.min(CEILING, 100 * (1 - Math.exp(-seconds / (SECONDS / 2.2))));
-}
-
-function useProgress(): number {
-  const [pct, setPct] = useState(4);
-  useEffect(() => {
-    const tick = () => setPct(Math.max(4, progressAt(elapsedSeconds())));
-    const first = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, 120);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(id);
-    };
-  }, []);
-  return pct;
-}
+// Sem barra de porcentagem: o servidor não informa o quanto falta, e uma estimativa feita no
+// navegador ficava parada no começo enquanto o JavaScript ainda não tinha chegado. O brilho é CSS.
 
 const SPARKS = [
   "M0 15 L9 11 L18 14 L27 7 L36 12 L45 9 L54 16 L63 8 L72 11 L81 5 L90 10 L100 6",
@@ -172,8 +133,6 @@ function ListBlock() {
 }
 
 export function DashboardLoading() {
-  const pct = useProgress();
-  const step = STEPS[Math.min(STEPS.length - 1, Math.floor((pct / CEILING) * STEPS.length))];
   return (
     <div className="sk-root relative space-y-3" role="status" aria-busy="true" aria-label="Carregando o dashboard">
       {/* a barra do topo: marca, nome, período e as abas */}
@@ -206,18 +165,12 @@ export function DashboardLoading() {
         <ListBlock />
       </div>
 
-      {/* o aviso com a barra de progresso, no centro da janela (por cima da silhueta) */}
+      {/* o aviso no centro da janela (por cima da silhueta). Sem porcentagem: o servidor não diz quanto
+          falta, e uma barra estimada ficava parada em 4% até o JavaScript carregar. O brilho é só CSS. */}
       <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4">
         <div className="w-full max-w-[340px] rounded-[18px] border border-line/80 bg-[color-mix(in_srgb,var(--card)_90%,transparent)] px-5 py-4 text-center shadow-[0_18px_44px_-22px_rgb(0_0_0/0.55)] backdrop-blur-md">
-          <p className="text-[13.5px] font-medium text-fg" aria-live="polite">
-            {step}…
-          </p>
-          <div className="mt-3 flex items-center gap-2.5">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Carregando o dashboard" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-              <div className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="w-9 text-right text-[12px] text-fg-2 tabular-nums">{Math.round(pct)}%</span>
-          </div>
+          <p className="text-[13.5px] font-medium text-fg">Carregando o dashboard…</p>
+          <div className="sk mt-3 h-1.5 w-full rounded-full" aria-hidden />
         </div>
       </div>
     </div>

@@ -13,9 +13,9 @@ import { usePortalContainer } from "./portal";
 import type { Period, Range } from "./PeriodPicker";
 import { MONTH_NAMES } from "@/lib/format";
 import { DEFAULT_TIME_ZONE, localDate } from "@/features/sync/dates";
+import { dashboardRanges, dayOfIso, isoOfDay, rangeText } from "@/features/analytics/ranges";
 import { useOptionalWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
 
-const MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const WEEK = ["D", "S", "T", "Q", "Q", "S", "S"];
 const DAY = 86_400_000;
 
@@ -29,8 +29,8 @@ const day0 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const add = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const same = (a: Date, b: Date) => a.getTime() === b.getTime();
 const span = (r: Range) => Math.round((day0(r.to).getTime() - day0(r.from).getTime()) / DAY) + 1;
-const short = (d: Date) => `${d.getDate()} ${MON[d.getMonth()]}`;
-const fmt = (r: Range) => (r.from.getFullYear() === r.to.getFullYear() ? `${short(r.from)} – ${short(r.to)}` : `${short(r.from)} ${r.from.getFullYear()} – ${short(r.to)} ${r.to.getFullYear()}`);
+// o texto do período é o mesmo em todo lugar (topo, rodapé do calendário, notas): rangeText
+const fmt = (r: Range) => rangeText({ from: isoOfDay(r.from), to: isoOfDay(r.to) });
 
 type Preset = { id: string; label: string; period: Period; days?: number };
 const PRESETS: Preset[] = [
@@ -41,12 +41,11 @@ const PRESETS: Preset[] = [
   { id: "60d", label: "Últimos 60 dias", period: "custom", days: 60 },
 ];
 
-/** O intervalo que o período cobre (termina ontem; "Este mês" começa no dia 1). */
+/** O intervalo que o período cobre: a mesma conta da consulta (dashboardRanges), em datas do calendário. */
 export function periodRange(period: Period, range: Range | null, customDays: number, today = day0(new Date())): Range {
-  const to = add(today, -1);
-  if (period === "custom" && range) return { from: day0(range.from), to: day0(range.to) };
-  const days = period === "7d" ? 7 : period === "30d" ? 30 : period === "mes" ? to.getDate() : Math.min(60, Math.max(3, customDays || 14));
-  return { from: add(to, -(days - 1)), to };
+  const picked = period === "custom" && range ? { from: isoOfDay(range.from), to: isoOfDay(range.to) } : null;
+  const { current } = dashboardRanges(period, customDays, isoOfDay(today), picked);
+  return { from: dayOfIso(current.from), to: dayOfIso(current.to) };
 }
 
 /** O período anterior: os mesmos N dias logo antes. */

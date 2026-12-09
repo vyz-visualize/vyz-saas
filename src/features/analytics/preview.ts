@@ -10,7 +10,7 @@ import type { AccountDataset } from "@/features/sync/dataset";
 import { DEFAULT_TIME_ZONE, diffDays, localDate } from "@/features/sync/dates";
 import type { PeriodId } from "@/features/workspace/types";
 import { aggregateDashboard } from "./aggregate";
-import { dashboardRanges, maturingStart } from "./ranges";
+import { dashboardRanges, maturingStart , type IsoRange } from "./ranges";
 import type { DateRange, LiveDashboardData, LivePlatform, WarehouseRows } from "./types";
 
 /** Template live → plataforma. */
@@ -55,12 +55,12 @@ function sampleWarehouse(platform: LivePlatform, current: DateRange, previous: D
   return { ...rows, platform: "import", campaigns: rows.campaigns.map((c) => ({ ...c, channel: null, funnelStage: null })), ads: [], adDaily: [], breakdownDaily: [], searchTermDaily: [], products: [], productDaily: [] };
 }
 
-export type SampleOptions = { period?: PeriodId; customDays?: number; breakEvenRoas?: number | null; today?: string };
+export type SampleOptions = { period?: PeriodId; customDays?: number; range?: IsoRange | null; breakEvenRoas?: number | null; today?: string };
 
 /** As linhas do gerador para um período, antes de agregar. */
-export function sampleRows(platform: LivePlatform, opts: Pick<SampleOptions, "period" | "customDays" | "today"> = {}): WarehouseRows {
+export function sampleRows(platform: LivePlatform, opts: Pick<SampleOptions, "period" | "customDays" | "range" | "today"> = {}): WarehouseRows {
   const today = opts.today ?? localDate(new Date(), DEFAULT_TIME_ZONE);
-  const { current, previous } = dashboardRanges(opts.period ?? "30d", opts.customDays ?? 30, today);
+  const { current, previous } = dashboardRanges(opts.period ?? "30d", opts.customDays ?? 30, today, opts.range);
   return sampleWarehouse(platform, current, previous);
 }
 
@@ -70,7 +70,7 @@ export function sampleDashboardData(templateId: string, opts: SampleOptions = {}
   if (!platform) return null;
   // fuso fixo: servidor e navegador chegam no mesmo dia (sem erro de hidratação)
   const today = opts.today ?? localDate(new Date(), DEFAULT_TIME_ZONE);
-  const { current, previous } = dashboardRanges(opts.period ?? "30d", opts.customDays ?? 30, today);
+  const { current, previous } = dashboardRanges(opts.period ?? "30d", opts.customDays ?? 30, today, opts.range);
   const account = SAMPLE_ACCOUNT[platform];
   const view = aggregateDashboard(sampleWarehouse(platform, current, previous), { breakEvenRoas: opts.breakEvenRoas === undefined ? 2.5 : opts.breakEvenRoas });
   return {

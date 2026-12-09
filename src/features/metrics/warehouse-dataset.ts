@@ -74,6 +74,13 @@ function emptyDay(ago: number): DayRow {
   return { ago, spend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0, leads: 0, qualified: 0, visits: 0, calls: 0, sessions: 0, views: 0, byPlatform: {}, maturing: false };
 }
 
+/**
+ * Cliques que entram nos números do dashboard: os cliques no link quando a plataforma manda
+ * (Meta), senão os cliques dela (Google). Assim CTR e CPC são "(link)" em todo lugar, iguais
+ * aos dos cards de anúncio.
+ */
+const clicksOf = (r: { clicks: number; linkClicks?: number | null }) => r.linkClicks ?? r.clicks;
+
 /** Dias do intervalo, do mais antigo ao mais novo, somando todas as plataformas. */
 function daysOf(sets: readonly WarehouseRows[], range: { from: string; to: string }, today: string, profile: Profile, maturingDays: number): DayRow[] {
   const field = resultField(profile);
@@ -85,7 +92,8 @@ function daysOf(sets: readonly WarehouseRows[], range: { from: string; to: strin
     const ago = dayDiff(today, date);
     const d = emptyDay(ago);
     // como no ao vivo: os últimos dias do período ainda recebem conversões
-    d.maturing = dayDiff(range.to, date) < maturingDays;
+    // em maturação: os últimos dias até ontem (contado a partir de hoje: um período no passado não tem nenhum)
+    d.maturing = dayDiff(today, date) <= maturingDays;
     out.push(d);
     at.set(date, d);
   }
@@ -98,7 +106,7 @@ function daysOf(sets: readonly WarehouseRows[], range: { from: string; to: strin
       const conv = Math.round(resultOf(r, pid, field));
       d.spend += spend;
       d.impressions += r.impressions;
-      d.clicks += r.clicks;
+      d.clicks += clicksOf(r);
       d.conversions += conv;
       d.revenue += cents(r.conversionValue);
       d.sessions += r.landingPageViews ?? r.linkClicks ?? r.clicks;
@@ -106,7 +114,7 @@ function daysOf(sets: readonly WarehouseRows[], range: { from: string; to: strin
       // os leads de verdade (Meta: o lead; nas outras, a conversão quando o objetivo é lead)
       d.leads += Math.round(pid === "meta" ? (r.leads ?? 0) : LEAD_PROFILES.includes(profile) ? r.conversions : 0);
       const p = d.byPlatform[pid] ?? { spend: 0, impressions: 0, clicks: 0, conv: 0 };
-      d.byPlatform[pid] = { spend: p.spend + spend, impressions: p.impressions + r.impressions, clicks: p.clicks + r.clicks, conv: p.conv + conv };
+      d.byPlatform[pid] = { spend: p.spend + spend, impressions: p.impressions + r.impressions, clicks: p.clicks + clicksOf(r), conv: p.conv + conv };
     }
   }
   // lead qualificado só com CRM (ou na amostra): sem ele, fica 0, não a conversão copiada
@@ -145,7 +153,7 @@ function campaignsOf(sets: readonly WarehouseRows[], field: ResultField = "conve
       const c = sum.get(r.campaignId) ?? { id: r.campaignId, name: names.get(r.campaignId) ?? "Campanha", platform: rows.platform as PlatformId, spend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0 };
       c.spend += cents(r.spend);
       c.impressions += r.impressions;
-      c.clicks += r.clicks;
+      c.clicks += clicksOf(r);
       c.conversions += Math.round(resultOf(r, rows.platform, field));
       c.revenue += cents(r.conversionValue);
       sum.set(r.campaignId, c);

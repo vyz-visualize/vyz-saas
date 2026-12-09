@@ -4,6 +4,7 @@
 // Compartilhar e Exportar), o mascote flutuante do "Pergunte ao VYZ" e o tour, que aqui
 // não grava nada.
 
+import type { SourceExtras } from "@/features/dashboards/SourcePages";
 import type { PlatformId } from "@/features/accounts/platforms";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { AgentFab } from "@/features/agent/AgentEntry";
@@ -15,8 +16,8 @@ import { DashboardTour } from "@/features/onboarding/DashboardTour";
 import type { PageId } from "@/features/templates/types";
 import { FOCUS_ACTIONS_ID } from "@/features/workspace/focus";
 
-export function RealHarness({ dashboard, dataset, linkedPlatforms, page, tour = false }: { dashboard: DashboardSpec & { id: string }; dataset: Dataset; linkedPlatforms: PlatformId[]; page?: string; tour?: boolean }) {
-  const body = <SampleDashboard dashboard={dashboard} realData={dataset} linkedPlatforms={linkedPlatforms} initialPage={page as PageId | undefined} canEdit={tour} backHref={tour ? "/painel/dashboards" : undefined} />;
+export function RealHarness({ dashboard, dataset, linkedPlatforms, sourceExtras, page, tour = false }: { dashboard: DashboardSpec & { id: string }; dataset: Dataset; linkedPlatforms: PlatformId[]; /** GA4, CRM e orgânico reais, como no painel. */ sourceExtras?: SourceExtras; page?: string; tour?: boolean }) {
+  const body = <SampleDashboard dashboard={dashboard} realData={dataset} linkedPlatforms={linkedPlatforms} sourceExtras={sourceExtras} initialPage={page as PageId | undefined} canEdit={tour} backHref={tour ? "/painel/dashboards" : undefined} />;
   if (!tour)
     return <div className="min-h-dvh bg-bg p-4 lg:p-8">{body}</div>;
   return (

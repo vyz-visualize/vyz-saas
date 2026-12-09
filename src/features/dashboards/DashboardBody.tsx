@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Info, LayoutGrid, Plus } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { PresenterBar, presentingClass, usePresentation } from "./present";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { PendingChip } from "@/components/ui/kit";
@@ -42,7 +42,7 @@ import { brandVars } from "./brand";
 import { datasetFor, pageLayout, sampleDefaultKpis } from "./data";
 import { ChannelsPage, CrmPage, FitFrame, OrganicSourcePage, SitePage, type SourceExtras } from "./SourcePages";
 import { PAGE_PLATFORM } from "@/features/templates/dashboards/composed";
-import { dashboardRanges } from "@/features/analytics/ranges";
+import { dashboardRanges, dayOfIso, isoOfDay, maturingDaysIn, rangeText } from "@/features/analytics/ranges";
 import { sampleOrganic } from "@/features/analytics/preview";
 import { generateAnalyticsData } from "@/features/sync/mock/analytics";
 import { generateCrmData } from "@/features/sync/mock/crm";
@@ -132,7 +132,8 @@ type BodyProps = {
   /** Métricas novas do Personalizar, na escala do modelo. */
   extraMetrics?: readonly SampleExtraMetric[];
   /** A página de Criativos vem do servidor: trocar o período precisa navegar. */
-  onPeriodChange?: (period: PeriodId, customDays: number, days?: { from: string; to: string }) => void;
+  /** Troca de período: `days`, o trecho dentro dele ("Mês anterior fechado"); `range`, o personalizado escolhido no calendário (datas de verdade). */
+  onPeriodChange?: (period: PeriodId, customDays: number, days?: { from: string; to: string }, range?: { from: string; to: string }) => void;
   /** Dados reais das contas ligadas (já no período da URL). Sem isso, a amostra do modelo. */
   dataset?: Dataset;
   /** GA4 e orgânico reais (modelos novos). Sem isso, a amostra. */
@@ -176,6 +177,12 @@ export function sampleLayout(layout: PageLayout, visible: readonly string[]): Pa
 }
 
 /** Cabeçalho, abas, período e a página ativa. Mesmo miolo no painel e no link público. */
+/** Altura da barra da apresentação (com a margem dela), reservada no pé da tela. */
+const PRESENT_BAR_RESERVE = 72;
+
+/** Nomes de aba que aparecem em links feitos à mão ou antigos → o slug de verdade. */
+const PAGE_ALIASES: Record<string, string> = { "pagina-do-facebook": "pagina-facebook", facebook: "pagina-facebook", "pagina-facebook-ads": "pagina-facebook", meta: "meta-ads", google: "google-ads", ga4: "site", "visao": "visao-geral" };
+
 export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
@@ -188,20 +195,32 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const nameOf = (p: PageId) => pageName(p, spec.pageTitles);
   // as abas na tela: as do dashboard e as que o visual desenha (Pulso: Ações de hoje)
   // link antigo de uma página que hoje é aba de Criativos (Conteúdo, Comparativo de criativos): abre Criativos, na aba dela
-  const landing = useMemo(() => creativesLanding(pages, { page: initialPage, tab: creativesAccess?.tab ?? "galeria" }), [pages, initialPage, creativesAccess?.tab]);
+  // ?pagina= com o nome por extenso ou antigo (pagina-do-facebook, facebook, meta, google): a aba certa
+  const askedPage = initialPage ? ((PAGE_ALIASES[initialPage] ?? initialPage) as PageId) : undefined;
+  const landing = useMemo(() => creativesLanding(pages, { page: askedPage, tab: creativesAccess?.tab ?? "galeria" }), [pages, askedPage, creativesAccess?.tab]);
   const [page, setPage] = useState<PageId>(() => {
     const possible = skinTabs(t?.skin, pages);
     return landing.page && possible.includes(landing.page) ? landing.page : (possible[0] ?? "visao-geral");
   });
+  // a URL pedia uma aba que não existe (ou pelo apelido): fica a que abriu, para o link copiado ser o certo
+  useEffect(() => {
+    if (initialPage && initialPage !== page) setQueryParam("pagina", page);
+    // só ao abrir: depois, quem troca a aba já atualiza a URL
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // a aba de dentro de Criativos, quando não vem do servidor (dashboards com as contas ligadas)
   const [localTab, setLocalTab] = useState<CreativesTab>(landing.tab);
   useWatchPage(page);
   const [period, setPeriod] = useState<PeriodId>(spec.settings.period);
   const [customDays, setCustomDays] = useState(spec.settings.customDays || 14);
-  const [range, setRange] = useState<Range | null>(null);
+  // o personalizado escolhido no calendário: vem da URL (?inicio=&fim=), para recarregar e o link compartilhado manterem as datas
+  const [range, setRange] = useState<Range | null>(() => (spec.settings.period === "custom" && spec.settings.range ? { from: dayOfIso(spec.settings.range.from), to: dayOfIso(spec.settings.range.to) } : null));
   const [compare, setCompare] = useState(true);
 
-  const days = periodDays({ period, customDays });
+  const rangeFrom = range ? isoOfDay(range.from) : null;
+  const rangeTo = range ? isoOfDay(range.to) : null;
+  const rangeIso = useMemo(() => (rangeFrom && rangeTo ? { from: rangeFrom, to: rangeTo } : null), [rangeFrom, rangeTo]);
+  const days = useMemo(() => periodDays({ period, customDays, range: rangeIso }), [period, customDays, rangeIso]);
   const today = useMemo(() => localDate(new Date(), DEFAULT_TIME_ZONE), []);
   // capa (imagem, endereço) e planilha do lançamento: só os visuais com capa usam
   const capa = useDashboardCover({ initial: spec.cover, editable: !!customizeId, host: coverHost, today });
@@ -410,7 +429,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   // modo apresentação (botão Apresentar): tela cheia, sem botões de edição, abas com ← →
   const { rootRef, presenting, stop: stopPresenting } = usePresentation({ pages: tabs, page, setPage, blocked: metrics.open });
   if (!t) return <p className="text-fg-2">Template não encontrado.</p>;
-  const ctxOptions = { hideSpend, compare, showPrevious: compare, visibleColumns: metrics.visibility.columns, today, goals: spec.metricGoals };
+  // apresentação, link do cliente e quem só vê: sem os convites de configuração (quem não pode ou não vai mexer não precisa deles)
+  const ctxOptions = { hideSpend, compare, showPrevious: compare, visibleColumns: metrics.visibility.columns, today, goals: spec.metricGoals, quiet: presenting || !customizeId };
   const baseCtx = makeContext(ds, ctxOptions);
   const ctx = filtered.active ? makeContext(filtered.ds, { ...ctxOptions, base: baseCtx, chart: filtered.chart, platformsDs: filtered.platforms }) : baseCtx;
   const chips = chipsOf(filterState.filters, filterState.labels, compare ? filterState.compared : null);
@@ -458,7 +478,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const skinned = (p: PageId) => !!t.skin && (p === t.pages[0] || isSkinPage(t.skin, p));
   // relatório do Lavanda: "Mês anterior fechado" e, com ele, a comparação com o mês antes
   const cm = closedMonth(today);
-  const currentRange = dashboardRanges(period, customDays, today).current;
+  const currentRange = dashboardRanges(period, customDays, today, rangeIso).current;
   const monthOn = isClosedMonth(cm, filterState.filters.days ?? currentRange);
   const monthRows = monthOn ? [...(ctx.chart ?? ctx.ds).previous, ...(ctx.chart ?? ctx.ds).current] : [];
   const month: MonthReport = {
@@ -553,7 +573,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
           setRange(r);
           setCustomDays(Math.max(3, rangeDays(r)));
         }
-        onPeriodChange?.(p, r ? Math.max(3, rangeDays(r)) : customDays);
+        // personalizado: vão as datas escolhidas (a consulta usa início e fim, não "hoje − N dias")
+        onPeriodChange?.(p, r ? Math.max(3, rangeDays(r)) : customDays, undefined, p === "custom" && r ? { from: isoOfDay(r.from), to: isoOfDay(r.to) } : undefined);
       }}
     />
   );
@@ -565,7 +586,9 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   // o dashboard no modelo escolhido. O cabeçalho padrão some; os controles entram no topo do
   // visual, com a paleta dele, e todas as abas ficam dentro da moldura.
   const framed = isFramedSkin(t.skin);
-  const periodNote = `${periodLabel} · ${days} dias · janela de atribuição: ${attribution}. Os últimos 3 dias ficam em maturação.`;
+  // maturação só quando o período chega aos últimos dias (um personalizado no passado já está fechado)
+  const maturing = maturingDaysIn(currentRange, today);
+  const periodNote = `${periodLabel} · ${rangeText(currentRange)} · ${days} dias · janela de atribuição: ${attribution}.${maturing ? ` ${maturing === 1 ? "O último dia fica" : `Os últimos ${maturing} dias ficam`} em maturação.` : ""}`;
   // objetivo sem resultado no período (lead, conversa): o aviso diz o que a conta registrou no lugar
   const notice = resultNotice(ds);
   const noticeLine = notice ? (
@@ -627,8 +650,10 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         // eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre
         <img src={spec.brand.logo} alt="Logo" className="h-8 w-auto max-w-[150px] shrink-0 object-contain" />
       )}
-      {/* período, comparar e personalizar na mesma barra (uma linha a menos em cima dos blocos); no estreito descem para a linha de baixo */}
-      <div className="order-last w-full @[1150px]:order-none @[1150px]:ml-1 @[1150px]:w-auto">{skinControls}</div>
+      {/* período, comparar e personalizar na mesma barra (uma linha a menos em cima dos blocos); no estreito descem para a linha de baixo.
+          O corte fica longe da largura comum (1440 com a barra lateral aberta dá ~1150): perto dele, poucos pixels a mais ou a
+          menos entre um carregamento e outro faziam o seletor pular de lugar */}
+      <div className="order-last w-full @[1000px]:order-none @[1000px]:ml-1 @[1000px]:w-auto">{skinControls}</div>
       <div data-actions-slot className="flex min-w-10 flex-1 justify-end">
         {presenting ? null : actions}
       </div>
@@ -734,7 +759,8 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       data-skin-screen={screen ? "" : undefined}
       data-presenting={presenting ? "" : undefined}
       data-metric-editing={editing ? edit.section : undefined}
-      data-fit-reserve={(edit.previewing ? 64 : 0) + (hasFooter && fit ? FOOTER_RESERVE : 0) || undefined}
+      // a barra da apresentação (abas e Sair) flutua no pé: o encaixe da tela termina acima dela
+      data-fit-reserve={(edit.previewing ? 64 : 0) + (presenting ? PRESENT_BAR_RESERVE : 0) + (hasFooter && fit ? FOOTER_RESERVE : 0) || undefined}
       // apresentação: o dashboard cobre a tela (e entra em tela cheia, onde o navegador deixa); rola por dentro
       // editor aberto: no computador ele fica na lateral e o dashboard estreita ao lado (não fica por baixo); abaixo disso, a faixa do rodapé
       className={presenting ? presentingClass(framed) : `${screen ? "relative " : ""}${editing ? (edit.collapsed ? EDITING_PAD_COLLAPSED : EDITING_PAD) : edit.previewing ? "pb-20" : ""}`}

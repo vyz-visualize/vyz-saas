@@ -162,11 +162,10 @@ export function ShareModal({ open, onClose, dashboard, initialLink = null }: { o
           </div>
         )}
         <p className="text-[12.5px] leading-snug text-fg-2">
-          Para revogar ou ver as visitas, use{" "}
-          <Link href="/painel/compartilhar" className="font-semibold text-accent underline-offset-4 hover:underline">
-            Compartilhar
-          </Link>
-          .
+          <Link href="/painel/compartilhar#h-links" className="font-semibold text-accent underline-offset-4 hover:underline">
+            Ver os links e as visitas
+          </Link>{" "}
+          (para revogar um link ou ver quem abriu).
         </p>
       </div>
     </Modal>

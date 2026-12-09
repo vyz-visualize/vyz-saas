@@ -3,8 +3,8 @@
 // Peças do Noturno (análise): a barra de filtros fixa (plataforma, campanha, dia da semana e
 // comparar), o mestre-detalhe (a lista à esquerda; o escolhido à direita, com o dia a dia, os
 // dias fora do padrão e o período anterior) e a aba "Produtos" (ranking com subiu/desceu e o
-// detalhe do produto). Plataforma e campanha são os filtros do dashboard (valem para a aba
-// inteira); o dia da semana vale para a lista e o detalhe.
+// detalhe do produto). Plataforma, campanha e dia da semana são filtros do dashboard: valem
+// para a aba inteira (cards, lista e detalhe) e ficam na URL.
 
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
@@ -27,7 +27,7 @@ const ALL = "todas";
 /** Dia da semana (0 = domingo) de "hoje − ago", pela data: igual no servidor e no navegador. */
 const weekdayOf = (today: string, ago: number) => new Date(Date.parse(`${today}T12:00:00Z`) - ago * 86_400_000).getUTCDay();
 
-/** Barra de filtros: plataforma e campanha (do dashboard), dia da semana e comparar (desta análise). */
+/** Barra de filtros: plataforma, campanha e dia da semana (do dashboard) e comparar (desta análise). */
 export function AnalysisBar({ ctx, weekday, setWeekday, compare, setCompare, platformOnly }: { ctx: Ctx; weekday: number | null; setWeekday: (d: number | null) => void; compare: boolean; setCompare: (v: boolean) => void; platformOnly?: PlatformId }) {
   const filters = useDashFilters();
   const can = !!filters?.interactive;
@@ -103,17 +103,32 @@ export function AnalysisBar({ ctx, weekday, setWeekday, compare, setCompare, pla
 
 type Row = { id: string; name: string; platform?: PlatformId; values: number[]; agos: number[]; total: number; spend: number; prevPerDay: number | null; prevValues: number[] | null; campaign?: Campaign };
 
-/** As linhas da lista: "Todas" e cada campanha, no resultado do objetivo, dia a dia (e no dia da semana escolhido). */
-function rowsOf(ctx: Ctx, weekday: number | null, platform?: PlatformId): Row[] {
+/** O nome da linha do topo: o total do que está filtrado (todas, as da plataforma ou as escolhidas). */
+function totalName(chosen: number, platform?: PlatformId): string {
+  if (chosen === 1) return "Total da campanha filtrada";
+  if (chosen > 1) return `Total das ${chosen} campanhas filtradas`;
+  return platform ? `Todas em ${platformName(platform)}` : "Todas as campanhas";
+}
+
+/**
+ * As linhas da lista: o total e cada campanha, no resultado do objetivo, dia a dia. O total
+ * usa os dias do recorte (os mesmos dos cards); as campanhas, o dia a dia delas casado pela data
+ * com o período inteiro, nos mesmos dias. Com campanha escolhida, só as escolhidas aparecem.
+ */
+function rowsOf(ctx: Ctx, weekday: number | null, platform: PlatformId | undefined, chosen: readonly string[]): Row[] {
   const { conv } = goalOf(ctx.profile, ctx.cur.leads);
   const days = chrono(ctx.ds.current);
   const before = chrono(ctx.ds.previous);
   const keep = (ago: number) => weekday === null || !ctx.today || weekdayOf(ctx.today, ago) === weekday;
   const idx = days.map((d, i) => (keep(d.ago) ? i : -1)).filter((i) => i >= 0);
+  // o dia a dia de cada campanha cobre o período inteiro: o recorte (dias, dia da semana) vem pela data
+  const full = chrono((ctx.base ?? ctx).ds.current);
+  const inCut = new Set(idx.map((i) => days[i].ago));
+  const fullIdx = full.map((d, i) => (inCut.has(d.ago) ? i : -1)).filter((i) => i >= 0);
   const pick = (d: DayRow) => d[conv];
   const all: Row = {
     id: ALL,
-    name: platform ? `Todas em ${platformName(platform)}` : "Todas as campanhas",
+    name: totalName(chosen.length, platform),
     values: idx.map((i) => pick(days[i])),
     agos: idx.map((i) => days[i].ago),
     total: idx.reduce((a, i) => a + pick(days[i]), 0),
@@ -123,19 +138,19 @@ function rowsOf(ctx: Ctx, weekday: number | null, platform?: PlatformId): Row[] 
     prevValues: before.length === days.length ? idx.map((i) => pick(before[i])) : null,
   };
   const camps = ctx.ds.campaigns
-    .filter((c) => c.daily && (!platform || c.platform === platform))
+    .filter((c) => c.daily && (!platform || c.platform === platform) && (!chosen.length || chosen.includes(c.id)))
     .map((c): Row => {
       const d = c.daily!;
-      // o dia a dia da campanha vai do mais antigo ao mais recente, como os dias do período
-      const off = days.length - d.conversions.length;
-      const ii = idx.filter((i) => i - off >= 0);
-      const prevDays = ctx.ds.previous.length || days.length;
+      // o dia a dia da campanha vai do mais antigo ao mais recente, como os dias do período inteiro
+      const off = full.length - d.conversions.length;
+      const ii = fullIdx.filter((i) => i - off >= 0);
+      const prevDays = (ctx.base ?? ctx).ds.previous.length || full.length;
       return {
         id: c.id,
         name: c.name,
         platform: c.platform,
         values: ii.map((i) => d.conversions[i - off] ?? 0),
-        agos: ii.map((i) => days[i].ago),
+        agos: ii.map((i) => full[i].ago),
         total: ii.reduce((a, i) => a + (d.conversions[i - off] ?? 0), 0),
         spend: ii.reduce((a, i) => a + (d.spend[i - off] ?? 0), 0),
         // da campanha, o período anterior só vem somado: a média por dia vira a linha de comparação
@@ -155,7 +170,8 @@ function rowsOf(ctx: Ctx, weekday: number | null, platform?: PlatformId): Row[] 
 export function MasterDetail({ ctx, tone, weekday, compare, platform, accent, prevColor }: { ctx: Ctx; tone: Tone; weekday: number | null; compare: boolean; platform?: PlatformId; accent: string; prevColor: string }) {
   const { conv } = goalOf(ctx.profile, ctx.cur.leads);
   const word = label(ctx, conv);
-  const rows = rowsOf(ctx, weekday, platform);
+  const chosen = useDashFilters()?.filters.campaigns ?? [];
+  const rows = rowsOf(ctx, weekday, platform, chosen);
   const [picked, setPicked] = useState<string>(ALL);
   const sel = rows.find((r) => r.id === picked) ?? rows[0];
   const top = Math.max(1e-9, ...rows.slice(1).flatMap((r) => r.values));

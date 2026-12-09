@@ -109,6 +109,15 @@ export function delta(cur: number, prev: number): number {
   return prev ? cur / prev - 1 : 0;
 }
 
+/** O denominador de cada razão: no dia em que ele é zero, a razão não tem valor. */
+const DENOMINATOR: Partial<Record<MetricId, keyof DayRow>> = { cpa: "conversions", ticket: "conversions", cpl: "leads", cplq: "qualified", cpv: "views", cpc: "clicks", cpm: "impressions", ctr: "impressions", viewRate: "impressions", roas: "spend", convRate: "sessions" };
+
+/** Os dias que têm valor para a métrica: nas razões, só os com denominador (nunca um zero que despenca a linha). */
+export function valuedDays(rows: readonly DayRow[], id: MetricId): DayRow[] {
+  const den = DENOMINATOR[id];
+  return den ? rows.filter((d) => (d[den] as number) > 0) : [...rows];
+}
+
 /** Série diária de uma métrica (razões calculadas dia a dia). */
 export function series(rows: DayRow[], id: MetricId): number[] {
   return rows.map((d) => totals([d])[id]);

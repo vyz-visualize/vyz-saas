@@ -21,7 +21,12 @@ export function FitChart({ children, className = "", height, minHeight = 140 }: 
   const [ref, size] = useElementSize<HTMLDivElement>();
   return (
     <div ref={ref} className={`relative min-h-0 w-full overflow-hidden ${className}`} style={height ? { height } : { minHeight: `min(${minHeight}px, var(--fit-cap, ${minHeight}px))` }}>
-      {size && size.width > 0 && size.height > 0 && <div className="absolute inset-0">{children(size)}</div>}
+      {size && size.width > 0 && size.height > 0 ? (
+        <div className="absolute inset-0">{children(size)}</div>
+      ) : (
+        // até medir a caixa (o HTML do servidor, antes do JavaScript): o lugar do gráfico em esqueleto, nunca em branco
+        <div className="sk absolute inset-1 rounded-[8px] opacity-70" aria-hidden data-chart-skeleton="" />
+      )}
     </div>
   );
 }

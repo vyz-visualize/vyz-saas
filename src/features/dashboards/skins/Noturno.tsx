@@ -7,9 +7,12 @@
 // mesmo mestre-detalhe só com as campanhas dela; com o catálogo, a aba "Produtos" (NoturnoParts).
 // Fora dos objetivos de venda, o resultado do objetivo toma o lugar da receita.
 
+import { useTabsScroll } from "./useTabsScroll";
 import { breakEvenOf, GOAL_INVITE, hasGoal, hasMargin, MARGIN_INVITE } from "@/features/metrics/targets";
 import { CalendarDays, CircleDollarSign, Percent, ShoppingBag, Target, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
+import { NotFilteredBadge, useDashFilters } from "@/features/analytics/filter-context";
+import { activeDims, notFilteredText } from "@/features/analytics/filters";
 import { metric } from "@/features/metrics/definitions";
 import { usePageName } from "../page-names";
 import { brlCompact } from "@/lib/format";
@@ -63,8 +66,14 @@ const TONE = { fg: P.fg, fg2: P.fg2, line: P.line, accent: P.accent, good: P.goo
 export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLabel, grid, controls, note, children, screen, bar, pageCtx, cards }: SkinProps) {
   // o nome de cada aba: o do catálogo ou, na página personalizada, o que a pessoa deu
   const pageName = usePageName();
-  // filtros desta análise: o dia da semana e o comparar (plataforma e campanha são os do dashboard)
-  const [weekday, setWeekday] = useState<number | null>(null);
+  // abas que não cabem: rolam de lado, com a borda esmaecida do lado em que há mais
+  const [tabsRef, tabsStyle] = useTabsScroll<HTMLElement>(active);
+  // plataforma, campanha e dia da semana são filtros do dashboard (valem para a aba inteira e
+  // ficam na URL); sem eles (galeria, miniatura), o dia da semana fica só aqui. O comparar é desta análise.
+  const filters = useDashFilters();
+  const [localWeekday, setLocalWeekday] = useState<number | null>(null);
+  const weekday = filters ? (filters.filters.weekday ?? null) : localWeekday;
+  const setWeekday = filters ? filters.setWeekday : setLocalWeekday;
   const [compare, setCompare] = useState(true);
   const ownPage = active === "produtos" && !children;
   const only = PAGE_PLATFORM[active];
@@ -82,7 +91,10 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
   // tendência: dias fora do padrão, dia da semana × hora, onde o mês fecha e as campanhas dia a dia
   const hourWeek = ctx.ds.hourWeek;
   const peak = useMemo(() => heatPeak(hourWeek), [hourWeek]);
-  const close = useMemo(() => monthClose(current, (d) => d[valueKey], ctx.ds.budget), [current, valueKey, ctx.ds.budget]);
+  // onde o mês fecha precisa de todos os dias: com o dia da semana escolhido, a previsão é a do total (e o selo avisa)
+  const closeRows = weekday !== null && ctx.base ? ctx.base.ds.current : current;
+  const close = useMemo(() => monthClose(closeRows, (d) => d[valueKey], ctx.ds.budget), [closeRows, valueKey, ctx.ds.budget]);
+  const closeNote = weekday !== null && ctx.base && filters ? notFilteredText(activeDims(filters.filters)) : null;
   // nada em branco: sem a quebra por hora, a grade sai; sem dias para a previsão, o fecha sai (o vizinho ocupa)
   const hidden = [...(peak ? [] : ["s-calor"]), ...(close ? [] : ["s-fecha"])];
 
@@ -91,8 +103,8 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
     "s-invest": <StatBlock title={label(ctx, "spend")} v={value(ctx, "spend")} delta={hide ? undefined : change(ctx, "spend")} note={hide ? "oculto neste link" : `${int(ctx.cur[g.conv])} ${resultName.toLowerCase()}`} values={hide ? undefined : daily(ctx, "spend")} color={BLUE} icon={Wallet} />,
     "s-roas": !g.sales ? (
       <StatBlock title={label(ctx, "convRate")} v={value(ctx, "convRate")} delta={change(ctx, "convRate")} note={`${resultName.toLowerCase()} ÷ visitas da página`} values={daily(ctx, "convRate")} color={P.accent} icon={Percent} />
-    ) : <StatBlock title={label(ctx, "roas")} v={value(ctx, "roas")} delta={hide ? undefined : change(ctx, "roas")} note={hide ? undefined : `equilíbrio em ${decimal(breakEvenOf(ctx.ds), 1)}${hasMargin(ctx.ds) ? "" : ` · ${MARGIN_INVITE}`}`} values={hide ? undefined : daily(ctx, "roas")} color={P.accent} icon={Percent} />,
-    "s-cpa": <StatBlock title={label(ctx, g.cost)} v={value(ctx, g.cost)} delta={hide ? undefined : change(ctx, g.cost)} note={hide ? undefined : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })}` : GOAL_INVITE} values={hide ? undefined : daily(ctx, g.cost)} color={VIOLET} icon={Target} />,
+    ) : <StatBlock title={label(ctx, "roas")} v={value(ctx, "roas")} delta={hide ? undefined : change(ctx, "roas")} note={hide ? undefined : `equilíbrio em ${decimal(breakEvenOf(ctx.ds), 1)}${hasMargin(ctx.ds) || ctx.quiet ? "" : ` · ${MARGIN_INVITE}`}`} values={hide ? undefined : daily(ctx, "roas")} color={P.accent} icon={Percent} />,
+    "s-cpa": <StatBlock title={label(ctx, g.cost)} v={value(ctx, g.cost)} delta={hide ? undefined : change(ctx, g.cost)} note={hide ? undefined : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })}` : ctx.quiet ? undefined : GOAL_INVITE} values={hide ? undefined : daily(ctx, g.cost)} color={VIOLET} icon={Target} />,
     "s-calor": (
       <Block title={`${resultName} por dia da semana e hora`} aside={peak ? <span className="text-[11px] text-fg-2">pico: {WEEKDAYS[peak.day]}, {peak.hour}h</span> : undefined}>
         {hourWeek && <HeatGrid grid={hourWeek} color={P.accent} tone={TONE} what={resultName} format={countOrShare} />}
@@ -101,6 +113,11 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
     ),
     "s-fecha": (
       <Block title="Onde o mês fecha" aside={<span className="text-[11px] text-fg-2">dia {ctx.ds.budget.day} de {ctx.ds.budget.daysInMonth}</span>}>
+        {closeNote && (
+          <p className="mb-1">
+            <NotFilteredBadge text={closeNote} />
+          </p>
+        )}
         {close && !(hide && g.sales) && (
           <>
             <span hidden data-fecha={close.total} />
@@ -132,7 +149,7 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
             </p>
             <h2 className="mt-1 truncate text-[28px] leading-none font-bold tracking-[-0.035em] @[700px]:text-[34px]">{name}</h2>
           </div>
-          <nav data-tour="abas" className="order-last -mb-3 flex w-full min-w-0 flex-nowrap gap-5 overflow-x-auto [scrollbar-width:none] @[900px]:order-none @[900px]:w-auto @[900px]:flex-1 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
+          <nav ref={tabsRef} style={tabsStyle} data-tour="abas" className="order-last -mb-3 flex w-full min-w-0 flex-nowrap gap-5 overflow-x-auto [scrollbar-width:none] @[900px]:order-none @[900px]:w-auto @[900px]:flex-1 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
             {pages.map((p) => (
               <button
                 key={p}

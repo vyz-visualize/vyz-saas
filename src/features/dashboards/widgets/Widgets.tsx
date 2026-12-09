@@ -18,7 +18,7 @@ import { LineChart } from "@/components/charts/LineChart";
 import { Scatter } from "@/components/charts/Scatter";
 import { Odometer, zeroed } from "@/components/ui/Odometer";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
-import { byPlatform, currentTotals, delta, maturedAverage, previousTotals, series, type Totals } from "@/features/metrics/compute";
+import { byPlatform, currentTotals, delta, maturedAverage, previousTotals, series, type Totals, valuedDays } from "@/features/metrics/compute";
 import { formatMetric, formatValue, isGood, metric, ratio, type MetricDef, type MetricId, type Profile } from "@/features/metrics/definitions";
 import { rankMetric } from "@/features/metrics/rank";
 import type { Dataset } from "@/features/metrics/source";
@@ -63,6 +63,8 @@ export type WidgetContext = {
   today?: string;
   /** Metas por métrica do dashboard: o card mostra se está no alvo. */
   goals?: readonly MetricGoal[];
+  /** Sem os convites de configuração ("Defina o alvo", "defina a margem"…): apresentação, link compartilhado e quem só vê. */
+  quiet?: boolean;
 };
 
 export function makeContext(ds: Dataset, opts: Partial<WidgetContext> = {}): WidgetContext {
@@ -157,17 +159,13 @@ export function Kpi({ spec, ctx, delay, size = "md", onHide, onRemove }: { spec:
           hint="A marca mostra onde o mês deveria estar hoje"
         />
       ) : (
-        <FootText strong={strong}>
-          <Invite text={BUDGET_INVITE} />
-        </FootText>
+        <FootText strong={strong}>{ctx.quiet ? "sem verba definida" : <Invite text={BUDGET_INVITE} />}</FootText>
       );
       break;
     case "goal": {
       if (!hasGoal(ds)) {
         foot = (
-          <FootText strong={strong}>
-            <Invite text={GOAL_INVITE} />
-          </FootText>
+          <FootText strong={strong}>{ctx.quiet ? "sem alvo definido" : <Invite text={GOAL_INVITE} />}</FootText>
         );
         break;
       }
@@ -180,7 +178,7 @@ export function Kpi({ spec, ctx, delay, size = "md", onHide, onRemove }: { spec:
     case "breakEven": {
       const be = breakEvenOf(ds);
       const ratio = be > 0 ? v / be : 0;
-      foot = <Meter strong={strong} value={Math.min(1, v / (be * 2))} marker={0.5} tone={ratio >= 1 ? "ok" : "bad"} text={`equilíbrio ${decimal(be)}${ratio > 0 ? ` · ${decimal(ratio, 1)}× ${ratio >= 1 ? "acima" : "abaixo"}` : ""}${hasMargin(ds) ? "" : ` · ${MARGIN_INVITE}`}`} hint="A marca é o ROAS de equilíbrio" />;
+      foot = <Meter strong={strong} value={Math.min(1, v / (be * 2))} marker={0.5} tone={ratio >= 1 ? "ok" : "bad"} text={`equilíbrio ${decimal(be)}${ratio > 0 ? ` · ${decimal(ratio, 1)}× ${ratio >= 1 ? "acima" : "abaixo"}` : ""}${hasMargin(ds) || ctx.quiet ? "" : ` · ${MARGIN_INVITE}`}`} hint="A marca é o ROAS de equilíbrio" />;
       break;
     }
     case "split": {
@@ -208,7 +206,7 @@ export function Kpi({ spec, ctx, delay, size = "md", onHide, onRemove }: { spec:
     }
     default: {
       const values = ctx.chart?.current ?? ds.current;
-      foot = hidden ? <FootText strong={strong}>no período</FootText> : <TrendSpark values={series(values, spec.metric)} maturing={3} tone={good === false ? "bad" : "good"} line className={`h-7 ${strong ? "opacity-80" : ""}`} />;
+      foot = hidden ? <FootText strong={strong}>no período</FootText> : <TrendSpark values={series(valuedDays(values, spec.metric), spec.metric)} maturing={valuedDays(values, spec.metric).slice(-3).filter((d) => d.maturing).length} tone={good === false ? "bad" : "good"} line className={`h-7 ${strong ? "opacity-80" : ""}`} />;
     }
   }
 
@@ -314,11 +312,15 @@ const isFixed = (spec: WidgetSpec) =>
   NO_DIMENSIONS.has(spec.type) || (spec.type === "table" && spec.source !== "campaigns") || (spec.type === "bars" && spec.source !== "campaigns" && spec.source !== "platforms") || (spec.type === "rank" && spec.entity !== "campaigns");
 
 /** O que o widget não consegue respeitar, entre os filtros ativos. */
-function widgetUnfiltered(spec: WidgetSpec, f: DashFilters): (FilterDim | "days")[] {
+function widgetUnfiltered(spec: WidgetSpec, f: DashFilters): ReturnType<typeof activeDims> {
   const on = activeDims(f);
   if (isFixed(spec)) return on;
-  if (spec.type === "table" || spec.type === "bars" || spec.type === "platforms") return on.filter((d) => d === "ads");
-  if (spec.type === "creatives") return on.filter((d) => d === "campaigns" || d === "days");
+  // por campanha não há o dia a dia de cada uma: tabela e barras de campanha não recortam o dia da semana (o selo avisa);
+  // por plataforma há (as linhas do dia trazem cada plataforma), então elas recortam de verdade
+  const byCampaign = spec.type === "table" || (spec.type === "bars" && spec.source === "campaigns");
+  if (spec.type === "table" || spec.type === "bars" || spec.type === "platforms") return on.filter((d) => d === "ads" || (d === "weekday" && byCampaign));
+  if (spec.type === "rank" && spec.entity === "campaigns") return on.filter((d) => d === "weekday");
+  if (spec.type === "creatives") return on.filter((d) => d === "campaigns" || d === "days" || d === "weekday");
   return [];
 }
 
@@ -682,11 +684,11 @@ function TableWidget({ source, ctx }: { source: "campaigns" | "products" | "clie
   const show = (id: string) => (!ctx.hideSpend || !isSampleSpendDerived(id as MetricId)) && (!ctx.visibleColumns || ctx.visibleColumns.has(id));
   const money = profile === "ecommerce" || profile === "marketplace" || profile === "executivo" || profile === "infoproduto" || profile === "site";
   // os rótulos variam por nicho: o cabeçalho volta para a métrica por aqui, para o ✕ do modo personalizar
-  const columnOf: Record<string, string> = { Investimento: "spend", CTR: "ctr", ROAS: "roas", Receita: "revenue", Conversões: "conversions", CPA: "cpa", [metric("conversions", profile).label]: "conversions", [metric("cpa", profile).label]: "cpa" };
+  const columnOf: Record<string, string> = { Investimento: "spend", "CTR (link)": "ctr", ROAS: "roas", Receita: "revenue", Conversões: "conversions", CPA: "cpa", [metric("conversions", profile).label]: "conversions", [metric("cpa", profile).label]: "cpa" };
   let head: string[] = [];
   let rows: ReactNode[][] = [];
   if (source === "campaigns") {
-    head = ["Campanha", "Plataforma", show("spend") ? "Investimento" : "", show("ctr") ? "CTR" : "", show("conversions") ? metric("conversions", profile).label : "", show("cpa") ? metric("cpa", profile).label : "", money && show("roas") ? "ROAS" : ""].filter(Boolean);
+    head = ["Campanha", "Plataforma", show("spend") ? "Investimento" : "", show("ctr") ? "CTR (link)" : "", show("conversions") ? metric("conversions", profile).label : "", show("cpa") ? metric("cpa", profile).label : "", money && show("roas") ? "ROAS" : ""].filter(Boolean);
     rows = ds.campaigns.map((c) =>
       [
         c.name,
@@ -772,7 +774,7 @@ function Goals({ ctx }: { ctx: WidgetContext }) {
   const b = ds.budget;
   // sem verba ou sem alvo, o acompanhamento do mês não tem com o que comparar: convite, não zero
   if (!hasBudget(ds) || !hasGoal(ds)) {
-    const missing = [!hasBudget(ds) ? "a verba do mês" : null, !hasGoal(ds) ? "o alvo de custo por conversão" : null].filter(Boolean).join(" e ");
+    const missing = [!hasBudget(ds) ? "a verba do mês" : null, !hasGoal(ds) ? `o alvo de ${metric("cpa", ctx.profile).label.toLowerCase()}` : null].filter(Boolean).join(" e ");
     return (
       <p className="text-[12px] leading-relaxed text-fg-2">
         <Invite text={`Defina ${missing}`} /> para acompanhar o mês aqui: o quanto já foi usado, a projeção e se o custo está dentro do alvo.
@@ -804,7 +806,7 @@ function Goals({ ctx }: { ctx: WidgetContext }) {
     },
     {
       hidden: ctx.hideSpend,
-      label: "Custo por conversão",
+      label: metric("cpa", ctx.profile).label,
       value: Math.min(1, ds.goal / Math.max(1, cur.cpa)),
       marker: 1,
       text: `${brl(cur.cpa)} · alvo ${brl(ds.goal, { decimals: false })}`,
@@ -862,7 +864,7 @@ function Audience({ ctx }: { ctx: WidgetContext }) {
           })}
         </ul>
         <p className="mt-2.5 text-[10.5px] text-fg-2">
-          Parte nas {conv} por faixa de idade{ctx.hideSpend ? "." : "; embaixo, o custo por conversão de cada uma"}
+          Parte nas {conv} por faixa de idade{ctx.hideSpend ? "." : `; embaixo, o ${metric("cpa", ctx.profile).label.toLowerCase()} de cada uma`}
           {!ctx.hideSpend && hasGoal(ds) ? ` (em vermelho, 15% acima do alvo de ${brl(ds.goal, { decimals: false })}).` : !ctx.hideSpend ? "." : ""}
         </p>
       </div>

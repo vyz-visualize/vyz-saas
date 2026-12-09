@@ -5,6 +5,7 @@ import type { LandingContent } from "@/features/templates/landing-pages";
 import type { PageId } from "@/features/templates/types";
 import type { Brand } from "./workspace";
 import { localDate } from "@/features/sync/dates";
+import { dashboardRanges, type IsoRange } from "@/features/analytics/ranges";
 
 export type PeriodId = "7d" | "30d" | "mes" | "custom";
 
@@ -32,6 +33,8 @@ export type DashboardSettings = {
   period: PeriodId;
   /** Dias do período personalizado. */
   customDays: number;
+  /** Personalizado escolhido no calendário (da URL, ?inicio=&fim=; não é gravado). Sem isso, os dias até ontem. */
+  range?: IsoRange | null;
   attribution: string;
   currency: "BRL";
 };
@@ -65,19 +68,12 @@ export type LandingPage = {
 export type LandingDraft = Partial<LandingPage> & { step: number };
 
 /**
- * Dias que o período cobre. "Este mês": até o dia de hoje no fuso de São Paulo (o mesmo do
- * `today` do dashboard), nunca o relógio da máquina: o servidor (UTC) e o navegador (Brasil)
- * dariam dias diferentes das 21h à meia-noite e o texto do período não bateria na hidratação.
+ * Dias que o período cobre, pela mesma conta da consulta e do calendário (dashboardRanges):
+ * "Este mês" vai do dia 1 até ontem; o personalizado com datas, os dias entre elas. "Hoje" é o
+ * de São Paulo, nunca o relógio da máquina: o servidor (UTC) e o navegador (Brasil) dariam dias
+ * diferentes das 21h à meia-noite e o texto do período não bateria na hidratação.
  */
-export function periodDays(s: Pick<DashboardSettings, "period" | "customDays">, today?: Date): number {
-  switch (s.period) {
-    case "7d":
-      return 7;
-    case "30d":
-      return 30;
-    case "mes":
-      return Math.max(1, today ? today.getDate() : Number(localDate(new Date()).slice(8, 10)));
-    case "custom":
-      return Math.min(60, Math.max(3, s.customDays || 14));
-  }
+export function periodDays(s: Pick<DashboardSettings, "period" | "customDays" | "range">, today?: Date): number {
+  const iso = today ? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}` : localDate(new Date());
+  return dashboardRanges(s.period, s.customDays, iso, s.range).current.days;
 }

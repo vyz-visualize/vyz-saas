@@ -5,6 +5,7 @@
 //
 // Monte dentro de <Suspense fallback={<LiveDashboardSkeleton />}> (lê cookies).
 
+import type { IsoRange } from "./ranges";
 import { unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import type { PageId } from "@/features/templates/types";
@@ -26,6 +27,8 @@ export type LiveDashboardProps = {
   period: PeriodId;
   /** Dias do período personalizado (3 a 60; padrão 14). Ignorado nos outros períodos. */
   customDays?: number;
+  /** Personalizado escolhido no calendário (?inicio=&fim=). */
+  range?: IsoRange | null;
   /** Páginas do dashboard, na ordem (dashboard_pages). As que a plataforma não tem são ignoradas; vazio = todas. */
   pageIds: readonly PageId[];
   /** Esconde os valores de investimento (link compartilhado): saem do servidor já sem eles. */
@@ -52,10 +55,10 @@ export type LiveDashboardProps = {
   autoRefresh?: boolean;
 };
 
-export async function LiveDashboard({ dashboardId, period, customDays, pageIds, hideSpend, initialPage, actions, toolbar, logo, metricPrefs, canCustomize, creatives, filters, db, autoRefresh }: LiveDashboardProps) {
+export async function LiveDashboard({ dashboardId, period, customDays, range, pageIds, hideSpend, initialPage, actions, toolbar, logo, metricPrefs, canCustomize, creatives, filters, db, autoRefresh }: LiveDashboardProps) {
   let data: LiveDashboardData;
   try {
-    data = await loadLiveDashboard(dashboardId, { period, customDays, hideSpend, db, creatives, filters });
+    data = await loadLiveDashboard(dashboardId, { period, customDays, range, hideSpend, db, creatives, filters });
   } catch (err) {
     unstable_rethrow(err);
     if (err instanceof AppError) return <LiveDashboardError message={err.message} />;

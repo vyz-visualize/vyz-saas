@@ -34,11 +34,12 @@ export function useLocalFilters(labels: FilterLabels, periodDays: number, onChan
     },
     [apply, filters],
   );
-  const remove = useCallback((dim: FilterDim | "days", id?: string) => apply(removeFilter(filters, dim, id), `Filtro removido: ${DIM_LABEL[dim]}`), [apply, filters]);
+  const remove = useCallback((dim: FilterDim | "days" | "weekday", id?: string) => apply(removeFilter(filters, dim, id), `Filtro removido: ${DIM_LABEL[dim]}`), [apply, filters]);
+  const setWeekday = useCallback((weekday: number | null) => apply({ ...filters, weekday }, weekday === null ? "Filtro de dia da semana removido" : "Filtro aplicado: Dia da semana"), [apply, filters]);
   const clear = useCallback(() => apply(NO_FILTERS, "Filtros limpos"), [apply]);
 
   return useMemo(
-    () => ({ filters, labels, compared: filters.days ? comparedDays(filters.days, periodDays) : null, interactive: true, pending: false, announcement, toggle, selectDays, remove, clear }),
-    [announcement, clear, filters, labels, periodDays, remove, selectDays, toggle],
+    () => ({ filters, labels, compared: filters.days ? comparedDays(filters.days, periodDays) : null, interactive: true, pending: false, announcement, toggle, selectDays, setWeekday, remove, clear }),
+    [announcement, clear, filters, labels, periodDays, remove, selectDays, setWeekday, toggle],
   );
 }

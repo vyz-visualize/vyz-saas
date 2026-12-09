@@ -7,6 +7,7 @@ import "server-only";
 // fuso do workspace. Os de exemplo usam os mesmos dados de amostra que o
 // painel desenha (datasetFor), para a resposta bater com a tela.
 
+import { dashboardRanges, rangeText } from "@/features/analytics/ranges";
 import type { AgentContext, ClientData } from "@/features/agent/engine/types";
 import { sampleFocus } from "@/features/analytics/creatives/sample";
 import { filterSummary, hasFilters, parseFilters, rangeLabel } from "@/features/analytics/filters";
@@ -154,21 +155,23 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
   if (focus && open && openClient) {
     const params = new URLSearchParams(focus.search);
     const filters = parseFilters(params);
-    const { period, customDays } = periodFromQuery(Object.fromEntries(params), { period: open.period as PeriodId, customDays: open.custom_days ?? 14 });
-    const days = periodDays({ period, customDays });
+    const { period, customDays, range } = periodFromQuery(Object.fromEntries(params), { period: open.period as PeriodId, customDays: open.custom_days ?? 14 });
+    const days = periodDays({ period, customDays, range });
+    // o período aberto na tela, com as datas de verdade (o personalizado escolhido no calendário)
+    const openPeriod = `no período aberto (${rangeText(dashboardRanges(period, customDays, localDate(new Date()), range).current)}, ${days} dias)`;
     if (live.includes(open)) {
-      const { view } = await loadLiveDashboard(open.id, { period, customDays, filters, db: supabase });
+      const { view } = await loadLiveDashboard(open.id, { period, customDays, range, filters, db: supabase });
       const info = view.filterInfo;
       if (info) {
-        const when = info.filters.days ? `nos dias ${rangeLabel(info.filters.days)}` : `no período aberto (${days} dias)`;
+        const when = info.filters.days ? `nos dias ${rangeLabel(info.filters.days)}` : openPeriod;
         scoped = { client: { ...openClient, cur: engineTotals(view.totals), prev: engineTotals(view.previousTotals) }, focus: { label: filterSummary(info.filters, info.labels), period: when } };
       }
     } else if (hasFilters(filters)) {
       const t = dashboardTemplate(open.template_id);
       if (t) {
         const ds = datasetFor({ templateId: open.template_id, name: open.name, client: open.client_name, settings: { goal: open.goal_cents ?? 0, margin: open.margin ?? 0, budget: open.monthly_budget_cents ?? 0 } }, days);
-        const cut = sampleFocus(t, ds, { period, customDays }, filters);
-        const when = filters.days ? `nos dias ${rangeLabel(filters.days)}` : `no período aberto (${days} dias)`;
+        const cut = sampleFocus(t, ds, { period, customDays, range }, filters);
+        const when = filters.days ? `nos dias ${rangeLabel(filters.days)}` : openPeriod;
         scoped = { client: { ...openClient, cur: currentTotals(cut.ds), prev: previousTotals(cut.ds) }, focus: { label: filterSummary(filters, cut.labels), period: when } };
       }
     }

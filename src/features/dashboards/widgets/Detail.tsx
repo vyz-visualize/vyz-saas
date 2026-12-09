@@ -13,6 +13,7 @@ import { matchLabel, type BreakdownRow, type DetailDimension, type SearchTermRow
 import type { Creative } from "@/features/metrics/source";
 import { brl, brlCompact, decimal, int, pct } from "@/lib/format";
 import { CreativeImage } from "./CreativeImage";
+import { placementHelp } from "@/features/sync/breakdowns";
 import { platformColor, type WidgetContext } from "./Widgets";
 
 const sales = (p: Profile) => p === "ecommerce" || p === "infoproduto" || p === "marketplace" || p === "executivo";
@@ -62,14 +63,17 @@ export function BreakdownWidget({ ctx, dimension, platform, limit = 7 }: { ctx: 
         <div className="grid grid-cols-[minmax(0,1fr)_64px_56px] gap-x-3 border-b border-line pb-1.5 text-[10.5px] font-medium tracking-[0.04em] text-fg-2 uppercase">
           <span>Parte das impressões</span>
           <span className="text-right">Cliques</span>
-          <span className="text-right">CTR</span>
+          <span className="text-right" title="Nesta quebra a Meta manda todos os cliques (não só os do link)">CTR*</span>
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pt-1 [scrollbar-width:thin]">
           {byImp.map((r) => (
             <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_64px_56px] items-center gap-x-3 py-1.5 text-[12px]">
               <span className="min-w-0">
                 <span className="flex justify-between gap-2">
-                  <span className="truncate">{r.label}</span>
+                  <span className="truncate" title={placementHelp(r.key) ?? undefined}>
+                    {r.label}
+                    {placementHelp(r.key) && <span className="text-fg-2"> (?)</span>}
+                  </span>
                   <span className="text-fg-2 tnum">{Math.round((r.impressions / imp) * 100)}%</span>
                 </span>
                 <span className="mt-1 block h-1 rounded-full bg-line" aria-hidden>
@@ -81,7 +85,7 @@ export function BreakdownWidget({ ctx, dimension, platform, limit = 7 }: { ctx: 
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[10.5px] text-fg-2">A plataforma não informa resultado nesta quebra: aqui, só a entrega (impressões e cliques).</p>
+        <p className="mt-2 text-[10.5px] text-fg-2">{dimension === "region" ? "A Meta não mandou vendas por estado destas contas no período: aqui, só a entrega (impressões e cliques)." : "A plataforma não mandou resultado nesta quebra no período: aqui, só a entrega (impressões e cliques)."}</p>
       </div>
     );
   }
@@ -101,7 +105,10 @@ export function BreakdownWidget({ ctx, dimension, platform, limit = 7 }: { ctx: 
             <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_64px_56px] items-center gap-x-3 py-1.5">
               <div className="min-w-0">
                 <p className="flex items-baseline justify-between gap-2 text-[12px]">
-                  <span className="truncate font-medium">{r.label}</span>
+                  <span className="truncate font-medium" title={placementHelp(r.key) ?? undefined}>
+                    {r.label}
+                    {placementHelp(r.key) && <span className="font-normal text-fg-2"> (?)</span>}
+                  </span>
                   <span className="shrink-0 text-[11px] text-fg-2 tnum">{pct(share, 0)}</span>
                 </p>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--fg)_8%,transparent)]" aria-hidden>
