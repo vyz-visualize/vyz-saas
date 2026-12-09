@@ -273,6 +273,7 @@ function SubscriptionBanner({ wide = false }: { wide?: boolean }) {
  */
 function SharedOrgBanner() {
   const { workspace: org, memberships, role } = useWorkspaceSession();
+  const project = useOpenProject();
   const [switching, startSwitch] = useTransition();
   const { shared, home } = inSharedOrganization(memberships, org.id);
   if (!shared) return null;
@@ -281,7 +282,15 @@ function SharedOrgBanner() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Users size={15} aria-hidden className="shrink-0" />
         <p className="min-w-0 flex-1">
-          Você está em <strong className="font-semibold">{org.name}</strong>, compartilhada com você ({ROLE_LABEL[role]}).<span className="hidden md:inline"> O que você criar aqui fica nessa organização.</span>
+          {project && org.product !== "lp" ? (
+            <>
+              Você está em <strong className="font-semibold">{project.name}</strong>, da organização <strong className="font-semibold">{org.name}</strong>, compartilhada com você ({ROLE_LABEL[role]}).
+            </>
+          ) : (
+            <>
+              Você está em <strong className="font-semibold">{org.name}</strong>, organização compartilhada com você ({ROLE_LABEL[role]}).
+            </>
+          )}<span className="hidden md:inline"> O que você criar aqui fica nessa organização.</span>
         </p>
         {home && (
           <button type="button" disabled={switching} onClick={() => startSwitch(() => switchWorkspace(home.id))} className="shrink-0 pl-[27px] font-semibold underline-offset-2 outline-none hover:underline focus-visible:underline disabled:opacity-50 max-md:basis-full max-md:text-left md:pl-0">
