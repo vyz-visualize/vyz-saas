@@ -7,7 +7,7 @@
 
 import { curveMonotoneX } from "d3-shape";
 import { Activity, ArrowUpRight, Filter, Megaphone, Scale, Swords, Target, Trophy } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Area } from "@/components/bklit/charts/area";
 import { ComposedChart } from "@/components/bklit/charts/composed-chart";
 import { FunnelChart } from "@/components/bklit/charts/funnel-chart";
@@ -56,8 +56,8 @@ export function TrendPanel({ ctx, t }: { ctx: Ctx; t: T }) {
   const m = options.some((o) => o.value === chosen) ? chosen : options[0].value;
   const platforms = adPlatforms(ctx);
   const showPrev = ctx.compare !== false && ctx.ds.previous.length > 0;
-  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds]);
-  const prevDays = useMemo(() => chrono(ctx.ds.previous), [ctx.ds]);
+  const days = chrono(ctx.ds.current);
+  const prevDays = chrono(ctx.ds.previous);
 
   const pick = (d: DayRow, id: PlatformId | null): number => {
     const p = id ? d.byPlatform[id] : null;
