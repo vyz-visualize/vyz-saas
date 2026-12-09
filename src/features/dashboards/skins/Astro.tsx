@@ -117,7 +117,7 @@ export function AstroSkin({ ctx, name, client, pages, active, onPage, periodLabe
   const platforms = adPlatforms(ctx);
   const compare = ctx.compare !== false;
   const strength = useMemo(() => strengths(ctx.ds.campaigns, compare), [ctx.ds.campaigns, compare]);
-  const days = useMemo(() => chrono(ctx.ds.current), [ctx.ds]);
+  const days = chrono(ctx.ds.current);
   const chosen = ctx.ds.campaigns.find((c) => c.id === selected) ?? null;
   const pick = (id: string) => {
     setSelected(id);
