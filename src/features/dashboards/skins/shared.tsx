@@ -2,7 +2,7 @@
 // desenhar e gráficos SVG simples, sem eixo, no estilo das referências.
 
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
-import { delta, series } from "@/features/metrics/compute";
+import { delta, series, valuedDays } from "@/features/metrics/compute";
 import {
   formatMetric,
   isSalesProfile,
@@ -148,8 +148,8 @@ export function goalOf(profile: Profile, leads: number): { sales: boolean; conv:
 export const chrono = (rows: DayRow[]) =>
   [...rows].sort((a, b) => b.ago - a.ago);
 
-export const daily = (ctx: WidgetContext, id: MetricId) =>
-  series(chrono(ctx.ds.current), id);
+/** Série por dia de uma métrica, do mais antigo ao mais recente. Razões: só os dias com denominador. */
+export const daily = (ctx: WidgetContext, id: MetricId) => series(valuedDays(chrono(ctx.ds.current), id), id);
 
 /** Soma em n blocos seguidos (semanas, quinzenas). */
 export function buckets(values: number[], n: number): number[] {

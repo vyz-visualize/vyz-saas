@@ -4,6 +4,7 @@
 // escalados para fechar com o modelo (scale.ts): com a parte da Meta nos modelos
 // com outras plataformas de anúncios, e com os cards nos que só têm Meta.
 
+import type { IsoRange } from "@/features/analytics/ranges";
 import { PLATFORMS } from "@/features/accounts/platforms";
 import { datasetFor } from "@/features/dashboards/data";
 import { sampleExtraCatalog } from "@/features/dashboards/metric-prefs";
@@ -68,8 +69,8 @@ function scaleByCampaign(rows: WarehouseRows, model: readonly Campaign[], freque
 const toSimulatorDays = (days: DayRange | null): DayRange | null => (days ? { from: addDays(days.from, -1), to: addDays(days.to, -1) } : null);
 
 /** As linhas escaladas do período inteiro e, com filtro, as do recorte. */
-function sampleAdRows(ds: Dataset, opts: { period: PeriodId; customDays: number; today?: string; filters?: DashFilters }) {
-  const raw = sampleRows("meta", { period: opts.period, customDays: opts.customDays, today: opts.today });
+function sampleAdRows(ds: Dataset, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; today?: string; filters?: DashFilters }) {
+  const raw = sampleRows("meta", { period: opts.period, customDays: opts.customDays, range: opts.range, today: opts.today });
   const period = scaleByCampaign(linkToModel(raw, ds.campaigns), ds.campaigns, campaignFrequencies(ds));
   const f = opts.filters ?? NO_FILTERS;
   if (!hasFilters(f)) return { period, cut: period, filters: f };
@@ -100,10 +101,10 @@ function adSelection(rows: WarehouseRows, f: DashFilters): SampleAdSelection | u
   };
 }
 
-export function sampleCreatives(t: DashboardTemplate, spec: SampleSpec, pages: readonly PageId[], access: CreativesAccess, opts: { period: PeriodId; customDays: number; hideSpend?: boolean; today?: string; filters?: DashFilters }): CreativesData | undefined {
+export function sampleCreatives(t: DashboardTemplate, spec: SampleSpec, pages: readonly PageId[], access: CreativesAccess, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; hideSpend?: boolean; today?: string; filters?: DashFilters }): CreativesData | undefined {
   if (!usesCreativesPage(t, pages)) return undefined;
   // o mesmo conjunto que os cards usam: nome, cliente, modelo e dias do período
-  const ds = datasetFor({ templateId: t.id, name: spec.name, client: spec.client, settings: spec.settings }, periodDays({ period: opts.period, customDays: opts.customDays }));
+  const ds = datasetFor({ templateId: t.id, name: spec.name, client: spec.client, settings: spec.settings }, periodDays({ period: opts.period, customDays: opts.customDays, range: opts.range }));
   const cur = currentTotals(ds);
   const { period, cut, filters } = sampleAdRows(ds, opts);
   const aggregated = aggregateFiltered(cut, { ...filters, days: null }, { breakEvenRoas: ds.breakEven }) as MetaView;
@@ -131,7 +132,7 @@ export function sampleCreatives(t: DashboardTemplate, spec: SampleSpec, pages: r
 // ---- métricas novas nas amostras -----------------------------------------------------------------
 
 /** O recorte de uma amostra, com os nomes dos itens: o que o assistente lê. */
-export function sampleFocus(t: DashboardTemplate, ds: Dataset, opts: { period: PeriodId; customDays: number; today?: string }, filters: DashFilters) {
+export function sampleFocus(t: DashboardTemplate, ds: Dataset, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; today?: string }, filters: DashFilters) {
   const names = new Map([...ds.creatives.map((c) => [c.id, c.name] as const), ...sampleRows("meta", opts).ads.map((a) => [a.id, a.name] as const)]);
   const labels = {
     campaigns: Object.fromEntries(ds.campaigns.map((c) => [c.id, c.name])),
@@ -142,7 +143,7 @@ export function sampleFocus(t: DashboardTemplate, ds: Dataset, opts: { period: P
 }
 
 /** O Dataset com os filtros, somando os anúncios escolhidos quando o modelo tem galeria. */
-function filteredForSample(t: DashboardTemplate, ds: Dataset, opts: { period: PeriodId; customDays: number; today?: string }, filters: DashFilters) {
+function filteredForSample(t: DashboardTemplate, ds: Dataset, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; today?: string }, filters: DashFilters) {
   const today = opts.today ?? localDate(new Date(), DEFAULT_TIME_ZONE);
   if (!filters.ads.length || !t.sources.includes("meta")) return filterDataset(ds, filters, { today });
   const { cut, filters: applied } = sampleAdRows(ds, { ...opts, filters });
@@ -187,14 +188,14 @@ function googleRowsScaled(rows: WarehouseRows, range: { from: string; to: string
 }
 
 /** Os valores das métricas novas nos dois períodos, na escala do modelo. Sem investimento oculto escapando. */
-export function sampleExtras(t: DashboardTemplate, spec: SampleSpec, opts: { period: PeriodId; customDays: number; hideSpend?: boolean; today?: string; filters?: DashFilters }): SampleExtraMetric[] {
+export function sampleExtras(t: DashboardTemplate, spec: SampleSpec, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; hideSpend?: boolean; today?: string; filters?: DashFilters }): SampleExtraMetric[] {
   const catalog = sampleExtraCatalog(t.sources);
   if (!catalog.length) return [];
-  const base = datasetFor({ templateId: t.id, name: spec.name, client: spec.client, settings: spec.settings }, periodDays({ period: opts.period, customDays: opts.customDays }));
+  const base = datasetFor({ templateId: t.id, name: spec.name, client: spec.client, settings: spec.settings }, periodDays({ period: opts.period, customDays: opts.customDays, range: opts.range }));
   const filters = opts.filters ?? NO_FILTERS;
   // com filtro, as métricas novas fecham com os cards filtrados: a conta é a mesma, sobre o recorte
   const ds = hasFilters(filters) ? filteredForSample(t, base, opts, filters).ds : base;
-  const period = { period: opts.period, customDays: opts.customDays, today: opts.today };
+  const period = { period: opts.period, customDays: opts.customDays, range: opts.range, today: opts.today };
   const keep = catalog.filter((m) => !(opts.hideSpend && m.spendDerived));
   const labelOf = new Map(keep.map((m) => [m.id, m.label]));
 
@@ -210,7 +211,7 @@ export function sampleExtras(t: DashboardTemplate, spec: SampleSpec, opts: { per
     const cur = platformPart(ds, "meta", "current");
     const prev = platformPart(ds, "meta", "previous");
     // os mesmos anúncios da galeria, com o mesmo recorte
-    const { cut, filters: applied } = sampleAdRows(base, { period: opts.period, customDays: opts.customDays, today: opts.today, filters });
+    const { cut, filters: applied } = sampleAdRows(base, { period: opts.period, customDays: opts.customDays, range: opts.range, today: opts.today, filters });
     const campaignOf = new Map(cut.ads.map((a) => [a.id, a.campaignId]));
     const adsCur = cut.adDaily.filter((r) => (!applied.ads.length || applied.ads.includes(r.adId)) && (!applied.campaigns.length || applied.campaigns.includes(campaignOf.get(r.adId) ?? "")));
     const adsPrev = scaleAdRows({ ...rows, current: rows.previous }, prev).adDaily;

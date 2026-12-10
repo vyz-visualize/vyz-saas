@@ -10,7 +10,7 @@ import { useState } from "react";
 import { usePortalContainer } from "./portal";
 import { MONTH_NAMES } from "@/lib/format";
 
-export type Period = "7d" | "30d" | "mes" | "custom";
+export type Period = "7d" | "14d" | "30d" | "60d" | "mes" | "custom";
 export type Range = { from: Date; to: Date };
 
 const SHORTCUTS: { value: Exclude<Period, "custom">; label: string }[] = [

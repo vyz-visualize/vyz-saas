@@ -6,7 +6,8 @@
 
 import type { MmmReadinessData } from "@/features/mmm/readiness";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { RefreshingOverlay } from "./RefreshingOverlay";
 import type { DashFilters } from "@/features/analytics/filters";
 import type { CreativesData, CreativesTab, SampleExtraMetric } from "@/features/analytics/types";
 import type { Tier } from "@/features/pricing/entitlements";
@@ -124,7 +125,13 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
     };
   }, [printing]);
 
+  // trocar o período ou um filtro pede ao servidor os números novos (alguns segundos): até chegarem,
+  // a tela antiga fica coberta, para nunca mostrar o período novo com os números do antigo
+  const [refreshing, startRefresh] = useTransition();
+  const go = (href: string, replace = false) => startRefresh(() => (replace ? router.replace(href, { scroll: false }) : router.push(href, { scroll: false })));
+
   return (
+    <RefreshingOverlay active={refreshing}>
     <DashboardBody
       spec={{ ...dashboard, brand, cover: coverData?.cover }}
       dataset={realData}
@@ -147,13 +154,16 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       fullScreen={fullScreen}
       footnote={footnote}
       coverHost={coverHost}
-      onFilterNavigate={creatives || extraMetrics?.length || realData ? (search) => router.replace(`${pathname}${search}`, { scroll: false }) : undefined}
+      onFilterNavigate={creatives || extraMetrics?.length || realData ? (search) => go(`${pathname}${search}`, true) : undefined}
       onPeriodChange={
         creatives || extraMetrics?.length || realData
-          ? (period, customDays, days) => {
-              const q = new URLSearchParams(params?.toString() ?? "");
+          ? (period, customDays, days, range) => {
+              // o endereço de agora (os filtros mudam a URL sem navegar): nada de filtro que já saiu voltar
+              const q = new URLSearchParams(typeof window === "undefined" ? (params?.toString() ?? "") : window.location.search);
               q.delete("periodo");
               q.delete("dias");
+              q.delete("inicio");
+              q.delete("fim");
               q.delete("de");
               q.delete("ate");
               // "Mês anterior fechado": o período e o trecho do mês vão juntos
@@ -162,7 +172,7 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
                 q.set("ate", days.to);
               }
               const rest = q.toString();
-              router.push(`${pathname}?${periodQuery({ period, customDays })}${rest ? `&${rest}` : ""}`, { scroll: false });
+              go(`${pathname}?${periodQuery({ period, customDays, range })}${rest ? `&${rest}` : ""}`);
             }
           : undefined
       }
@@ -184,9 +194,10 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       canArrange={canEdit && canArrange}
       actions={
         canEdit ? (
-          <DashboardActions dashboard={{ id: dashboard.id, name: dashboard.name, live: false }} period={dashboard.settings.period} pages={dashboard.pages.length} onExport={() => setPrinting(true)} sampleOnly={sampleOnly} editInPlace />
+          <DashboardActions dashboard={{ id: dashboard.id, name: dashboard.name, live: !sampleOnly }} period={dashboard.settings.period} pages={dashboard.pages.length} onExport={() => setPrinting(true)} sampleOnly={sampleOnly} editInPlace />
         ) : undefined
       }
     />
+    </RefreshingOverlay>
   );
 }

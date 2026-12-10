@@ -20,7 +20,7 @@ import { cutCreatives, type CreativesAccess } from "@/features/analytics/creativ
 import { aggregateFiltered } from "@/features/analytics/filtered";
 import { NO_FILTERS, type DashFilters } from "@/features/analytics/filters";
 import { anyDashboardTemplate } from "@/features/templates/live";
-import { dashboardRanges, isPeriodId, maturingStart } from "@/features/analytics/ranges";
+import { dashboardRanges, isPeriodId, maturingDaysIn, maturingStart, type IsoRange } from "@/features/analytics/ranges";
 import type {
   AccountDayRow,
   AdDayRow,
@@ -50,6 +50,8 @@ export type LoadLiveDashboardOptions = {
   period: PeriodId;
   /** Dias do período personalizado (3 a 60). */
   customDays?: number;
+  /** Personalizado escolhido no calendário (?inicio=&fim=). Sem isso, os dias até ontem. */
+  range?: IsoRange | null;
   /** Tira os valores de investimento antes de mandar para o navegador. */
   hideSpend?: boolean;
   /** Página de Criativos: o que o plano cobre. Sem isso, só a lista (nunca manda o que não foi pedido). */
@@ -105,7 +107,10 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
   const organicTz = (sources ?? []).map((s) => s.account).find((a) => a && organicProfiles.some((p) => p.id === a.id))?.timezone;
   const timeZone = accounts[0]?.timeZone ?? organicTz ?? DEFAULT_TIME_ZONE;
   const period: PeriodId = isPeriodId(opts.period) ? opts.period : "30d";
-  const { current, previous } = dashboardRanges(period, opts.customDays ?? 14, localDate(new Date(), timeZone));
+  const liveToday = localDate(new Date(), timeZone);
+  const { current, previous } = dashboardRanges(period, opts.customDays ?? 14, liveToday, opts.range);
+  // dias em maturação: os últimos até ontem (um personalizado no passado não tem nenhum)
+  const maturingDays = maturingDaysIn(current, liveToday);
   const margin = dashboard.margin == null ? null : Number(dashboard.margin);
   const breakEvenRoas = margin && margin > 0 ? Math.round((1 / margin) * 100) / 100 : null;
 
@@ -121,7 +126,7 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
   const filters = composed ? { ...(opts.filters ?? NO_FILTERS), platforms: [] } : (opts.filters ?? NO_FILTERS);
   const otherAds = composed && !only ? accounts.filter((a) => a.platformId !== shown) : [];
   let view = !accounts.length
-    ? aggregateDashboard(emptyRows(shown, current, previous), { breakEvenRoas })
+    ? aggregateDashboard(emptyRows(shown, current, previous), { breakEvenRoas, maturingDays })
     : otherAds.length
       ? // Meta e Google no mesmo dashboard: as linhas das duas somadas (a principal dá o vocabulário)
         aggregateFiltered(
@@ -135,9 +140,9 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
             shown,
           ),
           filters,
-          { breakEvenRoas },
+          { breakEvenRoas, maturingDays },
         )
-      : await readWarehouse({ dashboardId, platform: shown, accountIds: accounts.map((a) => a.id), current, previous, breakEvenRoas }, filters);
+      : await readWarehouse({ dashboardId, platform: shown, accountIds: accounts.map((a) => a.id), current, previous, breakEvenRoas, maturingDays }, filters);
   if (opts.hideSpend) view = redactSpend(view);
   const organic = organicProfiles.length ? await readOrganic({ dashboardId, profiles: organicProfiles, current, previous }) : undefined;
   // site (GA4) das propriedades ligadas: o app mostra sessões, conversões, receita e os canais
@@ -157,7 +162,7 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
     timeZone,
     current,
     previous,
-    maturingFrom: maturingStart(current),
+    maturingFrom: maturingDays ? maturingStart(current, maturingDays) : null,
     hideSpend: !!opts.hideSpend,
     sample: false,
     view: cut.view,
@@ -184,13 +189,15 @@ export type TemplateWarehouse = {
   /** Fuso das contas (o da primeira): o "atualizado em" usa. */
   timeZone: string;
   today: string;
+  /** O dia mais antigo com dados das contas de anúncio ligadas (a primeira sincronização trouxe daí em diante). Sem dado, null. */
+  dataFrom: string | null;
 };
 
 /**
  * Linhas do armazém das contas ligadas a um dashboard de modelo comum (não os "ao vivo"),
  * por plataforma, para o modelo desenhar com dados reais. null = nenhuma conta ativa ligada.
  */
-export async function loadTemplateWarehouse(dashboardId: string, opts: { platforms: readonly string[]; period: PeriodId; customDays?: number; db?: DB }): Promise<TemplateWarehouse | null> {
+export async function loadTemplateWarehouse(dashboardId: string, opts: { platforms: readonly string[]; period: PeriodId; customDays?: number; range?: IsoRange | null; db?: DB }): Promise<TemplateWarehouse | null> {
   if (!Uuid.safeParse(dashboardId).success) return null;
   const db = opts.db ?? (await createServerSupabase());
   const { data: sources, error } = await db
@@ -206,7 +213,7 @@ export async function loadTemplateWarehouse(dashboardId: string, opts: { platfor
   const timeZone = linked[0].timezone || DEFAULT_TIME_ZONE;
   const today = localDate(new Date(), timeZone);
   const period: PeriodId = isPeriodId(opts.period) ? opts.period : "30d";
-  const { current, previous } = dashboardRanges(period, opts.customDays ?? 14, today);
+  const { current, previous } = dashboardRanges(period, opts.customDays ?? 14, today, opts.range);
   const byPlatform = new Map<LivePlatform, string[]>();
   for (const a of linked) if (a.platform_id === "meta" || a.platform_id === "google") byPlatform.set(a.platform_id as LivePlatform, [...(byPlatform.get(a.platform_id as LivePlatform) ?? []), a.id]);
   const ga4 = linked.filter((a) => a.platform_id === "ga4").map((a) => a.id);
@@ -217,7 +224,8 @@ export async function loadTemplateWarehouse(dashboardId: string, opts: { platfor
       .filter((a) => (platform ? a.platform_id === platform : isOrganicPlatform(a.platform_id)))
       .map((a) => ({ id: a.id, name: a.name, platform: a.platform_id as OrganicProfile["platform"] }));
   const organicFor = (profiles: OrganicProfile[]) => (profiles.length ? readOrganic({ dashboardId, profiles, current, previous }) : Promise.resolve(undefined));
-  const [sets, analytics, crm, instagram, facebook, all] = await Promise.all([
+  const adIds = linked.filter((a) => a.platform_id === "meta" || a.platform_id === "google" || isGenericAdPlatform(a.platform_id)).map((a) => a.id);
+  const [sets, analytics, crm, instagram, facebook, all, dataFrom] = await Promise.all([
     Promise.all([
       ...[...byPlatform].map(([platform, accountIds]) => readRows({ dashboardId, platform, accountIds, current, previous, breakEvenRoas: null })),
       // planilha: as linhas de cada plataforma importada, com o nome dela (TikTok, LinkedIn...) para somar por plataforma
@@ -230,8 +238,21 @@ export async function loadTemplateWarehouse(dashboardId: string, opts: { platfor
     organicFor(profilesOf("instagram")),
     organicFor(profilesOf("facebook")),
     organicFor(profilesOf()),
+    adIds.length ? firstDataDate({ dashboardId, accountIds: adIds }) : Promise.resolve(null),
   ]);
-  return { sets, analytics, crm, organic: { instagram, facebook, all }, current, previous, accounts: linked.map((a) => ({ id: a.id, name: a.name, platform: a.platform_id, lastSyncedAt: a.last_synced_at })), today, timeZone };
+  return { sets, analytics, crm, organic: { instagram, facebook, all }, current, previous, accounts: linked.map((a) => ({ id: a.id, name: a.name, platform: a.platform_id, lastSyncedAt: a.last_synced_at })), today, timeZone, dataFrom };
+}
+
+/** O primeiro dia com números das contas de anúncio (antes dele, o período não tem dado: a tela avisa). */
+async function firstDataDate(q: { dashboardId: string; accountIds: string[] }): Promise<string | null> {
+  "use cache";
+  if (process.env.NEXT_RUNTIME) {
+    cacheTag(dashboardTag(q.dashboardId), ...q.accountIds.map(insightsTag));
+    cacheLife("hours");
+  }
+  const db = createAdminSupabase();
+  const { data } = await db.from("insights_account_daily").select("date").in("ad_account_id", q.accountIds).order("date", { ascending: true }).limit(1);
+  return data?.[0]?.date ?? null;
 }
 
 /** GA4 do intervalo, em cache como o armazém (a sincronização invalida pela propriedade). */
@@ -377,6 +398,8 @@ type WarehouseQuery = {
   current: DateRange;
   previous: DateRange;
   breakEvenRoas: number | null;
+  /** Dias do fim do período em maturação (0: o período terminou antes deles). */
+  maturingDays?: number;
 };
 
 /** Uma entrada por combinação de filtros; as linhas têm entrada própria, então filtrar não relê o armazém. */
@@ -387,7 +410,7 @@ async function readWarehouse(q: WarehouseQuery, filters: DashFilters): Promise<D
     cacheTag(dashboardTag(q.dashboardId), ...q.accountIds.map(insightsTag));
     cacheLife("hours");
   }
-  return aggregateFiltered(await readRows(q), filters, { breakEvenRoas: q.breakEvenRoas });
+  return aggregateFiltered(await readRows(q), filters, { breakEvenRoas: q.breakEvenRoas, maturingDays: q.maturingDays });
 }
 
 async function readRows(q: WarehouseQuery): Promise<WarehouseRows> {

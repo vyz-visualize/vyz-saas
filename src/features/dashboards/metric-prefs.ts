@@ -64,8 +64,8 @@ export const META_CATALOG: CatalogMetric[] = [
   { id: "cpm", label: "CPM", group: "custos", help: "Custo por mil impressões = investimento ÷ impressões × 1000.", spendDerived: true, kpi: "default", column: true },
   { id: "cpc", label: "CPC", group: "custos", help: "Custo por clique = investimento ÷ cliques.", spendDerived: true, kpi: "optional" },
   { id: "roas", label: "ROAS", group: "taxas", help: "Retorno sobre o investimento = receita ÷ investimento.", spendDerived: true, kpi: "default", column: true },
-  { id: "linkCtr", label: "CTR do link", group: "taxas", help: "Cliques no link ÷ impressões do período inteiro.", kpi: "default", column: true },
-  { id: "ctr", label: "CTR", group: "taxas", help: "Todos os cliques ÷ impressões do período inteiro.", kpi: "optional" },
+  { id: "linkCtr", label: "CTR (link)", group: "taxas", help: "Cliques no link ÷ impressões do período inteiro.", kpi: "default", column: true },
+  { id: "ctr", label: "CTR (todos os cliques)", group: "taxas", help: "Todos os cliques (link, perfil, curtidas…) ÷ impressões do período inteiro.", kpi: "optional" },
   {
     id: "frequency",
     label: "Frequência média por dia",
@@ -89,7 +89,7 @@ export const GOOGLE_CATALOG: CatalogMetric[] = [
   { id: "cpc", label: "CPC médio", group: "custos", help: "Custo por clique = custo ÷ cliques.", spendDerived: true, kpi: "default", column: true },
   { id: "cpm", label: "CPM", group: "custos", help: "Custo por mil impressões = custo ÷ impressões × 1000.", spendDerived: true, kpi: "optional" },
   { id: "roas", label: "ROAS", group: "taxas", help: "Retorno sobre o investimento = valor de conversão ÷ custo.", spendDerived: true, kpi: "default", column: true },
-  { id: "ctr", label: "CTR", group: "taxas", help: "Cliques ÷ impressões do período inteiro.", kpi: "default", column: true },
+  { id: "ctr", label: "CTR (link)", group: "taxas", help: "Cliques no link ÷ impressões do período inteiro (no Google, os cliques).", kpi: "default", column: true },
   {
     id: "impressionShare",
     label: "Parcela de impressões",
@@ -112,7 +112,7 @@ export const IMPORT_CATALOG: CatalogMetric[] = [
   { id: "cpc", label: "CPC médio", group: "custos", help: "Custo por clique = investimento ÷ cliques.", spendDerived: true, kpi: "default", column: true },
   { id: "cpm", label: "CPM", group: "custos", help: "Custo por mil impressões = investimento ÷ impressões × 1000.", spendDerived: true, kpi: "default" },
   { id: "roas", label: "ROAS", group: "taxas", help: "Retorno sobre o investimento = receita ÷ investimento.", spendDerived: true, kpi: "default", column: true },
-  { id: "ctr", label: "CTR", group: "taxas", help: "Cliques ÷ impressões do período inteiro.", kpi: "default", column: true },
+  { id: "ctr", label: "CTR (link)", group: "taxas", help: "Cliques no link ÷ impressões do período inteiro (no Google, os cliques).", kpi: "default", column: true },
 ];
 
 /** Grupo, explicação e relação com o investimento de cada métrica dos dashboards de exemplo. */

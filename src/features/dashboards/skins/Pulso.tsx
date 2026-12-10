@@ -36,13 +36,13 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { DayRow } from "@/features/metrics/source";
-import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
+import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal, monthInView, MONTH_OUT_OF_VIEW } from "@/features/metrics/targets";
 import { usePageName } from "../page-names";
 import type { PageId } from "@/features/templates/types";
 import { ChartTheme, dayDates, FlowLines, SkinBar, SkinChrome, SkinPage, Spark, type SkinPalette } from "./bklit-blocks";
 import { BulletBar, MoveTag, PacingChart } from "./extras";
 import { FullName } from "./FullName";
-import { campaignMovers, dayNotes, pacing, yesterdayVsWeek } from "./insights";
+import { campaignMovers, dayNotes, lastFullDay, maturingTail, pacing, yesterdayVsWeek } from "./insights";
 import { SkinGrid } from "./SkinGrid";
 import { SkinCreatives } from "./CreativeViews";
 import { PulsoFunnel } from "./TabViews";
@@ -173,6 +173,8 @@ export function PulsoSkin({
   // dias que faltam no mês: só com a verba do mês definida (sem ela, não há prazo de verdade)
   const left = Math.max(0, budget.daysInMonth - budget.day);
   const withBudget = hasBudget(ctx.ds);
+  // a verba é do mês corrente: num período que não chega até ele, não há gasto do mês para medir
+  const budgetInView = monthInView(ctx.ds);
   const withGoal = hasGoal(ctx.ds);
   const costSeries = buckets(
     days.map((d) => d.spend),
@@ -205,6 +207,11 @@ export function PulsoSkin({
     { label: label(ctx, conv), check: yesterdayVsWeek(ctx.ds.current, (d) => d[conv]), fmt: (v: number) => int(v), fmtMean: (v: number) => decimal(v, v < 10 ? 1 : 0), money: false },
   ];
   const notes = dayNotes(ctx.ds.current, (d) => d[conv], 2);
+  // período que já terminou (1–31/10 visto em dezembro): o último dia dele no lugar de "ontem", e
+  // os avisos de maturação só quando o período tem os últimos 3 dias até ontem
+  const lastDay = lastFullDay(ctx.ds.current);
+  const pastPeriod = lastDay != null && lastDay > 1;
+  const maturing = maturingTail(ctx.ds.current, ctx.today) > 0;
 
   return (
     // na tela do dashboard (screen) não há moldura de fora: o painel vai de ponta a ponta e ocupa a altura da tela
@@ -383,7 +390,7 @@ export function PulsoSkin({
                           <p className="text-[15px] leading-tight font-semibold whitespace-nowrap tnum @[420px]:text-[18px] @[520px]:text-[22px]">{money(ctx, ctx.cur.spend, true)}</p>
                           {/* o número é do período; a verba é do mês até hoje (o mesmo gasto do bloco de ritmo) */}
                           <p className="text-[11px] text-white/70">{periodLabel}</p>
-                          {withBudget && !ctx.hideSpend && (
+                          {withBudget && budgetInView && !ctx.hideSpend && (
                             <p className="text-[10.5px] text-white/70" data-verba-mes={budget.spent}>
                               {decimal((budget.spent / budget.monthly) * 100, 0)}% da verba no mês até hoje
                             </p>
@@ -415,7 +422,7 @@ export function PulsoSkin({
                           <div className="min-w-0 px-1 pb-5">
                             <p className="text-[10.5px] text-white/70">{label(ctx, "convRate")}</p>
                             <p className="text-[15px] leading-tight font-semibold whitespace-nowrap tnum @[420px]:text-[18px] @[520px]:text-[22px]">{value(ctx, "convRate")}</p>
-                            <p className="text-[11px] text-white/70">{GOAL_INVITE} de custo</p>
+                            <p className="text-[11px] text-white/70">{ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}</p>
                           </div>
                         )}
                       </div>
@@ -460,7 +467,7 @@ export function PulsoSkin({
                         <div className="min-w-0">
                           <p className="text-[26px] leading-tight font-bold tnum">{value(ctx, cost)}</p>
                           <p className="text-[11px] text-white/85">
-                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : `${GOAL_INVITE} de custo`}
+                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}
                           </p>
                         </div>
                         {pages.includes("campanhas") && (
@@ -486,13 +493,13 @@ export function PulsoSkin({
                         </>
                       ) : (
                         <p className="m-auto text-center text-[12.5px]" style={{ color: C.fg2 }}>
-                          {ctx.hideSpend ? "Investimento oculto neste link." : `${BUDGET_INVITE} para ver se o mês vai estourar ou sobrar.`}
+                          {ctx.hideSpend ? "Investimento oculto neste link." : withBudget && !budgetInView ? MONTH_OUT_OF_VIEW : ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para ver se o mês vai estourar ou sobrar.`}
                         </p>
                       )}
                     </Card>
                   ),
                   "s-ontem": (
-                    <Card title="Ontem contra a semana" note="faixa: mínimo a máximo dos 7 dias antes" data-ontem>
+                    <Card title={pastPeriod ? "Último dia do período contra a semana" : "Ontem contra a semana"} note="faixa: mínimo a máximo dos 7 dias antes" data-ontem>
                       <ul className="space-y-4">
                         {yday
                           .filter((y) => !(y.money && ctx.hideSpend))
@@ -508,7 +515,7 @@ export function PulsoSkin({
                                     </span>
                                   </span>
                                 </p>
-                                <BulletBar value={y.check.value} target={y.check.mean} lo={y.check.lo} hi={y.check.hi} color={C.pinkFlat} tone={TONE} label={`${y.label} ontem: ${y.fmt(y.check.value)}; média dos 7 dias antes: ${y.fmtMean(y.check.mean)}.`} />
+                                <BulletBar value={y.check.value} target={y.check.mean} lo={y.check.lo} hi={y.check.hi} color={C.pinkFlat} tone={TONE} label={`${y.label} ${pastPeriod ? "no último dia do período" : "ontem"}: ${y.fmt(y.check.value)}; média dos 7 dias antes: ${y.fmtMean(y.check.mean)}.`} />
                                 <p className="mt-1 text-[10.5px] tnum" style={{ color: C.fg2 }}>média {y.fmtMean(y.check.mean)}</p>
                               </li>
                             ) : (
@@ -518,11 +525,11 @@ export function PulsoSkin({
                             ),
                           )}
                       </ul>
-                      <p className="mt-auto pt-3 text-[10.5px]" style={{ color: C.fg2 }}>Ontem ainda está em maturação: as conversões podem subir.</p>
+                      {maturing && <p className="mt-auto pt-3 text-[10.5px]" style={{ color: C.fg2 }}>{pastPeriod ? "O último dia" : "Ontem"} ainda está em maturação: as conversões podem subir.</p>}
                     </Card>
                   ),
                   "s-tabela": (
-                    <Card title="Campanhas agora" note="status pelos últimos dias · clique no nome para filtrar">
+                    <Card title={pastPeriod ? "Campanhas no fim do período" : "Campanhas agora"} note={`status pelos ${pastPeriod ? "últimos dias do período" : "últimos dias"} · clique no nome para filtrar`}>
                       <StatusTable ctx={ctx} className="-mx-1 flex-1 px-1" />
                     </Card>
                   ),

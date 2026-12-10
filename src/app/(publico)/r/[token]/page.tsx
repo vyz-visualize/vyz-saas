@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CoverageNotice } from "@/features/dashboards/CoverageNotice";
 import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   if (shared.kind !== "ok") return <ShareMessage kind={shared.kind} />;
 
   const d = shared.dashboard;
-  const { period, customDays } = periodFromQuery(query, d.settings);
+  const { period, customDays, range } = periodFromQuery(query, d.settings);
   // o link antigo de uma página que hoje mora em Criativos (?pagina=conteudo) abre Criativos na aba certa
   const q = creativesLanding(d.pages, parseCreativesQuery(query));
   const filters = parseFilters(query);
@@ -49,11 +50,12 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
     return (
       <VisitTracker token={token}>
         <PublicShell brand={shared.brand} note={note}>
-          <Suspense key={`${period}:${customDays}`} fallback={<LiveDashboardSkeleton />}>
+          <Suspense key={`${period}:${customDays}:${range?.from ?? ""}:${range?.to ?? ""}`} fallback={<LiveDashboardSkeleton />}>
             <LiveDashboard
               dashboardId={d.id}
               period={period}
               customDays={customDays}
+              range={range}
               pageIds={d.pages}
               initialPage={q.page}
               creatives={access}
@@ -61,7 +63,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
               hideSpend={shared.hideSpend}
               filters={filters}
               db={shared.db}
-              toolbar={<PeriodNav period={period} customDays={customDays} />}
+              toolbar={<PeriodNav period={period} customDays={customDays} range={range} />}
             />
           </Suspense>
         </PublicShell>
@@ -72,14 +74,15 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   // os números reais das contas ligadas (lidos com a chave de serviço do link, só leitura);
   // sem conta ligada, nada de amostra para o cliente: só a mensagem
   const template = anyDashboardTemplate(d.templateId);
-  const { realData, linkedPlatforms, sourceExtras, mmm } = showsSampleData(d) ? {} : await loadDashboardData(d, template, { period, customDays, db: shared.db });
+  const { realData, linkedPlatforms, sourceExtras, mmm, coverage } = showsSampleData(d) ? {} : await loadDashboardData(d, template, { period, customDays, range, db: shared.db });
   if (!realData) return <ShareMessage kind="sample" />;
   return (
     <VisitTracker token={token}>
       {/* o dashboard ocupa a tela toda, como no painel; a logo e o rodapé (aviso de só leitura e o crédito) vão dentro dele */}
       <PublicShell brand={shared.brand} note={note} bleed>
+        <CoverageNotice coverage={coverage} />
         <SampleDashboard
-          dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays }, metricPrefs: d.metricPrefs, layout: d.layout }}
+          dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout }}
           brand={{ color: shared.brand.color ?? "", logo: shared.brand.logoUrl ?? undefined, hideVyz: shared.brand.hideVyz }}
           fullScreen
           footnote={

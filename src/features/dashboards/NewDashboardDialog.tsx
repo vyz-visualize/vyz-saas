@@ -30,6 +30,7 @@ import { ColorField } from "@/components/ui/ColorField";
 import { FileInput } from "@/components/ui/FileInput";
 import { removeBrandLogo, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
 import { BuildingDashboard } from "./BuildingDashboard";
+import { objectiveLabel, objectiveMismatch, type GoalMix, type ObjectiveMismatch } from "@/features/onboarding/objective";
 
 /** Plataformas que os modelos novos leem, na ordem em que aparecem. */
 const BASE_ORDER: PlatformId[] = ["meta", "google", "ga4", "instagram", "facebook"];
@@ -59,6 +60,7 @@ export function NewDashboardDialog({
   pagesTier,
   brand,
   hasProject,
+  goalMix,
 }: {
   open: boolean;
   onClose: () => void;
@@ -69,6 +71,8 @@ export function NewDashboardDialog({
   brand: { color: string; logoUrl: string | null; canEdit: boolean };
   /** O workspace já tem projeto? Sem ele, o último passo pede o nome do primeiro. */
   hasProject: boolean;
+  /** Investimento dos últimos 30 dias por tipo de campanha: avisa quando o objetivo não bate. */
+  goalMix?: GoalMix | null;
 }) {
   const [projectReady, setProjectReady] = useState(hasProject);
   const [color, setColor] = useState(brand.color);
@@ -87,6 +91,8 @@ export function NewDashboardDialog({
   }
   const [step, setStep] = useState(0);
   const [objective, setObjective] = useState<ObjectiveId | null>(null);
+  // objetivo escolhido que não bate com as campanhas (ex.: Gerar leads com tudo em vendas): o aviso, sem bloquear
+  const [mismatch, setMismatch] = useState<{ chosen: ObjectiveId; m: ObjectiveMismatch } | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [platforms, setPlatforms] = useState<PlatformId[]>([]);
   const [accountIds, setAccountIds] = useState<string[]>([]);
@@ -115,6 +121,7 @@ export function NewDashboardDialog({
   function reset() {
     setStep(0);
     setObjective(null);
+    setMismatch(null);
     setTemplateId(null);
     setPlatforms([]);
     setAccountIds([]);
@@ -187,6 +194,33 @@ export function NewDashboardDialog({
             ))}
           </ol>
 
+          {step === 0 && mismatch && (
+            <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-[13px]" data-objetivo-aviso={mismatch.m.goal}>
+              <p className="min-w-0 flex-1">{mismatch.m.text}</p>
+              <button
+                type="button"
+                className={btn.small}
+                onClick={() => {
+                  setObjective(mismatch.m.suggested);
+                  setMismatch(null);
+                  setStep(1);
+                }}
+              >
+                Usar {objectiveLabel(mismatch.m.suggested)}
+              </button>
+              <button
+                type="button"
+                className={btn.ghost}
+                onClick={() => {
+                  setMismatch(null);
+                  setStep(1);
+                }}
+              >
+                Continuar com {objectiveLabel(mismatch.chosen)}
+              </button>
+            </div>
+          )}
+
           {step === 0 && (
             <ModelPicker
               tier={tier}
@@ -194,7 +228,13 @@ export function NewDashboardDialog({
               objective={objective ?? undefined}
               onObjective={(o) => {
                 setObjective(o);
-                setStep(1);
+                // não bate com as campanhas: fica no passo com o aviso (um clique para seguir com o escolhido)
+                const m = objectiveMismatch(o, goalMix);
+                if (m) setMismatch({ chosen: o, m });
+                else {
+                  setMismatch(null);
+                  setStep(1);
+                }
               }}
               onUse={() => {}}
             />

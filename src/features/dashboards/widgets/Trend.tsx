@@ -24,7 +24,6 @@ import { platformColor, type WidgetContext } from "./Widgets";
 
 /** Métricas de custo: a linha é a média móvel de 7 dias. */
 const COST: ReadonlySet<MetricId> = new Set(["cpa", "cpl", "cplq", "cpc", "cpm", "cpv"]);
-const MATURING = 3;
 
 /** O dia de uma plataforma como linha completa: o que ela não divide (receita, leads) vai na parte das conversões dela. */
 export function platformRows(rows: readonly DayRow[], id: PlatformId, all: readonly PlatformId[]): DayRow[] {
@@ -90,6 +89,9 @@ export function TrendWidget({ ctx, metrics, title, kind = "line" }: { ctx: Widge
   const [showDaily, setShowDaily] = useState(false);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const rows = ctx.chart?.current ?? ctx.ds.current;
+  // dias em maturação: os marcados no dado (os últimos até ontem); um período no passado não tem nenhum
+  let mat = 0;
+  for (let i = rows.length - 1; i >= 0 && rows[i].maturing; i--) mat++;
   const plats = ctx.ds.adPlatforms;
 
   // uma linha por plataforma (com mais de uma) e o total
@@ -168,16 +170,18 @@ export function TrendWidget({ ctx, metrics, title, kind = "line" }: { ctx: Widge
             <span className="w-3 border-t border-dashed border-fg-2" aria-hidden /> alvo {brl(goal, { decimals: false })}
           </span>
         )}
-        <span className="inline-flex items-center gap-1 text-fg-2">
-          <span className="size-2 rounded-[2px] bg-fg-2/25" aria-hidden /> em maturação
-        </span>
+        {mat > 0 && (
+          <span className="inline-flex items-center gap-1 text-fg-2">
+            <span className="size-2 rounded-[2px] bg-fg-2/25" aria-hidden /> em maturação
+          </span>
+        )}
       </div>
-      <Plot kind={kind} series={shown} cost={cost} showDaily={!cost || showDaily} dates={dates} goal={goal} format={(v) => formatValue(v, def.format)} axis={axisFmt(def.format)} label={def.label} />
+      <Plot kind={kind} mat={mat} series={shown} cost={cost} showDaily={!cost || showDaily} dates={dates} goal={goal} format={(v) => formatValue(v, def.format)} axis={axisFmt(def.format)} label={def.label} />
     </div>
   );
 }
 
-function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label }: { kind: ChartKind; series: Series[]; cost: boolean; showDaily: boolean; dates: string[]; goal?: number; format: (v: number) => string; axis: (v: number) => string; label: string }) {
+function Plot({ kind, mat, series, cost, showDaily, dates, goal, format, axis, label }: { kind: ChartKind; /** Dias do fim em maturação. */ mat: number; series: Series[]; cost: boolean; showDaily: boolean; dates: string[]; goal?: number; format: (v: number) => string; axis: (v: number) => string; label: string }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -188,7 +192,7 @@ function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label 
 
   // escala: linha principal (média, nos custos; o dia, no resto), sem os dias em maturação
   const main = (s: Series) => (cost ? s.avg : s.daily);
-  const settled = (v: number[]) => v.slice(0, Math.max(1, n - MATURING)).filter(Number.isFinite);
+  const settled = (v: number[]) => v.slice(0, Math.max(1, n - mat)).filter(Number.isFinite);
   const pool = [...series.flatMap((s) => settled(main(s))), ...(showDaily && cost ? series.flatMap((s) => settled(s.daily)) : []), ...(goal ? [goal] : [])];
   const rawMax = pool.length ? Math.max(...pool) : 1;
   const rawMin = pool.length ? Math.min(...pool) : 0;
@@ -226,7 +230,7 @@ function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label 
     return d;
   };
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
-  const matX = bars ? left + Math.max(0, n - MATURING) * slot : x(Math.max(0, n - MATURING)) - (n > 1 ? pw / (n - 1) / 2 : 0);
+  const matX = bars ? left + Math.max(0, n - mat) * slot : x(Math.max(0, n - mat)) - (n > 1 ? pw / (n - 1) / 2 : 0);
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const i = bars ? Math.floor((e.clientX - r.left - left) / slot) : Math.round(((e.clientX - r.left - left) / pw) * (n - 1));
@@ -257,7 +261,7 @@ function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label 
             </g>
           ))}
           {/* dias em maturação */}
-          <rect x={matX} y={top} width={Math.max(0, left + pw - matX)} height={ph} fill="var(--fg-2)" opacity={0.08} rx={4} />
+          {mat > 0 && <rect x={matX} y={top} width={Math.max(0, left + pw - matX)} height={ph} fill="var(--fg-2)" opacity={0.08} rx={4} />}
           {goal !== undefined && <line x1={left} x2={left + pw} y1={y(goal)} y2={y(goal)} stroke="var(--fg-2)" strokeDasharray="5 4" strokeWidth={1.2} />}
           {/* área embaixo da linha: sempre com uma série só; com várias, quando o tipo escolhido é área */}
           {!bars &&
@@ -311,7 +315,7 @@ function Plot({ kind, series, cost, showDaily, dates, goal, format, axis, label 
         >
           <p className="mb-1 font-semibold">
             {dates[hover].includes("-") ? dayLabel(dates[hover]) : dates[hover]}
-            {hover >= n - MATURING && <span className="ml-1 font-normal text-fg-2">· em maturação</span>}
+            {hover >= n - mat && <span className="ml-1 font-normal text-fg-2">· em maturação</span>}
           </p>
           {series.map((s) => (
             <p key={s.id} className="flex items-center justify-between gap-3 tnum">

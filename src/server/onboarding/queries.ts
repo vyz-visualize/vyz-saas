@@ -51,7 +51,7 @@ const DAY_MS = 86_400_000;
  * Objetivo e números dos últimos 30 dias de cada campanha das contas ativas da Meta e do
  * Google (o que já foi importado). Sem importação ainda, volta vazio e vale o segmento.
  */
-async function campaignSignals(workspaceId: string): Promise<CampaignSignal[]> {
+export async function campaignSignals(workspaceId: string): Promise<CampaignSignal[]> {
   const supabase = await createServerSupabase();
   const accounts = unwrap(await supabase.from("ad_accounts").select("id, platform_id").eq("workspace_id", workspaceId).eq("is_enabled", true).in("platform_id", ["meta", "google"])) ?? [];
   if (!accounts.length) return [];

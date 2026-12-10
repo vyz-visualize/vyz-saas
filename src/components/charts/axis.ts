@@ -12,9 +12,10 @@ export function niceStep(span: number, count: number): number {
 }
 
 /** Ticks do Y dentro de [min, max], com a quantidade que cabe na altura. */
-export function yTicks(min: number, max: number, plotH: number, minGap = 36): { lo: number; hi: number; ticks: number[] } {
+export function yTicks(min: number, max: number, plotH: number, minGap = 36, integer = false): { lo: number; hi: number; ticks: number[] } {
   const count = Math.max(2, Math.min(5, Math.floor(plotH / minGap)));
-  const step = niceStep(max - min, count);
+  // contagem (só inteiros): o passo nunca é menor que 1, senão o eixo repete números ("1, 1, 2, 2")
+  const step = integer ? Math.max(1, Math.round(niceStep(max - min, count))) : niceStep(max - min, count);
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const ticks: number[] = [];

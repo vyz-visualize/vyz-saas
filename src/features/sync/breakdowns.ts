@@ -49,8 +49,23 @@ export const PLACEMENT_LABEL: Record<string, string> = {
   messenger_outros: "Outros do Messenger",
   threads_feed: "Threads",
   threads_outros: "Threads",
+  whatsapp_status: "Status do WhatsApp",
+  whatsapp_outros: "WhatsApp",
   audience_network: "Audience Network",
+  audience_network_outros: "Audience Network",
 };
+
+/**
+ * O que a Meta junta em "Outros" de cada plataforma: as posições que ela não separa no relatório
+ * (aparece no ponteiro, ao lado do nome). Sem explicação, null.
+ */
+export function placementHelp(key: string): string | null {
+  if (key === "instagram_outros") return "Posições do Instagram que a Meta não separa no relatório: perfil, resultados de busca, Threads ligadas e novas posições ainda sem nome próprio.";
+  if (key === "facebook_outros") return "Posições do Facebook que a Meta não separa no relatório: resultados de busca, notificações, grupos, vídeos sugeridos e novas posições ainda sem nome próprio.";
+  if (key === "messenger_outros") return "Posições do Messenger que a Meta não separa no relatório (anúncios enviados e novas posições).";
+  if (key === "whatsapp_outros" || key === "whatsapp_status") return "Anúncios exibidos no WhatsApp (Status e Atualizações).";
+  return null;
+}
 
 export const DEVICE_LABEL: Record<string, string> = {
   android: "Android",

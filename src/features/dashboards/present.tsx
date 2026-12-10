@@ -56,7 +56,8 @@ export function usePresentation<P extends string>({ pages, page, setPage, blocke
 }
 
 /** Classes do contêiner do dashboard no modo: cobre a tela e rola por dentro. */
-export const presentingClass = (framed: boolean) => `fixed inset-0 z-[200] overflow-y-auto bg-bg ${framed ? "" : "p-5 md:p-8"}`;
+// pb-24: a barra da apresentação flutua no pé; o fim do conteúdo (ao rolar) fica acima dela
+export const presentingClass = (framed: boolean) => `fixed inset-0 z-[200] overflow-y-auto bg-bg pb-24 ${framed ? "" : "p-5 md:p-8 md:pb-24"}`;
 
 /** A barrinha do apresentador: discreta, embaixo; aparece inteira ao passar o mouse. */
 export function PresenterBar<P extends string>({ pages, page, setPage, name, onStop }: { pages: readonly P[]; page: P; setPage: (p: P) => void; name: (p: P) => string; onStop: () => void }) {

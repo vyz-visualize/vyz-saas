@@ -5,15 +5,28 @@ import type { LandingContent } from "@/features/templates/landing-pages";
 import type { PageId } from "@/features/templates/types";
 import type { Brand } from "./workspace";
 import { localDate } from "@/features/sync/dates";
+import { dashboardRanges, type IsoRange } from "@/features/analytics/ranges";
 
-export type PeriodId = "7d" | "30d" | "mes" | "custom";
+/** Os relativos (terminam ontem e andam com o dia) e o personalizado (datas do calendário). 14d e 60d só vêm da URL: o banco guarda os quatro de sempre. */
+export type PeriodId = "7d" | "14d" | "30d" | "60d" | "mes" | "custom";
 
+/** O período padrão que dá para gravar no dashboard (o banco aceita estes quatro). */
 export const PERIODS: { value: PeriodId; label: string }[] = [
   { value: "7d", label: "Últimos 7 dias" },
   { value: "30d", label: "Últimos 30 dias" },
   { value: "mes", label: "Este mês" },
   { value: "custom", label: "Personalizado" },
 ];
+
+/** O nome de cada período, inclusive os atalhos que só vivem na URL (14 e 60 dias). */
+export const PERIOD_LABEL: Record<PeriodId, string> = {
+  "7d": "Últimos 7 dias",
+  "14d": "Últimos 14 dias",
+  "30d": "Últimos 30 dias",
+  "60d": "Últimos 60 dias",
+  mes: "Este mês",
+  custom: "Personalizado",
+};
 
 export const ATTRIBUTIONS = [
   { value: "7c1v", label: "7 dias após o clique e 1 dia após a visualização" },
@@ -32,6 +45,8 @@ export type DashboardSettings = {
   period: PeriodId;
   /** Dias do período personalizado. */
   customDays: number;
+  /** Personalizado escolhido no calendário (da URL, ?inicio=&fim=; não é gravado). Sem isso, os dias até ontem. */
+  range?: IsoRange | null;
   attribution: string;
   currency: "BRL";
 };
@@ -65,19 +80,12 @@ export type LandingPage = {
 export type LandingDraft = Partial<LandingPage> & { step: number };
 
 /**
- * Dias que o período cobre. "Este mês": até o dia de hoje no fuso de São Paulo (o mesmo do
- * `today` do dashboard), nunca o relógio da máquina: o servidor (UTC) e o navegador (Brasil)
- * dariam dias diferentes das 21h à meia-noite e o texto do período não bateria na hidratação.
+ * Dias que o período cobre, pela mesma conta da consulta e do calendário (dashboardRanges):
+ * "Este mês" vai do dia 1 até ontem; o personalizado com datas, os dias entre elas. "Hoje" é o
+ * de São Paulo, nunca o relógio da máquina: o servidor (UTC) e o navegador (Brasil) dariam dias
+ * diferentes das 21h à meia-noite e o texto do período não bateria na hidratação.
  */
-export function periodDays(s: Pick<DashboardSettings, "period" | "customDays">, today?: Date): number {
-  switch (s.period) {
-    case "7d":
-      return 7;
-    case "30d":
-      return 30;
-    case "mes":
-      return Math.max(1, today ? today.getDate() : Number(localDate(new Date()).slice(8, 10)));
-    case "custom":
-      return Math.min(60, Math.max(3, s.customDays || 14));
-  }
+export function periodDays(s: Pick<DashboardSettings, "period" | "customDays" | "range">, today?: Date): number {
+  const iso = today ? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}` : localDate(new Date());
+  return dashboardRanges(s.period, s.customDays, iso, s.range).current.days;
 }

@@ -5,6 +5,7 @@ import "server-only";
 // Sem conta ligada, realData fica vazio e a tela usa a amostra (com o aviso).
 // Usado no painel (sessão da pessoa) e no link público (chave de serviço, só leitura).
 
+import type { IsoRange } from "@/features/analytics/ranges";
 import type { PlatformId } from "@/features/accounts/platforms";
 import type { DashboardDetail } from "@/features/dashboards/model";
 import type { SourceExtras } from "@/features/dashboards/SourcePages";
@@ -28,11 +29,13 @@ export type DashboardData = {
   sync?: { lastSyncedAt: string | null; timeZone: string };
   /** Com a aba de MMM: o que falta para o modelo de cada cliente (até o modelo de verdade existir). */
   mmm?: MmmReadinessData | null;
+  /** O período que a consulta usou e o primeiro dia com dados das contas: antes dele, a tela avisa em vez de mostrar zero. */
+  coverage?: { current: { from: string; to: string }; dataFrom: string | null };
 };
 
-export async function loadDashboardData(d: DashboardDetail, template: DashboardTemplate | undefined, opts: { period: PeriodId; customDays: number; db?: DB }): Promise<DashboardData> {
+export async function loadDashboardData(d: DashboardDetail, template: DashboardTemplate | undefined, opts: { period: PeriodId; customDays: number; range?: IsoRange | null; db?: DB }): Promise<DashboardData> {
   if (!template) return {};
-  const warehouse = await loadTemplateWarehouse(d.id, { platforms: template.composed ? LINKABLE_SOURCES : template.sources, period: opts.period, customDays: opts.customDays, db: opts.db });
+  const warehouse = await loadTemplateWarehouse(d.id, { platforms: template.composed ? LINKABLE_SOURCES : template.sources, period: opts.period, customDays: opts.customDays, range: opts.range, db: opts.db });
   if (!warehouse) return {};
   const realData = datasetFromWarehouse(
     warehouse.sets,
@@ -47,5 +50,5 @@ export async function loadDashboardData(d: DashboardDetail, template: DashboardT
   const sync = { lastSyncedAt: oldestSync(warehouse.accounts.filter((a) => !isImportPlatform(a.platform)).map((a) => a.lastSyncedAt)), timeZone: warehouse.timeZone };
   // MMM: a lista do que falta por cliente (se falhar, a tela diz que não deu para ler, nunca mostra modelo de exemplo)
   const mmm = d.pages.includes("mmm") ? await loadMmmReadiness(d.id, warehouse.today).catch((err: unknown) => (console.warn("[vyz] MMM: o que falta não foi lido", err instanceof Error ? err.message : err), null)) : undefined;
-  return { realData, linkedPlatforms: [...new Set(warehouse.accounts.map((a) => a.platform))] as PlatformId[], sourceExtras: extras, sync, mmm };
+  return { realData, linkedPlatforms: [...new Set(warehouse.accounts.map((a) => a.platform))] as PlatformId[], sourceExtras: extras, sync, mmm, coverage: { current: warehouse.current, dataFrom: warehouse.dataFrom } };
 }

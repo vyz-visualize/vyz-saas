@@ -32,9 +32,9 @@ describe("divisão por zero vira \"—\"", () => {
 describe("\"Este mês\" no fuso do Brasil, igual no servidor e no navegador", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("às 22h de 26/11 em São Paulo (já 27/11 em UTC) o mês tem 26 dias", () => {
+  it("às 22h de 26/11 em São Paulo (já 27/11 em UTC) o mês vai do dia 1 até ontem: 25 dias", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-27T01:00:00Z"));
-    expect(periodDays({ period: "mes", customDays: 0 })).toBe(26);
+    expect(periodDays({ period: "mes", customDays: 0 })).toBe(25);
   });
 });

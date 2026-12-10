@@ -2,6 +2,8 @@
 // testar. Só dado real: o que depende de verba ou meta do dashboard volta null (o bloco mostra o
 // convite) e nada é estimado sem dizer.
 
+import { dayOfIso, isoOfDay, maturingDaysIn } from "@/features/analytics/ranges";
+import { monthInView } from "@/features/metrics/targets";
 import type { Campaign, Creative, Dataset, DayRow, Product } from "@/features/metrics/source";
 
 // ---- Previsão (tendência + dia da semana; o resíduo dá a faixa e os dias fora do padrão) ----
@@ -76,7 +78,8 @@ export type Pacing = {
 /** Sem verba do mês definida: null (o bloco mostra o convite). */
 export function pacing(ds: Pick<Dataset, "budget" | "current" | "previous">): Pacing | null {
   const { monthly, spent, day, daysInMonth } = ds.budget;
-  if (!(monthly > 0) || day < 1 || daysInMonth < 1) return null;
+  // num período que não chega ao mês corrente, o gasto do mês não está nos dados: sem ritmo
+  if (!(monthly > 0) || day < 1 || daysInMonth < 1 || !monthInView(ds)) return null;
   // os dias do mês até hoje (o período atual e o anterior juntos cobrem o mês)
   const all = new Map<number, number>();
   for (const d of [...ds.previous, ...ds.current]) if (d.ago < day) all.set(d.ago, d.spend);
@@ -105,7 +108,7 @@ export type MonthClose = {
   totalHi: number;
   /** Dias do mês que ainda faltam depois do último dia com dados. */
   left: number;
-  /** A previsão por dia (tendência com o dia da semana), para o gráfico e a faixa. */
+  /** A previsão por dia: o futuro pelo ritmo (pace); o ajuste e os dias fora do padrão pela tendência. */
   forecast: Forecast;
 };
 
@@ -116,24 +119,98 @@ export function monthLeft(rows: readonly DayRow[], budget: { day: number; daysIn
   return Math.max(0, budget.daysInMonth - (budget.day - last));
 }
 
+/** Dia da semana de um dia pelo `ago` (0–6; a mesma conta para o histórico e os dias à frente). */
+const weekdayKey = (ago: number) => ((ago % 7) + 7) % 7;
+
+/** O ritmo recente de uma série diária: o que a projeção do mês usa. */
+export type Pace = {
+  /** Valor por dia sem o efeito do dia da semana: a média dos últimos 7 dias. */
+  level: number;
+  /** Peso de cada dia da semana (média 1), pela chave `weekdayKey(ago)`. */
+  factor: number[];
+  /** Desvio de um dia em torno do ritmo (os últimos 14 dias, sem o dia da semana). */
+  sigma: number;
+  /** Dias que formam o ritmo (até 7): o erro do ritmo é sigma ÷ √k. */
+  k: number;
+  /** O mínimo plausível por dia: o 10º percentil dos últimos 28 dias. */
+  floor: number;
+};
+
+/**
+ * O ritmo da série (dias do mais antigo ao mais recente): média dos últimos 7 dias, com o peso do
+ * dia da semana (valor ÷ média móvel centrada de 7 dias, puxado para 1 com poucas semanas).
+ * Sem tendência estendida: uma reta pelo período inteiro, levada até o fim do mês, zera a
+ * previsão depois de uma queda (e explode depois de uma subida).
+ */
+export function pace(values: readonly number[], agos: readonly number[]): Pace {
+  const n = values.length;
+  const mean = (a: readonly number[]) => (a.length ? sum(a) / a.length : 0);
+  const ratios: number[][] = Array.from({ length: 7 }, () => []);
+  for (let i = 3; i < n - 3; i++) {
+    const m = mean(values.slice(i - 3, i + 4));
+    if (m > 0) ratios[weekdayKey(agos[i])].push(values[i] / m);
+  }
+  const raw = ratios.map((r) => (r.length ? 1 + ((mean(r) - 1) * r.length) / (r.length + 3) : 1));
+  const avg = mean(raw) || 1;
+  const factor = raw.map((x) => x / avg);
+  const des = values.map((v, i) => v / (factor[weekdayKey(agos[i])] || 1));
+  const k = Math.min(7, n);
+  const level = mean(des.slice(n - k));
+  const recent = des.slice(Math.max(0, n - 14));
+  const rm = mean(recent);
+  const sigma = recent.length > 1 ? Math.sqrt(recent.reduce((a, x) => a + (x - rm) ** 2, 0) / (recent.length - 1)) : 0;
+  const last = [...values.slice(Math.max(0, n - 28))].sort((a, b) => a - b);
+  const floor = last.length ? Math.max(0, last[Math.floor((last.length - 1) * 0.1)]) : 0;
+  return { level, factor, sigma, k, floor };
+}
+
 /**
  * A projeção do mês (a única: Noturno, Previsão de KPIs e quem mais mostrar onde o mês fecha):
- * o que já foi no mês (os dias do mês pela data) + o previsto até o último dia pela tendência com
- * o dia da semana. Com menos de `minDays` dias de histórico, null.
+ *   total = feito no mês + Σ (ritmo × peso do dia da semana) nos dias que faltam
+ *   faixa de 95% = ± 1,96 × √(h·σ² + h²·σ²/k)   (ruído de cada dia + erro do ritmo, que vale para todos)
+ *   piso = feito + dias que faltam × o mínimo plausível por dia (10º percentil dos últimos 28 dias):
+ *          nem a previsão nem a ponta de baixo da faixa ficam abaixo dele.
+ * Com menos de `minDays` dias de histórico, null. `forecast` (o ajuste e os dias fora do padrão)
+ * continua o da tendência com o dia da semana; o futuro dele é trocado por este.
  */
 export function monthClose(rows: readonly DayRow[], pick: (d: DayRow) => number, budget: { day: number; daysInMonth: number }, minDays = 14): MonthClose | null {
   const days = chrono(rows);
   if (days.length < Math.max(2, minDays) || budget.day < 1) return null;
+  // um período que não chega ao mês corrente (1–31/10 visto em dezembro) não diz onde este mês fecha
+  if (budget.day > 1 && !days.some((d) => d.ago < budget.day)) return null;
   const left = monthLeft(rows, budget);
-  const f = forecast(days.map(pick), Math.max(1, left));
+  const values = days.map(pick);
+  const agos = days.map((d) => d.ago);
+  const p = pace(values, agos);
+  const lastAgo = agos.at(-1) ?? 0;
   const month = days.filter((d) => d.ago < budget.day).map(pick);
   const done: number[] = [];
   month.reduce((acc, v) => (done.push(acc + v), acc + v), 0);
   const base = done.at(-1) ?? 0;
-  const cum = (xs: number[]) => xs.slice(0, left).reduce<number[]>((acc, v) => [...acc, (acc.at(-1) ?? base) + v], []);
-  const future = cum(f.future);
-  const lo = cum(f.lo);
-  const hi = cum(f.hi);
+
+  const daily = Array.from({ length: left }, (_, h) => p.level * p.factor[weekdayKey(lastAgo - 1 - h)]);
+  const dayBand = 1.96 * p.sigma * Math.sqrt(1 + 1 / p.k);
+  const future: number[] = [];
+  const lo: number[] = [];
+  const hi: number[] = [];
+  let acc = base;
+  daily.forEach((v, i) => {
+    const h = i + 1;
+    acc += v;
+    const floor = base + h * p.floor;
+    const band = 1.96 * p.sigma * Math.sqrt(h + (h * h) / p.k);
+    future.push(Math.max(acc, floor));
+    lo.push(Math.max(acc - band, floor));
+    hi.push(Math.max(acc + band, future[i]));
+  });
+  const trend = forecast(values, Math.max(1, left));
+  const f: Forecast = {
+    ...trend,
+    future: daily,
+    lo: daily.map((v) => Math.max(0, v - dayBand)),
+    hi: daily.map((v) => v + dayBand),
+    sd: p.sigma,
+  };
   return { done, future, lo, hi, total: future.at(-1) ?? base, totalLo: lo.at(-1) ?? base, totalHi: hi.at(-1) ?? base, left, forecast: f };
 }
 
@@ -227,18 +304,45 @@ export function tiredCreatives(creatives: readonly Creative[], limit = 5): Tired
 
 // ---- Ontem contra a média de 7 dias (Pulso) ------------------------------------------------------
 
-export type DayCheck = { value: number; mean: number; lo: number; hi: number; status: "acima" | "abaixo" | "normal" };
+export type DayCheck = { value: number; mean: number; lo: number; hi: number; status: "acima" | "abaixo" | "normal"; /** O dia comparado (ago): 1 = ontem; num período que já terminou, o último dia dele. */ ago: number };
 
-/** Ontem (ago 1) contra os 7 dias antes dele: a média e a faixa do normal (mínimo e máximo). */
+/**
+ * O último dia completo do período: ontem quando o período chega até hoje (hoje está pela metade),
+ * senão o último dia dele (um período no passado: 1–31/10 visto em dezembro).
+ */
+export function lastFullDay(rows: readonly DayRow[]): number | null {
+  if (!rows.length) return null;
+  const last = Math.min(...rows.map((d) => d.ago));
+  return last <= 1 ? 1 : last;
+}
+
+/** O último dia completo do período (ontem num período corrente) contra os 7 dias antes dele: a média e a faixa do normal (mínimo e máximo). */
 export function yesterdayVsWeek(rows: readonly DayRow[], pick: (d: DayRow) => number): DayCheck | null {
-  const y = rows.find((d) => d.ago === 1);
-  const week = rows.filter((d) => d.ago >= 2 && d.ago <= 8).map(pick);
+  const ago = lastFullDay(rows);
+  if (ago == null) return null;
+  const y = rows.find((d) => d.ago === ago);
+  const week = rows.filter((d) => d.ago >= ago + 1 && d.ago <= ago + 7).map(pick);
   if (!y || week.length < 4) return null;
   const value = pick(y);
   const mean = sum(week) / week.length;
   const lo = Math.min(...week);
   const hi = Math.max(...week);
-  return { value, mean, lo, hi, status: value > hi ? "acima" : value < lo ? "abaixo" : "normal" };
+  return { value, mean, lo, hi, status: value > hi ? "acima" : value < lo ? "abaixo" : "normal", ago };
+}
+
+/**
+ * Quantos dias do fim do período estão em maturação (as conversões ainda sobem): maturingDaysIn
+ * com o último dia das linhas (o `ago` é contado de hoje). Um período que terminou antes dos
+ * últimos 3 dias até ontem dá 0, e os avisos de maturação somem. Sem a data de hoje (amostra),
+ * as marcas das linhas.
+ */
+export function maturingTail(rows: readonly DayRow[], today?: string): number {
+  if (!rows.length) return 0;
+  if (!today) return rows.filter((d) => d.maturing).length;
+  const last = Math.min(...rows.map((d) => d.ago));
+  const t = dayOfIso(today);
+  t.setDate(t.getDate() - last);
+  return maturingDaysIn({ to: isoOfDay(t) }, today);
 }
 
 // ---- Picos e quedas explicados (Pulso, Noturno) ----------------------------------------------------

@@ -184,16 +184,16 @@ describe("adicionar e remover", () => {
   it("remover pelo ✕: o card sai e o aviso anuncia", async () => {
     await sample();
     await enter();
-    await remove("CTR");
+    await remove("CTR (link)");
     expect(cards()).not.toContain("ctr");
     expect(count()).toBe(2);
-    expect(announced()).toContain("CTR removida, 2 de 10");
+    expect(announced()).toContain("CTR (link) removida, 2 de 10");
   });
 
   it("mínimo de 1: o último card fica sem ✕", async () => {
     await sample();
     await enter();
-    await remove("CTR");
+    await remove("CTR (link)");
     await remove("Custo por");
     expect(cards()).toHaveLength(1);
     expect(host.querySelector('button[aria-label^="Remover"]')).toBeNull();
@@ -222,9 +222,9 @@ describe("cards apagados", () => {
     await sample();
     await enter();
     const onScreen = document.querySelector('[data-metric-tray] ul[aria-label="Na tela"]');
-    expect(onScreen?.textContent).toContain("CTR");
-    expect(onScreen?.querySelector('button[aria-label="Tirar CTR"]')).toBeTruthy();
-    expect(await trayCard("CTR")).toBeUndefined();
+    expect(onScreen?.textContent).toContain("CTR (link)");
+    expect(onScreen?.querySelector('button[aria-label="Tirar CTR (link)"]')).toBeTruthy();
+    expect(await trayCard("CTR (link)")).toBeUndefined();
   });
 
   it("ⓘ no toque: o primeiro toque já mostra a explicação", async () => {
@@ -285,7 +285,7 @@ describe("rascunho", () => {
     await sample();
     await enter();
     await add("Investimento");
-    await remove("CTR");
+    await remove("CTR (link)");
     await click(button("Cancelar"));
     expect(tray()).toBeNull();
     expect(cards()).toEqual(["ctr", "cpa", "frequency"]);

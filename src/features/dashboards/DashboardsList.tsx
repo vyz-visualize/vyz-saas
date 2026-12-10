@@ -2,6 +2,7 @@
 
 import { Copy, MoreHorizontal, Pencil, Plus, Radio, Shuffle, Trash2 } from "lucide-react";
 import { ChangeTemplateModal, type ChangeTemplateTarget } from "./ChangeTemplateModal";
+import type { GoalMix } from "@/features/onboarding/objective";
 import { NewDashboardDialog } from "./NewDashboardDialog";
 import type { SourceOption } from "./model";
 import type { Tier } from "@/features/pricing/entitlements";
@@ -88,9 +89,11 @@ type Props = {
   used?: number;
   /** De onde vêm os números reais das prévias. Padrão: o servidor (só a bancada troca). */
   loadPreviews?: LoadPreviews;
+  /** Investimento dos últimos 30 dias por tipo de campanha: o aviso no passo do objetivo. */
+  goalMix?: GoalMix | null;
 };
 
-export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length, loadPreviews }: Props) {
+export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length, loadPreviews, goalMix }: Props) {
   const router = useRouter();
   // a fila das prévias e o que já chegou valem enquanto a página estiver aberta
   const previews = previewLoader(loadPreviews);
@@ -200,7 +203,7 @@ export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier
           ))}
         </ul>
       )}
-      {canEdit && <NewDashboardDialog open={creating} onClose={() => setCreating(false)} sources={sources} tier={tier} pagesTier={pagesTier} brand={brand} hasProject={hasProject} />}
+      {canEdit && <NewDashboardDialog open={creating} onClose={() => setCreating(false)} sources={sources} tier={tier} pagesTier={pagesTier} brand={brand} hasProject={hasProject} goalMix={goalMix} />}
       <ChangeTemplateModal dashboard={switching} tier={tier} onClose={() => setSwitching(null)} />
       <DeleteDashboardModal dashboard={removing} pending={pending} error={error} onConfirm={remove} onClose={() => setRemoving(null)} />
     </div>
