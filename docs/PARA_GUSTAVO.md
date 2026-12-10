@@ -146,3 +146,33 @@ Opcional: anunciar para leitor de tela pelo `announcement` de `MetricEditor.tsx:
 **Correção sugerida:**
 - `w-[128px] whitespace-nowrap` no `th`, ou o rótulo "Status (3d)" com `title`.
 - Encurtar os chips ("Sem resultado", "Custo subindo", "Sem gasto"), já que os 3 dias estão no cabeçalho.
+
+## Complemento 3: o que ficou para o Gustavo
+
+### 5. Astro: rótulos dos cards do topo cortados a 1440px ("Custo por l…", "Taxa de co…")
+
+**Causa:** são 7 cards numa fileira. O rótulo está numa linha só, com `truncate`, e a variação fica ao lado, na mesma linha, então sobram ~80px para o nome.
+
+**Onde:** `skins/AstroParts.tsx:386–392` (o `<p>` com o ícone e o `<span className="truncate …">{k.label}</span>`, e o `DeltaBadge` na mesma linha).
+
+**Correção sugerida (uma das duas):**
+- Deixar o rótulo quebrar em 2 linhas: trocar `truncate` por `line-clamp-2 leading-tight` e alinhar a linha com `items-start`. A variação continua à direita.
+- Ou um rótulo curto no card, com o nome inteiro no `title`: `short?: string` no `Kpi` ("CPL", "CPA", "Conversão"), mostrado quando o card tem menos de ~200px (`@max-[200px]`). O `title`/`aria-label` continua com o nome inteiro.
+
+### 8. Cor da variação "boa" no modo de edição
+
+**Já corrigido fora do Astro:** os cards do catálogo (a aba Funil do Astro usa os mesmos) pintavam a variação boa com a cor da marca (`text-accent`). No Astro, a marca é rosa, e "+348%" na taxa de conversão parecia vermelho, mas o sentido estava certo. Agora a cor é um verde fixo (`features/metrics/tone.ts`) em `widgets/Widgets.tsx`, `widgets/Detail.tsx` e `CreativeDetail.tsx`.
+
+O `DeltaBadge` do próprio Astro já usa verde e vermelho fixos (`--a-good`/`--a-bad`), e o mapa de "subir é bom" está certo:
+- **bom ao subir:** taxa de conversão, CTR e ROAS (`better: "up"`);
+- **ruim ao subir:** custos (`invert: true`).
+
+**Falta (editor):** `layout/LayoutEditor.tsx:184` usa a mesma regra (`good ? "text-accent" : "text-error-fg"`). Trocar por `good ? GOOD_TEXT : "text-error-fg"` (`import { GOOD_TEXT } from "@/features/metrics/tone"`).
+
+### 9 e 10. Instagram e "Custo por conversão × alvo" no Astro
+
+As duas abas usam o código comum (`analytics/organic` e o gráfico de linha do catálogo), não o do Astro, e foram corrigidas aqui:
+- rótulos do orgânico coerentes;
+- dia sem conversão fica em branco no gráfico de linha.
+
+Se o Astro tiver um gráfico próprio de custo por dia, a regra é a mesma: usar `gappedSeries` (`metrics/compute.ts`) ou `valuedDays`, como já sugerido na seção "Astro: CTR e minigráficos de razão".

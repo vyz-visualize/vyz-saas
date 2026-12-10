@@ -7,7 +7,7 @@
 // plataforma, "de onde vem o lead" (AreiaParts). Gráficos da Bklit UI.
 
 import { useTabsScroll } from "./useTabsScroll";
-import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
+import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal, monthInView, MONTH_OUT_OF_VIEW } from "@/features/metrics/targets";
 import { BadgeCheck, CalendarDays, CircleDollarSign, Handshake, Percent, Target, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { platformPart } from "@/features/metrics/compute";
@@ -233,6 +233,8 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
           <p className="text-[12px] text-fg-2">
             {ctx.quiet ? "Sem verba do mês definida." : <><span className="font-medium text-accent">{BUDGET_INVITE}</span> para ver o quanto já foi usado e onde o mês fecha.</>}
           </p>
+        ) : !monthInView(ctx.ds) ? (
+          <p className="text-[12px] text-fg-2">{MONTH_OUT_OF_VIEW}</p>
         ) : (
           <>
             <Gauge className="flex-1" value={budget.spent} max={budget.monthly} color={TEAL} label="usado" summary={`Verba do mês: ${brlCompact(budget.spent)} de ${brlCompact(budget.monthly)}, dia ${budget.day} de ${budget.daysInMonth}.`} />

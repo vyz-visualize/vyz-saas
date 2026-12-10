@@ -15,7 +15,7 @@ import { parseLayout, type DashboardLayout } from "./layout/model";
 import { parseMetricPrefs, type MetricPrefs } from "./metric-prefs";
 import { parseMetricGoals, type MetricGoal } from "./goals";
 
-export const PERIOD_IDS: PeriodId[] = ["7d", "30d", "mes", "custom"];
+export const PERIOD_IDS: PeriodId[] = ["7d", "14d", "30d", "60d", "mes", "custom"];
 export const isPeriodId = (v: unknown): v is PeriodId => typeof v === "string" && (PERIOD_IDS as string[]).includes(v);
 export const ATTRIBUTION_IDS = ATTRIBUTIONS.map((a) => a.value);
 
@@ -230,6 +230,15 @@ export function periodFromQuery(query: Record<string, string | string[] | undefi
   const customDays = period === "custom" ? clampDays(Number.isFinite(days) && days > 0 ? days : fallback.customDays || 14) : fallback.customDays;
   // sem datas, o formato de antes (só período e dias)
   return range ? { period, customDays, range } : { period, customDays };
+}
+
+/**
+ * O período como o banco guarda (check em dashboards.period: 7d, 30d, mes, custom). 14d e 60d
+ * viram custom de 14/60 dias, que sem datas é o mesmo relativo: os N dias até ontem.
+ */
+export function savedPeriod<T extends { period: PeriodId; customDays: number }>(d: T): T {
+  if (d.period === "14d" || d.period === "60d") return { ...d, period: "custom", customDays: d.period === "14d" ? 14 : 60 };
+  return d;
 }
 
 /** Período → query string (sem "?"). O personalizado leva as datas e, para links antigos, os dias. */

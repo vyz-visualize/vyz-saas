@@ -123,6 +123,15 @@ export function series(rows: DayRow[], id: MetricId): number[] {
   return rows.map((d) => totals([d])[id]);
 }
 
+/**
+ * A série por dia com buraco onde a razão não tem valor (custo por lead num dia sem lead): NaN, que
+ * o gráfico deixa em branco, nunca um zero que despenca a linha. Métrica que não é razão: igual a series.
+ */
+export function gappedSeries(rows: DayRow[], id: MetricId): number[] {
+  const den = DENOMINATOR[id];
+  return rows.map((d) => (den && !((d[den] as number) > 0) ? NaN : totals([d])[id]));
+}
+
 /** Média móvel que ignora os dias em maturação (não puxa a tendência para baixo). */
 export function maturedAverage(rows: DayRow[], id: MetricId, window = 7): number[] {
   const out: number[] = [];

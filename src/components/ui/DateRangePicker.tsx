@@ -35,10 +35,10 @@ const fmt = (r: Range) => rangeText({ from: isoOfDay(r.from), to: isoOfDay(r.to)
 type Preset = { id: string; label: string; period: Period; days?: number };
 const PRESETS: Preset[] = [
   { id: "7d", label: "Últimos 7 dias", period: "7d" },
-  { id: "14d", label: "Últimos 14 dias", period: "custom", days: 14 },
+  { id: "14d", label: "Últimos 14 dias", period: "14d" },
   { id: "30d", label: "Últimos 30 dias", period: "30d" },
   { id: "mes", label: "Este mês", period: "mes" },
-  { id: "60d", label: "Últimos 60 dias", period: "custom", days: 60 },
+  { id: "60d", label: "Últimos 60 dias", period: "60d" },
 ];
 
 /** O intervalo que o período cobre: a mesma conta da consulta (dashboardRanges), em datas do calendário. */
@@ -51,11 +51,16 @@ export function periodRange(period: Period, range: Range | null, customDays: num
 /** O período anterior: os mesmos N dias logo antes. */
 export const previousRange = (r: Range): Range => ({ from: add(r.from, -span(r)), to: add(r.from, -1) });
 
-/** Qual atalho o período atual é (14 e 60 dias são intervalos que terminam ontem). */
-function presetOf(period: Period, range: Range | null, today: Date): string | null {
+/**
+ * Qual atalho o período atual é. Os atalhos são relativos (?periodo=14d anda com o dia); só o
+ * intervalo do calendário é personalizado. Link antigo (?periodo=custom com 14 ou 60 dias até
+ * ontem): mostra o atalho enquanto ainda terminar ontem.
+ */
+export function presetOf(period: Period, range: Range | null, today: Date): string | null {
   if (period !== "custom") return period;
   if (!range || !same(day0(range.to), add(today, -1))) return null;
-  return PRESETS.find((p) => p.days === span(range))?.id ?? null;
+  const n = span(range);
+  return n === 14 ? "14d" : n === 60 ? "60d" : null;
 }
 
 type Props = {
@@ -109,8 +114,7 @@ export function DateRangePicker({ period, range, customDays, onChange, compare, 
               compare={compare}
               onCompare={onCompare}
               onPreset={(p) => {
-                if (p.days) onChange("custom", { from: add(today, -p.days), to: add(today, -1) });
-                else onChange(p.period);
+                onChange(p.period);
                 setOpen(false);
               }}
               onApply={(r) => {

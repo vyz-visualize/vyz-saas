@@ -170,6 +170,33 @@ function campaignsOf(sets: readonly WarehouseRows[], field: ResultField = "conve
   return out.filter((c) => c.spend > 0 || c.impressions > 0).sort((a, b) => b.spend - a.spend);
 }
 
+/**
+ * "Frequência média por dia" de um período, pela mesma conta do card (frequencyOf sobre os
+ * criativos): de cada anúncio, impressões ÷ soma do alcance diário (uma casa), ponderada pelas
+ * impressões. Com o período anterior, a variação do card compara dois números reais (antes, o
+ * anterior era o atual × 0,94 e a variação dava +6,4% em qualquer período).
+ */
+export function adFrequency(sets: readonly WarehouseRows[], when: "current" | "previous"): number {
+  const ads = new Map<string, { impressions: number; reach: number }>();
+  for (const rows of sets)
+    for (const r of rows.adDaily) {
+      if (!inRange(r.date, rows[when])) continue;
+      const a = ads.get(r.adId) ?? { impressions: 0, reach: 0 };
+      a.impressions += r.impressions;
+      a.reach += r.reach ?? 0;
+      ads.set(r.adId, a);
+    }
+  let weighted = 0;
+  let impressions = 0;
+  for (const a of ads.values()) {
+    if (!(a.impressions > 0)) continue;
+    const f = a.reach > 0 ? Math.round((a.impressions / a.reach) * 10) / 10 : 0;
+    weighted += f * a.impressions;
+    impressions += a.impressions;
+  }
+  return impressions > 0 ? weighted / impressions : 0;
+}
+
 function creativesOf(sets: readonly WarehouseRows[], field: ResultField = "conversions"): Creative[] {
   const out: Creative[] = [];
   for (const rows of sets) {
@@ -391,6 +418,8 @@ export function datasetFromWarehouse(sets: readonly WarehouseRows[], spec: Wareh
     adPlatforms: sets.map((s) => s.platform as PlatformId),
     campaigns: campaignsOf(sets, field),
     creatives: creativesOf(sets, field),
+    // a frequência dos dois períodos, dos anúncios (o card compara com o anterior de verdade)
+    filteredFrequency: { current: adFrequency(sets, "current"), previous: adFrequency(sets, "previous") },
     breakdowns: breakdownsOf(sets, field),
     hourWeek: hourWeekOf(sets, field),
     searchTerms: searchTermsOf(sets),

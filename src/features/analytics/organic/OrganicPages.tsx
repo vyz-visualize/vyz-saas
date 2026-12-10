@@ -55,11 +55,11 @@ export function OrganicOverview({ data, only }: PageProps & { only?: "instagram"
             <NoData />
           )}
         </Panel>
-        <Panel title="Interações por formato" subtitle="Curtidas, comentários, compartilhamentos e salvamentos dos posts do período.">
+        <Panel title="Interações por formato" subtitle="Só as publicações feitas no período, com os números de vida inteira de cada uma (o total do topo conta tudo o que o perfil recebeu no período, inclusive em posts antigos).">
           <KindBars data={data} />
         </Panel>
       </div>
-      <Panel title="Publicações" subtitle={`${int(posts.length)} ${posts.length === 1 ? "publicação" : "publicações"} do período · números de vida inteira de cada uma`}>
+      <Panel title="Publicações" subtitle={postsSubtitle(posts.length, only ? (o.postsByPlatform[only] ?? posts.length) : o.postsInPeriod)}>
         <PostGallery posts={posts} />
       </Panel>
       <Panel title="Cada perfil" subtitle="Seguidores no fim do período e o que cada um entregou.">
@@ -67,6 +67,13 @@ export function OrganicOverview({ data, only }: PageProps & { only?: "instagram"
       </Panel>
     </div>
   );
+}
+
+/** "30 com mais interações, de 107 publicações do período" (a lista é o ranking, não as mais recentes). */
+function postsSubtitle(shown: number, total: number): string {
+  const tail = "números de vida inteira de cada uma";
+  if (shown < total) return `As ${int(shown)} com mais interações, de ${int(total)} publicações do período · ${tail}`;
+  return `${int(shown)} ${shown === 1 ? "publicação" : "publicações"} do período, da com mais interações para a com menos · ${tail}`;
 }
 
 function KindBars({ data }: PageProps) {

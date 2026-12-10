@@ -7,14 +7,26 @@ import type { Brand } from "./workspace";
 import { localDate } from "@/features/sync/dates";
 import { dashboardRanges, type IsoRange } from "@/features/analytics/ranges";
 
-export type PeriodId = "7d" | "30d" | "mes" | "custom";
+/** Os relativos (terminam ontem e andam com o dia) e o personalizado (datas do calendário). 14d e 60d só vêm da URL: o banco guarda os quatro de sempre. */
+export type PeriodId = "7d" | "14d" | "30d" | "60d" | "mes" | "custom";
 
+/** O período padrão que dá para gravar no dashboard (o banco aceita estes quatro). */
 export const PERIODS: { value: PeriodId; label: string }[] = [
   { value: "7d", label: "Últimos 7 dias" },
   { value: "30d", label: "Últimos 30 dias" },
   { value: "mes", label: "Este mês" },
   { value: "custom", label: "Personalizado" },
 ];
+
+/** O nome de cada período, inclusive os atalhos que só vivem na URL (14 e 60 dias). */
+export const PERIOD_LABEL: Record<PeriodId, string> = {
+  "7d": "Últimos 7 dias",
+  "14d": "Últimos 14 dias",
+  "30d": "Últimos 30 dias",
+  "60d": "Últimos 60 dias",
+  mes: "Este mês",
+  custom: "Personalizado",
+};
 
 export const ATTRIBUTIONS = [
   { value: "7c1v", label: "7 dias após o clique e 1 dia após a visualização" },

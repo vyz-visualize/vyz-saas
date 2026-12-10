@@ -10,7 +10,7 @@ import type { DateRange } from "./types";
 export const MATURING_DAYS = 3;
 export const MAX_CUSTOM_DAYS = 60;
 
-const PERIOD_IDS: readonly PeriodId[] = ["7d", "30d", "mes", "custom"];
+const PERIOD_IDS: readonly PeriodId[] = ["7d", "14d", "30d", "60d", "mes", "custom"];
 export const isPeriodId = (v: unknown): v is PeriodId => (PERIOD_IDS as readonly unknown[]).includes(v);
 
 /** Um intervalo de datas escolhido no calendário (AAAA-MM-DD, as duas pontas inclusas). */
@@ -52,8 +52,14 @@ export function dashboardRanges(period: PeriodId, customDays: number, today: str
       case "7d":
         days = 7;
         break;
+      case "14d":
+        days = 14;
+        break;
       case "30d":
         days = 30;
+        break;
+      case "60d":
+        days = 60;
         break;
       case "mes":
         days = dayNumber(to) - dayNumber(`${to.slice(0, 8)}01`) + 1;

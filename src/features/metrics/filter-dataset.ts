@@ -247,7 +247,13 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
   // a frequência do recorte: a dos itens escolhidos, ou a de todas as campanhas no trecho
   const picked = gallery ?? widget ?? chosen ?? everyCampaign;
   const frequency = combinedFrequency(picked);
-  const filteredFrequency = { current: frequency, previous: previousFrequency(seed, picked, frequency, chosen || gallery || widget ? everyCampaign.filter((p) => picked.some((x) => x.platform === p.platform)) : picked) };
+  // o anterior: nos dados reais, a mesma proporção anterior ÷ atual da conta inteira (por campanha a
+  // frequência anterior não vem); na amostra, a fictícia estável
+  const real = ds.spec.seed === "warehouse" && ds.filteredFrequency && ds.filteredFrequency.current > 0 ? ds.filteredFrequency : null;
+  const filteredFrequency = {
+    current: frequency,
+    previous: real ? frequency * (real.previous / real.current) : previousFrequency(seed, picked, frequency, chosen || gallery || widget ? everyCampaign.filter((p) => picked.some((x) => x.platform === p.platform)) : picked),
+  };
   // o gráfico por dia mostra o período inteiro (o trecho de dias fica em destaque), mas só no dia da semana escolhido
   const chart = cut(onWeekday({ current: ds.current, previous: ds.previous }, f.weekday, opts.today));
 

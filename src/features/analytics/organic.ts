@@ -78,6 +78,10 @@ export type OrganicView = {
   byProfile: OrganicProfileVM[];
   /** Ranking por interações (os 30 primeiros do período). */
   posts: OrganicPostVM[];
+  /** Quantas publicações do período vieram uma a uma (a lista mostra as 30 com mais interações). */
+  postsInPeriod: number;
+  /** O mesmo, por rede (a aba do Instagram ou da Página mostra só a dela). */
+  postsByPlatform: Record<string, number>;
   /** Interações por formato (reel, carrossel, story, post, vídeo). */
   byKind: { kind: string; posts: number; interactions: number; views: number }[];
 };
@@ -136,9 +140,9 @@ export function aggregateOrganic(profiles: OrganicProfile[], days: OrganicDayRow
     kpi("followers_net", "Novos seguidores", netFollowers(days, current), netFollowers(days, previous), daily.map((d) => d.followersNet), "int", "Quem passou a seguir menos quem deixou de seguir."),
     kpi("views", "Visualizações", views, total(prev, "views"), daily.map((d) => d.views), "int", "Vezes que o conteúdo foi visto (o Meta trocou impressões por visualizações)."),
     kpi("reach", "Alcance", reach, prevReach, daily.map((d) => d.reach), "int", "Contas alcançadas por dia, somadas no período."),
-    kpi("interactions", "Interações", interactions, total(prev, "interactions"), daily.map((d) => d.interactions), "int", "Curtidas, comentários, compartilhamentos e salvamentos."),
+    kpi("interactions", "Interações", interactions, total(prev, "interactions"), daily.map((d) => d.interactions), "int", "Curtidas, comentários, compartilhamentos e salvamentos no período, em tudo o que o perfil tem (inclusive posts antigos), pelos números diários do perfil. Por formato, só as publicações feitas no período."),
     kpi("engagement", "Taxa de engajamento", engagement, prevEngagement, daily.map((d) => (d.reach ? d.interactions / d.reach : null)), "pct", "Interações sobre o alcance."),
-    kpi("posts", "Publicações", total(cur, "posts"), total(prev, "posts"), daily.map((d) => byDate.get(d.date)!.reduce((a, x) => a + x.posts, 0)), "int"),
+    kpi("posts", "Publicações", total(cur, "posts"), total(prev, "posts"), daily.map((d) => byDate.get(d.date)!.reduce((a, x) => a + x.posts, 0)), "int", "Publicações feitas no período, pelos números diários do perfil."),
   ];
 
   const name = new Map(profiles.map((p) => [p.id, p]));
@@ -188,6 +192,8 @@ export function aggregateOrganic(profiles: OrganicProfile[], days: OrganicDayRow
     daily,
     byProfile,
     posts: vm.slice(0, 30),
+    postsInPeriod: vm.length,
+    postsByPlatform: vm.reduce<Record<string, number>>((acc, p) => ((acc[p.platform] = (acc[p.platform] ?? 0) + 1), acc), {}),
     byKind: [...kinds.values()].sort((a, b) => b.interactions - a.interactions),
   };
 }

@@ -1,6 +1,7 @@
 // Widgets do dashboard. Os mesmos componentes servem o gerador da LP, o passo 2
 // de "Como funciona", as miniaturas, o painel e o link público: só muda o Dataset.
 
+import { GOOD_PILL, GOOD_TEXT } from "@/features/metrics/tone";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { TrendSpark } from "@/components/charts/TrendSpark";
 import { CreativesWidget } from "./CreativesWidget";
@@ -9,7 +10,8 @@ import { RankWidget } from "./Rank";
 import { RankingWidget } from "./Ranking";
 import { TrendWidget } from "./Trend";
 import type { ChartKind } from "../layout/chart-kind";
-import { BUDGET_INVITE, breakEvenOf, GOAL_INVITE, hasBudget, hasGoal, hasMargin, MARGIN_INVITE } from "@/features/metrics/targets";
+import { maturingTail } from "../skins/insights";
+import { BUDGET_INVITE, breakEvenOf, GOAL_INVITE, hasBudget, hasGoal, hasMargin, MARGIN_INVITE, monthInView, MONTH_OUT_OF_VIEW } from "@/features/metrics/targets";
 import type { CSSProperties, ReactNode } from "react";
 import { BarList } from "@/components/charts/BarList";
 import { StageFunnel } from "@/components/charts/StageFunnel";
@@ -18,7 +20,7 @@ import { LineChart } from "@/components/charts/LineChart";
 import { Scatter } from "@/components/charts/Scatter";
 import { Odometer, zeroed } from "@/components/ui/Odometer";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
-import { byPlatform, currentTotals, delta, maturedAverage, previousTotals, series, type Totals, valuedDays } from "@/features/metrics/compute";
+import { byPlatform, currentTotals, delta, gappedSeries, maturedAverage, previousTotals, series, type Totals, valuedDays } from "@/features/metrics/compute";
 import { formatMetric, formatValue, isGood, metric, ratio, type MetricDef, type MetricId, type Profile } from "@/features/metrics/definitions";
 import { rankMetric } from "@/features/metrics/rank";
 import type { Dataset } from "@/features/metrics/source";
@@ -97,7 +99,7 @@ function Delta({ cur, prev, id, profile, suffix = "" }: { cur: number; prev: num
   if (!prev) return <span className="font-semibold text-fg-2">—{suffix}</span>;
   const d = delta(cur, prev);
   const good = isGood(d, metric(id, profile).better);
-  const color = good === null ? "text-fg-2" : good ? "text-accent" : "text-error-fg";
+  const color = good === null ? "text-fg-2" : good ? GOOD_TEXT : "text-error-fg";
   return (
     <span className={`font-semibold ${color}`}>
       {d >= 0 ? "▲" : "▼"} {pct(Math.abs(d))}
@@ -135,7 +137,7 @@ export function Kpi({ spec, ctx, delay, size = "md", onHide, onRemove }: { spec:
     <span
       title={filters?.compared ? `vs ${rangeLabel(filters.compared)}` : "vs período anterior"}
       className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[2px] text-[10.5px] leading-none font-semibold tnum ${
-        strong ? "bg-on-accent/15 text-on-accent" : good === null ? "bg-surface-2 text-fg-2" : good ? "bg-accent/15 text-accent" : "bg-error-fg/12 text-error-fg"
+        strong ? "bg-on-accent/15 text-on-accent" : good === null ? "bg-surface-2 text-fg-2" : good ? GOOD_PILL : "bg-error-fg/12 text-error-fg"
       }`}
     >
       {d >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}
@@ -149,6 +151,9 @@ export function Kpi({ spec, ctx, delay, size = "md", onHide, onRemove }: { spec:
     case "budget":
       foot = filtered ? (
         <FootText strong={strong}>no recorte</FootText>
+      ) : hasBudget(ds) && !monthInView(ds) ? (
+        // a verba é do mês corrente: o período escolhido não chega até ele
+        <FootText strong={strong}>verba: mês corrente fora do período</FootText>
       ) : hasBudget(ds) ? (
         <Meter
           strong={strong}
@@ -283,7 +288,7 @@ export function GoalLine({ goal, value, profile, strong = false, lg = false }: {
 export function ExtraKpi({ m, ctx, delay, onHide, onRemove }: { m: SampleExtraMetric; ctx: WidgetContext; delay: number; onHide?: () => void; onRemove?: () => void }) {
   const d = m.value != null && m.previous ? delta(m.value, m.previous) : null;
   const good = d == null || m.better === "neutral" ? null : m.better === "up" ? d >= 0 : d <= 0;
-  const color = good === null ? "text-fg-2" : good ? "text-accent" : "text-error-fg";
+  const color = good === null ? "text-fg-2" : good ? GOOD_TEXT : "text-error-fg";
   return (
     <div className="group/kpi m-in relative min-w-0 rounded-[10px] border border-line bg-card p-2.5" style={{ "--d": `${delay}ms` } as CSSProperties} data-vyz-metric={m.id} data-edit-metric={m.id}>
       <p className="min-h-[2.3em] text-[9.5px] leading-[1.15] font-medium tracking-[0.08em] text-fg-2 uppercase">{m.label}</p>
@@ -344,7 +349,7 @@ export function Widget({ spec, ctx: shown, delay, chart }: { spec: WidgetSpec; c
       const d = lineData(spec, ctx);
       return (
         <Card title={title} delay={delay} note={note} fill>
-          <LineChart height="fill" kind={chart} {...d} {...lineSelection(ctx, filters)} previous={ctx.showPrevious && prevRows(ctx).length === d.values.length ? series(prevRows(ctx), spec.metric) : undefined} markGoal={ctx.markGoal} />
+          <LineChart height="fill" kind={chart} {...d} {...lineSelection(ctx, filters)} previous={ctx.showPrevious && prevRows(ctx).length === d.values.length ? gappedSeries(prevRows(ctx), spec.metric) : undefined} markGoal={ctx.markGoal} />
         </Card>
       );
     }
@@ -611,13 +616,16 @@ function axisFormat(format: MetricDef["format"]): (v: number) => string {
 export function lineData(spec: Extract<WidgetSpec, { type: "line" }>, ctx: WidgetContext) {
   const { ds, profile } = ctx;
   const rows = ctx.chart?.current ?? ds.current;
-  const values = series(rows, spec.metric);
+  // razão (custo por lead, CTR...): dia sem denominador fica em branco, não vai a zero
+  const values = gappedSeries(rows, spec.metric);
   const avg = maturedAverage(rows, spec.metric);
   const def = metric(spec.metric, profile);
   const goal = spec.goal ? ds.goal : undefined;
   const last = avg.filter(Number.isFinite).at(-1) ?? 0;
-  const summary = `${def.label} diário dos últimos ${values.length} dias, com média móvel de 7 dias em ${formatValue(last, def.format)}${goal ? `, alvo de ${brl(goal)}` : ""}. Os últimos 3 dias estão em maturação.`;
-  return { values, avg, goal, goalLabel: goal ? brl(goal, { decimals: false }) : undefined, maturingDays: 3, summary, ago: rows.map((r) => r.ago), formatY: axisFormat(def.format) };
+  // em maturação só os dias do fim até ontem (contados de hoje): um período no passado não tem nenhum
+  const maturingDays = maturingTail(rows, ctx.today);
+  const summary = `${def.label} diário dos últimos ${values.length} dias, com média móvel de 7 dias em ${formatValue(last, def.format)}${goal ? `, alvo de ${brl(goal)}` : ""}.${maturingDays ? ` ${maturingDays === 1 ? "O último dia está" : `Os últimos ${maturingDays} dias estão`} em maturação.` : ""}`;
+  return { values, avg, goal, goalLabel: goal ? brl(goal, { decimals: false }) : undefined, maturingDays, summary, ago: rows.map((r) => r.ago), formatY: axisFormat(def.format) };
 }
 
 function PlatformCards({ ctx }: { ctx: WidgetContext }) {
@@ -781,6 +789,7 @@ function Goals({ ctx }: { ctx: WidgetContext }) {
       </p>
     );
   }
+  if (!monthInView(ds)) return <p className="text-[12px] leading-relaxed text-fg-2">{MONTH_OUT_OF_VIEW}</p>;
   const pacing = b.day / b.daysInMonth;
   const used = b.spent / b.monthly;
   const projection = (b.spent / b.day) * b.daysInMonth;

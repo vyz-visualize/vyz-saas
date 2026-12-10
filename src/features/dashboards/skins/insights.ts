@@ -2,6 +2,8 @@
 // testar. Só dado real: o que depende de verba ou meta do dashboard volta null (o bloco mostra o
 // convite) e nada é estimado sem dizer.
 
+import { dayOfIso, isoOfDay, maturingDaysIn } from "@/features/analytics/ranges";
+import { monthInView } from "@/features/metrics/targets";
 import type { Campaign, Creative, Dataset, DayRow, Product } from "@/features/metrics/source";
 
 // ---- Previsão (tendência + dia da semana; o resíduo dá a faixa e os dias fora do padrão) ----
@@ -76,7 +78,8 @@ export type Pacing = {
 /** Sem verba do mês definida: null (o bloco mostra o convite). */
 export function pacing(ds: Pick<Dataset, "budget" | "current" | "previous">): Pacing | null {
   const { monthly, spent, day, daysInMonth } = ds.budget;
-  if (!(monthly > 0) || day < 1 || daysInMonth < 1) return null;
+  // num período que não chega ao mês corrente, o gasto do mês não está nos dados: sem ritmo
+  if (!(monthly > 0) || day < 1 || daysInMonth < 1 || !monthInView(ds)) return null;
   // os dias do mês até hoje (o período atual e o anterior juntos cobrem o mês)
   const all = new Map<number, number>();
   for (const d of [...ds.previous, ...ds.current]) if (d.ago < day) all.set(d.ago, d.spend);
@@ -173,6 +176,8 @@ export function pace(values: readonly number[], agos: readonly number[]): Pace {
 export function monthClose(rows: readonly DayRow[], pick: (d: DayRow) => number, budget: { day: number; daysInMonth: number }, minDays = 14): MonthClose | null {
   const days = chrono(rows);
   if (days.length < Math.max(2, minDays) || budget.day < 1) return null;
+  // um período que não chega ao mês corrente (1–31/10 visto em dezembro) não diz onde este mês fecha
+  if (budget.day > 1 && !days.some((d) => d.ago < budget.day)) return null;
   const left = monthLeft(rows, budget);
   const values = days.map(pick);
   const agos = days.map((d) => d.ago);
@@ -299,18 +304,45 @@ export function tiredCreatives(creatives: readonly Creative[], limit = 5): Tired
 
 // ---- Ontem contra a média de 7 dias (Pulso) ------------------------------------------------------
 
-export type DayCheck = { value: number; mean: number; lo: number; hi: number; status: "acima" | "abaixo" | "normal" };
+export type DayCheck = { value: number; mean: number; lo: number; hi: number; status: "acima" | "abaixo" | "normal"; /** O dia comparado (ago): 1 = ontem; num período que já terminou, o último dia dele. */ ago: number };
 
-/** Ontem (ago 1) contra os 7 dias antes dele: a média e a faixa do normal (mínimo e máximo). */
+/**
+ * O último dia completo do período: ontem quando o período chega até hoje (hoje está pela metade),
+ * senão o último dia dele (um período no passado: 1–31/10 visto em dezembro).
+ */
+export function lastFullDay(rows: readonly DayRow[]): number | null {
+  if (!rows.length) return null;
+  const last = Math.min(...rows.map((d) => d.ago));
+  return last <= 1 ? 1 : last;
+}
+
+/** O último dia completo do período (ontem num período corrente) contra os 7 dias antes dele: a média e a faixa do normal (mínimo e máximo). */
 export function yesterdayVsWeek(rows: readonly DayRow[], pick: (d: DayRow) => number): DayCheck | null {
-  const y = rows.find((d) => d.ago === 1);
-  const week = rows.filter((d) => d.ago >= 2 && d.ago <= 8).map(pick);
+  const ago = lastFullDay(rows);
+  if (ago == null) return null;
+  const y = rows.find((d) => d.ago === ago);
+  const week = rows.filter((d) => d.ago >= ago + 1 && d.ago <= ago + 7).map(pick);
   if (!y || week.length < 4) return null;
   const value = pick(y);
   const mean = sum(week) / week.length;
   const lo = Math.min(...week);
   const hi = Math.max(...week);
-  return { value, mean, lo, hi, status: value > hi ? "acima" : value < lo ? "abaixo" : "normal" };
+  return { value, mean, lo, hi, status: value > hi ? "acima" : value < lo ? "abaixo" : "normal", ago };
+}
+
+/**
+ * Quantos dias do fim do período estão em maturação (as conversões ainda sobem): maturingDaysIn
+ * com o último dia das linhas (o `ago` é contado de hoje). Um período que terminou antes dos
+ * últimos 3 dias até ontem dá 0, e os avisos de maturação somem. Sem a data de hoje (amostra),
+ * as marcas das linhas.
+ */
+export function maturingTail(rows: readonly DayRow[], today?: string): number {
+  if (!rows.length) return 0;
+  if (!today) return rows.filter((d) => d.maturing).length;
+  const last = Math.min(...rows.map((d) => d.ago));
+  const t = dayOfIso(today);
+  t.setDate(t.getDate() - last);
+  return maturingDaysIn({ to: isoOfDay(t) }, today);
 }
 
 // ---- Picos e quedas explicados (Pulso, Noturno) ----------------------------------------------------

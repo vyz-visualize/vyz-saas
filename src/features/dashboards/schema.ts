@@ -18,7 +18,8 @@ export const dashboardFieldsSchema = z.object({
   budget: cents,
   /** 0 a 1; null = sem margem. */
   margin: z.number().gt(0).max(1).nullable(),
-  period: z.enum(["7d", "30d", "mes", "custom"]),
+  // 14d e 60d vêm da URL; o banco (check em dashboards.period) guarda como custom de 14/60 dias: savedPeriod
+  period: z.enum(["7d", "14d", "30d", "60d", "mes", "custom"]),
   customDays: z.number().int().min(CUSTOM_DAYS_MIN).max(CUSTOM_DAYS_MAX),
   attribution: z.enum(ATTRIBUTION_IDS as [string, ...string[]]),
   /** Todas as páginas do dashboard, na ordem (as ocultas também). */

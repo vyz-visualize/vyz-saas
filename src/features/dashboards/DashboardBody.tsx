@@ -35,7 +35,7 @@ import { DashboardNav } from "./DashboardNav";
 import { pageName } from "./model";
 import { PageNamesProvider } from "./page-names";
 import { PageIcon } from "./PageIcon";
-import { ATTRIBUTIONS, periodDays, PERIODS, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
+import { ATTRIBUTIONS, PERIOD_LABEL, periodDays, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
 import type { Brand } from "@/features/workspace/workspace";
 import { ddmmyyyy } from "@/lib/format";
 import { brandVars } from "./brand";
@@ -473,7 +473,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   // recorte sem a Meta (campanha ou plataforma de outra): a parte dela é zero
   const metaIn = (when: "current" | "previous") => (ctx.ds.adPlatforms.includes("meta") ? platformPart(ctx.ds, "meta", when) : totals([]));
   const creativesCtx = creatives && ds.adPlatforms.length > 1 && ds.adPlatforms.includes("meta") ? { ...ctx, cur: metaIn("current"), prev: metaIn("previous"), labelSuffix: " · Meta" } : ctx;
-  const periodLabel = PERIODS.find((p) => p.value === period)?.label ?? "";
+  const periodLabel = PERIOD_LABEL[period] ?? "";
   // template com visual próprio: a primeira aba dele sai no estilo da referência
   const skinned = (p: PageId) => !!t.skin && (p === t.pages[0] || isSkinPage(t.skin, p));
   // relatório do Lavanda: "Mês anterior fechado" e, com ele, a comparação com o mês antes

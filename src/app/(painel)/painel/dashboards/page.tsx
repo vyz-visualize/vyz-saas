@@ -8,6 +8,8 @@ import { hasRole } from "@/features/workspace/session";
 import { requireWorkspace } from "@/server/auth/workspace";
 import { listDashboards, listSourceOptions } from "@/server/dashboards/queries";
 import { listProjects } from "@/server/projects/queries";
+import { goalMixOf } from "@/features/onboarding/objective";
+import { campaignSignals } from "@/server/onboarding/queries";
 
 export const metadata: Metadata = { title: "Dashboards" };
 
@@ -29,7 +31,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/painel/dashboards">, "se
   const q = await searchParams;
   // (o caminho montado aqui: projectHref mora num módulo de cliente e não pode ser chamado no servidor)
   if (session.currentProjectId && q.todos !== "1") redirect(`/painel/workspaces/${session.currentProjectId}/dashboards${q.novo === "1" ? "?novo=1" : ""}`);
-  const [items, sources, projects] = await Promise.all([listDashboards(), listSourceOptions(), listProjects()]);
+  const [items, sources, projects, goalMix] = await Promise.all([listDashboards(), listSourceOptions(), listProjects(), campaignSignals(session.workspace.id).then(goalMixOf)]);
   const tier = session.access.tier ?? "base";
   return (
     <DashboardsList
@@ -42,6 +44,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/painel/dashboards">, "se
       pagesTier={session.access.entitlements?.pages ?? "base"}
       openNew={q.novo === "1"}
       hasProject={projects.length > 0}
+      goalMix={goalMix}
       brand={{ color: session.workspace.brandColor, logoUrl: session.workspace.brandLogoUrl ?? null, canEdit: hasRole(session.role, "admin") }}
     />
   );

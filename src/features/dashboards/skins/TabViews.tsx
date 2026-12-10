@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { delta } from "@/features/metrics/compute";
 import type { DayRow } from "@/features/metrics/source";
 import { DailyChart, dayDates, weekly, weekStarts } from "./bklit-blocks";
+import { lastFullDay, maturingTail } from "./insights";
 import { chrono, dayLabel, goalOf, int, label, money, pct, type SkinProps } from "./shared";
 
 type Ctx = SkinProps["ctx"];
@@ -58,6 +59,10 @@ export function bottleneck(ctx: Ctx): { rows: { step: Step; now: number | null; 
 export function PulsoFunnel({ ctx, tone }: { ctx: Ctx; tone: { card: string; line: string; fg: string; fg2: string; bad: string; good: string } }) {
   const b = bottleneck(ctx);
   const worst = b.rows.find((r) => r.step.id === b.worst);
+  // período que já terminou: "os últimos 7 dias do período"; maturação só com os últimos 3 dias até ontem
+  const last = lastFullDay(ctx.ds.current);
+  const span = last != null && last > 1 ? "nos últimos 7 dias do período" : "nos últimos 7 dias";
+  const maturing = maturingTail(ctx.ds.current, ctx.today) > 0;
   return (
     <section className="mb-4 rounded-[22px] border p-4" style={{ background: tone.card, borderColor: tone.line, color: tone.fg }} data-gargalo={b.worst ?? "nenhum"}>
       <h3 className="flex items-center gap-2 text-[14.5px] font-bold">
@@ -66,12 +71,12 @@ export function PulsoFunnel({ ctx, tone }: { ctx: Ctx; tone: { card: string; lin
       <p className="mt-1 text-[12.5px]" style={{ color: tone.fg2 }}>
         {worst ? (
           <>
-            A passagem <strong style={{ color: tone.fg }}>{worst.step.label}</strong> caiu {pct(Math.abs(worst.change ?? 0), 0)} nos últimos 7 dias contra os 7 antes.
+            A passagem <strong style={{ color: tone.fg }}>{worst.step.label}</strong> caiu {pct(Math.abs(worst.change ?? 0), 0)} {span} contra os 7 antes.
           </>
         ) : (
-          "Nenhuma passagem caiu mais de 5% nos últimos 7 dias contra os 7 antes."
-        )}{" "}
-        Os últimos 3 dias ainda estão em maturação.
+          `Nenhuma passagem caiu mais de 5% ${span} contra os 7 antes.`
+        )}
+        {maturing && " Os últimos 3 dias ainda estão em maturação."}
       </p>
       <ul className="mt-3 grid gap-2 @[700px]:grid-cols-3">
         {b.rows.map((r) => {

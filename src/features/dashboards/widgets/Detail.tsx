@@ -5,6 +5,7 @@
 // Todos leem o detalhe do Dataset (metrics/detail.ts); sem ele, dizem que o dado ainda
 // não chegou, sem inventar número.
 
+import { GOOD_TEXT } from "@/features/metrics/tone";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { PlatformId } from "@/features/accounts/platforms";
@@ -116,7 +117,7 @@ export function BreakdownWidget({ ctx, dimension, platform, limit = 7 }: { ctx: 
                 </div>
               </div>
               <span className="text-right text-[12px] font-semibold tnum">{int(r.conversions)}</span>
-              <span className={`text-right text-[12px] font-semibold tnum ${ctx.hideSpend ? "" : good ? "text-accent" : "text-error-fg"}`}>{ctx.hideSpend ? "" : !Number.isFinite(eff) ? "—" : money ? decimal(eff) : brl(eff, { decimals: false })}</span>
+              <span className={`text-right text-[12px] font-semibold tnum ${ctx.hideSpend ? "" : good ? GOOD_TEXT : "text-error-fg"}`}>{ctx.hideSpend ? "" : !Number.isFinite(eff) ? "—" : money ? decimal(eff) : brl(eff, { decimals: false })}</span>
             </li>
           );
         })}

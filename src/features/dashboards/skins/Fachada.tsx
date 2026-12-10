@@ -49,7 +49,7 @@ import type { PlatformId } from "@/features/accounts/platforms";
 import { platformPart } from "@/features/metrics/compute";
 import { metric, type MetricId } from "@/features/metrics/definitions";
 import { funnelRows, stepRate, type FunnelRow } from "@/features/metrics/funnel";
-import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal } from "@/features/metrics/targets";
+import { BUDGET_INVITE, GOAL_INVITE, hasBudget, hasGoal, monthInView, MONTH_OUT_OF_VIEW } from "@/features/metrics/targets";
 import { PAGES } from "@/features/templates/pages";
 import { usePageName } from "../page-names";
 import { isCustomPage } from "@/features/templates/custom-pages";
@@ -561,7 +561,9 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
   const paceLabels = pace.firsts.map((d) => dayLabel(d.ago, ctx.today));
 
   const { budget } = ds;
-  const withBudget = hasBudget(ds);
+  // a verba é do mês corrente: num período que não chega até ele, o gasto do mês não está nos dados
+  const budgetOut = hasBudget(ds) && !monthInView(ds);
+  const withBudget = hasBudget(ds) && !budgetOut;
   const projected = budget.day > 0 ? Math.round((budget.spent / budget.day) * budget.daysInMonth) : 0;
   const spendBy = ds.adPlatforms.map((id, i) => ({ label: platformName(id), color: colorAt(i), value: platformPart(ds, id, "current").spend }));
   const spendTotal = spendBy.reduce((a, s) => a + s.value, 0);
@@ -683,14 +685,14 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
           <Headline v={pct(budget.spent / budget.monthly, 0)} note={`usada · dia ${budget.day} de ${budget.daysInMonth}`} />
         ) : (
           // sem verba: o convite (o investimento do período não é a verba do mês)
-          <Headline v="—" note="sem verba definida" />
+          <Headline v="—" note={budgetOut ? "mês corrente fora do período" : "sem verba definida"} />
         )}
         <TrackMeter
           className="mt-1 flex-1"
           share={withBudget ? budget.spent / budget.monthly : 0}
-          label={withBudget ? "Investido no mês" : "Sem verba definida"}
+          label={withBudget ? "Investido no mês" : budgetOut ? "Verba do mês corrente" : "Sem verba definida"}
           value={withBudget ? brlCompact(budget.spent) : "—"}
-          summary={withBudget ? `Verba do mês: ${brlCompact(budget.spent)} de ${brlCompact(budget.monthly)}, dia ${budget.day} de ${budget.daysInMonth}.` : "Verba do mês não definida."}
+          summary={withBudget ? `Verba do mês: ${brlCompact(budget.spent)} de ${brlCompact(budget.monthly)}, dia ${budget.day} de ${budget.daysInMonth}.` : budgetOut ? MONTH_OUT_OF_VIEW : "Verba do mês não definida."}
         />
         <div className="mt-1.5 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
           {withBudget ? (
@@ -698,7 +700,11 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
               fecha em {brlCompact(projected)} de {brlCompact(budget.monthly)}
             </Status>
           ) : (
-            <span className="text-[11.5px] font-medium text-accent">{ctx.quiet ? "" : BUDGET_INVITE}</span>
+            budgetOut ? (
+              <span className="text-center text-[11.5px] text-fg-2">{MONTH_OUT_OF_VIEW}</span>
+            ) : (
+              <span className="text-[11.5px] font-medium text-accent">{ctx.quiet ? "" : BUDGET_INVITE}</span>
+            )
           )}
         </div>
         {spendBy.length > 1 && <Legend items={spendBy.map((s) => ({ label: s.label, color: s.color, note: spendTotal > 0 ? pct(s.value / spendTotal, 0) : undefined }))} />}

@@ -23,6 +23,8 @@ import { hasGoal } from "@/features/metrics/targets";
 import { ChartTheme, DailyChart, dayDates, SkinBar, SkinChrome, SkinPage, WeekBars, type SkinPalette } from "./bklit-blocks";
 import { BulletBar, WaterfallBars } from "./extras";
 import { FullName } from "./FullName";
+import { movement } from "./movement";
+import { metric, type MetricId } from "@/features/metrics/definitions";
 import { ADJUST_LABEL, bestDay, waterfall } from "./insights";
 import { CreativeImage, isVideoFormat } from "../widgets/CreativeImage";
 import { LavandaReport } from "./LavandaReport";
@@ -183,8 +185,8 @@ export function LavandaSkin({
   const bestCreative = useMemo(() => [...ctx.ds.creatives].sort((a, b) => b.conversions - a.conversions).find((c) => c.conversions > 0), [ctx.ds.creatives]);
   const topDay = bestDay(ctx.ds.current, (d) => d[g.conv]);
   const totalConv = Math.max(1, ctx.ds.campaigns.reduce((a, c) => a + c.conversions, 0));
-  const word = (c: ReturnType<typeof change>) => (c.text === "—" ? "" : `${c.up ? "subiu" : "caiu"} ${c.text}`);
-  const cost = change(ctx, g.cost);
+  // a variação de cada número do resumo pelo sentido da métrica (custo: mais barato/mais caro)
+  const move = (id: MetricId) => movement(ctx.cur[id], ctx.prev[id], metric(id, ctx.profile)).text;
   const cmpRows = [
     { id: g.value, label: label(ctx, g.value), money: g.sales },
     { id: "spend" as const, label: label(ctx, "spend"), money: true },
@@ -255,16 +257,24 @@ export function LavandaSkin({
                 <p className="text-[11px] tracking-[0.12em] uppercase opacity-75">Resumo · {monthOn ? month!.info.label : periodLabel}</p>
                 <p className="mt-1.5 text-[14px] leading-relaxed @[700px]:text-[15.5px]">
                   <strong className="font-bold">{value(ctx, g.value)}</strong> {g.sales ? "de receita" : label(ctx, g.value).toLowerCase()}
+                  {move(g.value) && <> ({move(g.value)} que {prevName === "o período anterior" ? "no período anterior" : `em ${prevName}`})</>}
                   {!ctx.hideSpend && (
                     <>
-                      {" "}com <strong className="font-bold">{money(ctx, ctx.cur.spend, true)}</strong> investidos
+                      , com <strong className="font-bold">{money(ctx, ctx.cur.spend, true)}</strong> investidos{move("spend") && <> ({move("spend")})</>}
                     </>
                   )}
-                  {word(rev) && <> ({word(rev)} contra {prevName})</>}.{" "}
+                  .{" "}
                   {!ctx.hideSpend && (
                     <>
                       O {label(ctx, g.cost).toLowerCase()} ficou em <strong className="font-bold">{value(ctx, g.cost)}</strong>
-                      {word(cost) && <> ({word(cost)})</>}.{" "}
+                      {move(g.cost) && <> ({move(g.cost)})</>}
+                      {g.sales ? (
+                        <>
+                          {" "}e o ROAS em <strong className="font-bold">{value(ctx, "roas")}</strong>
+                          {move("roas") && <> ({move("roas")})</>}
+                        </>
+                      ) : null}
+                      .{" "}
                     </>
                   )}
                   {bestCampaign && bestCampaign.conversions > 0 && (
