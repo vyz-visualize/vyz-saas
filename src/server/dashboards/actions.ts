@@ -26,6 +26,7 @@ import { canAddCustomPages } from "@/features/pricing/entitlements";
 import { resolvePages } from "@/features/dashboards/pages-change";
 import { normalizeScope, withScope, type MetricScope, type ScopePrefs } from "@/features/dashboards/metric-prefs";
 import { allowedPages, copyName, defaultPages, settingsToDb, visiblePages, type DashboardDetail } from "@/features/dashboards/model";
+import { savedPeriod } from "@/features/dashboards/model";
 import { createDashboardSchema, dashboardFieldsSchema, type CreateDashboardInput, type DashboardFields } from "@/features/dashboards/schema";
 import type { Json } from "@/lib/supabase/database.types";
 import { ACTIVE_PROJECT_COOKIE } from "@/lib/supabase/cookies";
@@ -67,7 +68,7 @@ function pagesArgs(dashboardId: string, pages: readonly string[], hidden: readon
 export async function createDashboard(input: CreateDashboardInput): Promise<ActionResult<{ id: string }>> {
   let id: string;
   try {
-    const data = parse(createDashboardSchema, input);
+    const data = savedPeriod(parse(createDashboardSchema, input));
     const session = await authorize("member");
     const t = templateFor(data.templateId, session);
     const pages = pagesFor(t, session, data.pages);
@@ -136,7 +137,7 @@ export async function changeDashboardTemplate(dashboardId: string, templateId: s
 export async function updateDashboard(dashboardId: string, input: DashboardFields): Promise<ActionResult> {
   try {
     if (!Id.safeParse(dashboardId).success) throw appError("dashboard:not_found");
-    const data = parse(dashboardFieldsSchema, input);
+    const data = savedPeriod(parse(dashboardFieldsSchema, input));
     const session = await authorize("member");
     const current = await getDashboard(dashboardId);
     if (!current) throw appError("dashboard:not_found");

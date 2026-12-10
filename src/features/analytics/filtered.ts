@@ -24,6 +24,7 @@ export function effectiveFilters(rows: WarehouseRows, f: DashFilters): DashFilte
     // dados reais: cada dashboard tem uma plataforma só
     platforms: [],
     days: clampDays(f.days, rows.current),
+    weekday: f.weekday ?? null,
   };
 }
 

@@ -16,7 +16,7 @@ import type { PageId } from "@/features/templates/types";
 import { CreativeImage, isVideoFormat } from "../widgets/CreativeImage";
 import { MiniSpark } from "./extras";
 import { FullName } from "./FullName";
-import { actionToday, campaignStatus, pacing, tiredCreatives, type CampaignStatus, type Pacing } from "./insights";
+import { actionToday, campaignStatus, type CampaignStatus, lastFullDay, maturingTail, type Pacing, pacing, tiredCreatives } from "./insights";
 import { decimal, initials, int, label, money, platformName, type SkinProps } from "./shared";
 
 export const C = {
@@ -164,6 +164,17 @@ export type Attention = {
   creative?: Creative;
 };
 
+/**
+ * Quando é o "agora" do painel: num período que já terminou (1–31/10 visto em dezembro), os
+ * textos falam do fim do período, não de hoje; o aviso de maturação só vale quando o período tem
+ * os últimos 3 dias até ontem.
+ */
+export function timingOf(ctx: Ctx): { past: boolean; maturing: boolean; now: string } {
+  const last = lastFullDay(ctx.ds.current);
+  const past = last != null && last > 1;
+  return { past, maturing: maturingTail(ctx.ds.current, ctx.today) > 0, now: past ? "no fim do período" : "agora" };
+}
+
 /** Tudo o que pede atenção agora, o mais grave primeiro. */
 export function attentionOf(ctx: Ctx, syncHours?: number): { items: Attention[]; pace: Pacing | null } {
   const items: Attention[] = [];
@@ -182,7 +193,7 @@ export function attentionOf(ctx: Ctx, syncHours?: number): { items: Attention[];
     });
   for (const t of tiredCreatives(ctx.ds.creatives, 3))
     items.push({ id: `a-${t.creative.id}`, kind: "criativo", tone: "warn", title: t.creative.name, detail: `cansando: frequência ${decimal(t.creative.frequency, 1)} e CTR ${decimal(t.ctr * 100, 2)}% (média ${decimal(t.avgCtr * 100, 2)}%)`, creative: t.creative });
-  if (!pace && !ctx.hideSpend && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.` });
+  if (!pace && !ctx.hideSpend && !ctx.quiet && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.` });
   return { items, pace };
 }
 
@@ -250,13 +261,15 @@ function AttentionRow({ a, onPage, pages, compact }: { a: Attention; onPage?: (p
 export function AttentionPanel({ ctx, syncHours, pages, onPage, closed }: { ctx: Ctx; syncHours?: number; pages: PageId[]; onPage?: (p: PageId) => void; closed: boolean }) {
   const { items } = attentionOf(ctx, syncHours);
   const count = items.filter((a) => a.tone !== "info").length;
+  const { past, maturing } = timingOf(ctx);
+  const heading = past ? "Atenção no fim do período" : "Atenção agora";
   if (closed)
     return (
       <button
         type="button"
         onClick={() => setClosed(false)}
-        aria-label={`Abrir Atenção agora (${count} ${count === 1 ? "item" : "itens"})`}
-        title="Abrir Atenção agora"
+        aria-label={`Abrir ${heading} (${count} ${count === 1 ? "item" : "itens"})`}
+        title={`Abrir ${heading}`}
         className="flex w-full items-center justify-center gap-2 rounded-[18px] border px-3 py-2.5 text-[12px] font-semibold @[1000px]:h-full @[1000px]:flex-col @[1000px]:justify-start @[1000px]:rounded-none @[1000px]:border-0 @[1000px]:px-0 @[1000px]:py-5"
         style={{ borderColor: C.line, background: "#0d0a18", color: C.fg }}
         data-atencao-recolhida
@@ -266,24 +279,24 @@ export function AttentionPanel({ ctx, syncHours, pages, onPage, closed }: { ctx:
         <span className="grid min-w-6 place-items-center rounded-full px-1.5 py-0.5 text-[11px] tnum" style={{ background: count ? C.pinkFlat : C.card, color: count ? "#fff" : C.fg2 }}>
           {count}
         </span>
-        <span className="@[1000px]:hidden">Atenção agora</span>
+        <span className="@[1000px]:hidden">{heading}</span>
       </button>
     );
   return (
-    <section aria-label="Atenção agora" className="flex min-w-0 flex-col" data-atencao-agora>
+    <section aria-label={heading} className="flex min-w-0 flex-col" data-atencao-agora>
       <header className="flex items-center gap-2">
         <Bell size={17} style={{ color: C.pinkFlat }} aria-hidden />
-        <h3 className="flex-1 text-[15px] font-bold">Atenção agora</h3>
+        <h3 className="flex-1 text-[15px] font-bold">{heading}</h3>
         <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tnum" style={{ background: count ? C.pinkFlat : C.card, color: count ? "#fff" : C.fg2 }}>
           {count}
         </span>
-        <button type="button" onClick={() => setClosed(true)} aria-label="Recolher Atenção agora" title="Recolher" className="grid size-8 place-items-center rounded-full" style={{ color: C.fg2 }}>
+        <button type="button" onClick={() => setClosed(true)} aria-label={`Recolher ${heading}`} title="Recolher" className="grid size-8 place-items-center rounded-full" style={{ color: C.fg2 }}>
           <PanelRightClose size={17} aria-hidden />
         </button>
       </header>
       {items.length === 0 ? (
         <p className="mt-4 text-[12px] leading-snug" style={{ color: C.fg2 }}>
-          Nada pede atenção agora: nenhuma campanha gastando sem resultado ou com o custo subindo, nem criativo cansando.
+          {past ? "Nada pedia atenção no fim do período" : "Nada pede atenção agora"}: nenhuma campanha gastando sem resultado ou com o custo subindo, nem criativo cansando.
         </p>
       ) : (
         // no estreito (lateral em cima dos blocos), só os 3 primeiros: o resto está em Ações de hoje
@@ -298,9 +311,11 @@ export function AttentionPanel({ ctx, syncHours, pages, onPage, closed }: { ctx:
           Ver o detalhe em Ações de hoje <ChevronRight size={14} aria-hidden />
         </button>
       )}
-      <p className="mt-auto pt-4 text-[10.5px] leading-snug" style={{ color: C.fg2 }}>
-        Os últimos 3 dias ainda estão em maturação: confira antes de pausar.
-      </p>
+      {maturing && (
+        <p className="mt-auto pt-4 text-[10.5px] leading-snug" style={{ color: C.fg2 }}>
+          Os últimos 3 dias ainda estão em maturação: confira antes de pausar.
+        </p>
+      )}
     </section>
   );
 }
@@ -331,10 +346,18 @@ export function ActionsPage({ ctx, syncHours, pages, onPage }: { ctx: Ctx; syncH
   const sync = items.find((a) => a.kind === "sync");
   const total = camps.length + tired.length + (sync ? 1 : 0) + (pace && pace.status !== "no ritmo" ? 1 : 0);
   const conv = label(ctx, "conversions").toLowerCase();
+  const { past, maturing } = timingOf(ctx);
   return (
     <div className="space-y-4" data-acoes-hoje>
       <p className="text-[13px]" style={{ color: C.fg2 }}>
-        {total === 0 ? "Nada pede ação hoje." : `${total} ${total === 1 ? "item pede" : "itens pedem"} ação hoje.`} Os últimos 3 dias ainda estão em maturação: confira antes de pausar.
+        {past
+          ? total === 0
+            ? "Nada pedia ação no fim do período."
+            : `${total} ${total === 1 ? "item pedia" : "itens pediam"} ação no fim do período.`
+          : total === 0
+            ? "Nada pede ação hoje."
+            : `${total} ${total === 1 ? "item pede" : "itens pedem"} ação hoje.`}
+        {maturing && " Os últimos 3 dias ainda estão em maturação: confira antes de pausar."}
       </p>
 
       {sync && (
@@ -343,7 +366,7 @@ export function ActionsPage({ ctx, syncHours, pages, onPage }: { ctx: Ctx; syncH
         </Section>
       )}
 
-      <Section icon={AlertTriangle} title="Campanhas" note="sem resultado ou com o custo subindo nos últimos 3 dias">
+      <Section icon={AlertTriangle} title="Campanhas" note={`sem resultado ou com o custo subindo nos últimos 3 dias${past ? " do período" : ""}`}>
         {camps.length === 0 ? (
           <p className="text-[12.5px]" style={{ color: C.fg2 }}>Nenhuma campanha gastando sem resultado ou com o custo subindo.</p>
         ) : (
@@ -409,7 +432,7 @@ export function ActionsPage({ ctx, syncHours, pages, onPage }: { ctx: Ctx; syncH
               </span>
             </p>
           ) : (
-            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.</p>
+            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.`}</p>
           )}
         </Section>
       )}

@@ -17,7 +17,7 @@ import { clientGrantFor } from "@/server/share/client-access";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import { AppError } from "@/server/supabase/errors";
 
-const Period = z.enum(["7d", "30d", "mes", "custom"]).catch("30d");
+const Period = z.enum(["7d", "14d", "30d", "60d", "mes", "custom"]).catch("30d");
 
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/dashboards/[id]">) {
   const session = await bearerSession(request);

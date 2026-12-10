@@ -8,12 +8,14 @@ import { isCustomPage, titlesFor, type PageTitles } from "@/features/templates/c
 import { PAGE_LIBRARY, PAGES } from "@/features/templates/pages";
 import type { DashboardTemplate, PageId } from "@/features/templates/types";
 import { publicAssetUrl } from "@/lib/supabase/storage";
+import { isIsoDate, dayNumber } from "@/features/sync/dates";
+import type { IsoRange } from "@/features/analytics/ranges";
 import { ATTRIBUTIONS, type Dashboard, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
 import { parseLayout, type DashboardLayout } from "./layout/model";
 import { parseMetricPrefs, type MetricPrefs } from "./metric-prefs";
 import { parseMetricGoals, type MetricGoal } from "./goals";
 
-export const PERIOD_IDS: PeriodId[] = ["7d", "30d", "mes", "custom"];
+export const PERIOD_IDS: PeriodId[] = ["7d", "14d", "30d", "60d", "mes", "custom"];
 export const isPeriodId = (v: unknown): v is PeriodId => typeof v === "string" && (PERIOD_IDS as string[]).includes(v);
 export const ATTRIBUTION_IDS = ATTRIBUTIONS.map((a) => a.value);
 
@@ -208,22 +210,41 @@ export function defaultPages(t: DashboardTemplate, pagesTier: Tier): PageId[] {
 
 // ---- período na URL ----------------------------------------------------------------------
 
-export type PeriodChoice = { period: PeriodId; customDays: number };
+/** O período do dashboard: o atalho e, no personalizado, as datas escolhidas (range) ou só os dias (links antigos). */
+export type PeriodChoice = { period: PeriodId; customDays: number; range?: IsoRange | null };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** ?periodo=7d|30d|mes|custom&dias=N → período; sem nada (ou inválido), o padrão do dashboard. */
+/**
+ * ?periodo=7d|30d|mes|custom → período; sem nada (ou inválido), o padrão do dashboard. No
+ * personalizado, as datas vêm de ?inicio=AAAA-MM-DD&fim=AAAA-MM-DD; sem elas (links antigos,
+ * ?periodo=custom&dias=N), os N dias até ontem.
+ */
 export function periodFromQuery(query: Record<string, string | string[] | undefined>, fallback: PeriodChoice): PeriodChoice {
   const raw = first(query.periodo);
   const period = isPeriodId(raw) ? raw : fallback.period;
-  const days = Number(first(query.dias));
+  const from = first(query.inicio);
+  const to = first(query.fim);
+  const range = period === "custom" && from && to && isIsoDate(from) && isIsoDate(to) ? (from <= to ? { from, to } : { from: to, to: from }) : null;
+  const days = range ? dayNumber(range.to) - dayNumber(range.from) + 1 : Number(first(query.dias));
   const customDays = period === "custom" ? clampDays(Number.isFinite(days) && days > 0 ? days : fallback.customDays || 14) : fallback.customDays;
-  return { period, customDays };
+  // sem datas, o formato de antes (só período e dias)
+  return range ? { period, customDays, range } : { period, customDays };
 }
 
-/** Período → query string (sem "?"). */
-export function periodQuery({ period, customDays }: PeriodChoice): string {
-  return period === "custom" ? `periodo=custom&dias=${clampDays(customDays)}` : `periodo=${period}`;
+/**
+ * O período como o banco guarda (check em dashboards.period: 7d, 30d, mes, custom). 14d e 60d
+ * viram custom de 14/60 dias, que sem datas é o mesmo relativo: os N dias até ontem.
+ */
+export function savedPeriod<T extends { period: PeriodId; customDays: number }>(d: T): T {
+  if (d.period === "14d" || d.period === "60d") return { ...d, period: "custom", customDays: d.period === "14d" ? 14 : 60 };
+  return d;
+}
+
+/** Período → query string (sem "?"). O personalizado leva as datas e, para links antigos, os dias. */
+export function periodQuery({ period, customDays, range }: PeriodChoice): string {
+  if (period !== "custom") return `periodo=${period}`;
+  return range ? `periodo=custom&inicio=${range.from}&fim=${range.to}&dias=${clampDays(customDays)}` : `periodo=custom&dias=${clampDays(customDays)}`;
 }
 
 // ---- cópia -------------------------------------------------------------------------------

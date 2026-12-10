@@ -367,7 +367,19 @@ export function GridCanvas({
   return (
     // data-edit-anchor: a barra e a bandeja do Personalizar se alinham com estas bordas e usam estas cores
     <div ref={ref} data-edit-anchor="" data-fit-on={fitted ? "" : undefined}>
-      {!wide ? (
+      {!wide && (size == null || size.width === 0) && !editing ? (
+        // ainda sem medir (o HTML do servidor, até o navegador carregar o JavaScript) ou sem largura
+        // (aba escondida): a mesma grade em CSS, com as mesmas posições; container abaixo de 720px, uma coluna
+        <div className="@container">
+          <div className="flex flex-col gap-2 @[720px]:grid @[720px]:gap-[8px]" style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridAutoRows: `${ROW - GAP}px` }} data-grid-css="">
+            {readingOrder(items).map((it) => (
+              <div key={it.id} className="@container/block min-w-0" style={{ gridColumn: `${it.x + 1} / span ${it.w}`, gridRow: `${it.y + 1} / span ${it.h}` }}>
+                <div className={`h-full overflow-x-hidden overflow-y-auto [scrollbar-width:thin] [&>*]:min-h-full ${contain ? "@container" : ""}`}>{blocks[it.id]?.node}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : !wide ? (
         <div className="space-y-2">
           {readingOrder(items).map((it) => (
             <div key={it.id} className={contain ? "@container min-w-0" : "min-w-0"}>

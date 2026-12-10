@@ -76,6 +76,8 @@ export interface YAxisProps {
   formatLargeNumbers?: boolean;
   /** Custom formatter for tick labels (e.g. USD). Overrides formatLargeNumbers when set. */
   formatValue?: (value: number) => string;
+  /** Contagens: só marcas inteiras (sem "1, 1, 2, 2" quando os valores são pequenos). */
+  integerTicks?: boolean;
 }
 
 function formatLabel(
@@ -139,6 +141,7 @@ const YAxisInner = memo(function YAxisInner({
   numTicks = Y_AXIS_DEFAULT_TICK_COUNT,
   formatLargeNumbers = true,
   formatValue,
+  integerTicks = false,
   container,
 }: YAxisProps & { container: HTMLDivElement }) {
   const { margin, referenceAreas } = useChartStable();
@@ -160,13 +163,22 @@ const YAxisInner = memo(function YAxisInner({
     setDrift(settledSpan < prevSettledSpan ? -1 : 1);
   }
 
-  const tickValues = useMemo(
-    () => settledYScale.ticks(resolveYAxisTickCount(numTicks)),
-    [settledYScale, numTicks]
-  );
+  const tickValues = useMemo(() => {
+    const all = settledYScale.ticks(resolveYAxisTickCount(numTicks));
+    // contagem: as marcas fracionárias (0,5; 1,5) viram números repetidos quando arredondadas
+    return integerTicks ? all.filter((v) => Number.isInteger(v)) : all;
+  }, [settledYScale, numTicks, integerTicks]);
 
   const ticks = useMemo(() => {
-    return tickValues.map((value) => {
+    // dois valores que viram o mesmo texto ("1,4" e "1,2" → "1"): fica só o primeiro, nunca "1, 1"
+    const seen = new Set<string>();
+    const unique = tickValues.filter((value) => {
+      const text = formatLabel(value, formatLargeNumbers, formatValue);
+      if (text && seen.has(text)) return false;
+      seen.add(text);
+      return true;
+    });
+    return unique.map((value) => {
       const y = (yScale(value) ?? 0) + margin.top;
       return {
         value,

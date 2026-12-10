@@ -28,7 +28,7 @@ describe("texto", () => {
     expect(periodLabel({ kind: "firstWeek" })).toBe("primeira semana do mês");
     expect(periodLabel(leads.period)).toBe("de 01/12 a 31/12");
     expect(describeGoal(leads, "leads")).toBe("Leads pelo menos 500 · de 01/12 a 31/12");
-    expect(describeGoal({ metric: "ctr", value: 0.015, direction: "min", period: { kind: "month" } })).toBe("CTR pelo menos 1,50% · este mês");
+    expect(describeGoal({ metric: "ctr", value: 0.015, direction: "min", period: { kind: "month" } })).toBe("CTR (link) pelo menos 1,50% · este mês");
     expect(describeGoal({ ...cpm, value: 700 })).toBe("CPM no máximo R$ 7 · este mês");
   });
 });

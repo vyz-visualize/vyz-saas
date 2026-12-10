@@ -4,7 +4,7 @@
 // no navegador (cards) e no servidor (galeria e métricas novas), sempre igual.
 
 import type { PlatformId } from "@/features/accounts/platforms";
-import { clampDays, hasFilters, type DashFilters, type DayRange } from "@/features/analytics/filters";
+import { clampDays, hasFilters, weekdayOfDate, type DashFilters, type DayRange } from "@/features/analytics/filters";
 import { addDays } from "@/features/sync/dates";
 import { hash } from "@/lib/random";
 import { campaignFrequencies, combinedFrequency } from "./compute";
@@ -145,6 +145,43 @@ function sliceRows(ds: Dataset, days: DayRange | null, today: string): Pick<Data
   return { current: keep.flatMap((i) => ds.current[i] ?? []), previous: keep.flatMap((i) => ds.previous[i] ?? []) };
 }
 
+/**
+ * Dados reais: cada campanha traz o dia a dia de investimento e vendas. A fatia de cada dia é a
+ * real (a das campanhas escolhidas naquele dia), não a média do período: o total de qualquer
+ * trecho (dias, dia da semana) fecha com a soma das campanhas. Receita segue as vendas;
+ * impressões e cliques, o investimento. Sem o dia a dia de todas (amostra), null.
+ */
+function dailySharesOf(ds: Dataset, chosen: readonly Campaign[]): Map<number, Amounts> | null {
+  // só dados reais (o dataset do armazém): o dia a dia das campanhas da amostra é ilustrativo e não fecha com o dia
+  if (ds.spec.seed !== "warehouse" || !chosen.length || chosen.some((c) => !c.daily)) return null;
+  const full = [...ds.current].sort((a, b) => b.ago - a.ago);
+  const out = new Map<number, Amounts>();
+  full.forEach((d, i) => {
+    let spend = 0;
+    let conversions = 0;
+    for (const c of chosen) {
+      const off = full.length - c.daily!.conversions.length;
+      if (i - off < 0) continue;
+      spend += c.daily!.spend[i - off] ?? 0;
+      conversions += c.daily!.conversions[i - off] ?? 0;
+    }
+    const s = d.spend > 0 ? clamp01(spend / d.spend) : 0;
+    const v = d.conversions > 0 ? clamp01(conversions / d.conversions) : 0;
+    out.set(d.ago, { spend: s, impressions: s, clicks: s, conversions: v, revenue: v });
+  });
+  return out;
+}
+
+/**
+ * O dia da semana: só as linhas daquele dia, no período e no anterior (cada linha pela própria
+ * data). Vale para cards, gráficos e listas, como o filtro de dias.
+ */
+function onWeekday(rows: Pick<Dataset, "current" | "previous">, weekday: number | null | undefined, today: string): Pick<Dataset, "current" | "previous"> {
+  if (weekday == null) return rows;
+  const keep = (d: DayRow) => weekdayOfDate(sampleRowDate(today, d.ago)) === weekday;
+  return { current: rows.current.filter(keep), previous: rows.previous.filter(keep) };
+}
+
 /** Cada campanha no trecho: a mesma fração do período, métrica a métrica. */
 function campaignsIn(ds: Dataset, rows: readonly DayRow[]): Campaign[] {
   if (rows === ds.current) return ds.campaigns;
@@ -165,10 +202,10 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
   const frequencies = campaignFrequenciesIn(ds, days);
   const toPart = (c: Campaign): Part => ({ key: c.id, platform: c.platform, spend: c.spend, impressions: c.impressions, clicks: c.clicks, conversions: c.conversions, revenue: c.revenue, frequency: frequencies.get(c.id) ?? 0 });
   const everyCampaign = ds.campaigns.map(toPart);
-  const inDays = sliceRows(ds, days, opts.today);
+  const inDays = onWeekday(sliceRows(ds, days, opts.today), f.weekday, opts.today);
 
-  /** As linhas de um trecho, na parte de um conjunto de itens. `basis`: as linhas com que as partes foram somadas. */
-  const scaled = (rows: Pick<Dataset, "current" | "previous">, parts: readonly Part[] | null, basis: readonly DayRow[], extra?: Amounts) => {
+  /** As linhas de um trecho, na parte de um conjunto de itens. `basis`: as linhas com que as partes foram somadas. `daily`: a fatia real de cada dia (dados reais). */
+  const scaled = (rows: Pick<Dataset, "current" | "previous">, parts: readonly Part[] | null, basis: readonly DayRow[], extra?: Amounts, daily?: Map<number, Amounts> | null) => {
     if (!parts) return { ...rows, adPlatforms: ds.adPlatforms };
     const base = sharesOf(parts, basis);
     const share = extra ? each((m) => base[m] * extra[m]) : base;
@@ -176,7 +213,7 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
     const previous = each((m) => clamp01((share[m] * driftOf(seed, parts, m)) / driftOf(seed, everyCampaign, m)));
     const platforms = platformSharesOf(parts, basis);
     return {
-      current: rows.current.map((d) => scaleRow(d, share, platforms)),
+      current: rows.current.map((d) => scaleRow(d, daily?.get(d.ago) ?? share, platforms)),
       previous: rows.previous.map((d) => scaleRow(d, previous, platforms)),
       adPlatforms: ds.adPlatforms.filter((id) => platforms.has(id)),
     };
@@ -184,6 +221,7 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
 
   const noCampaignCut = !f.campaigns.length && !f.platforms.length;
   const chosen = noCampaignCut ? null : selectedCampaigns(ds, f).map(toPart);
+  const chosenDaily = noCampaignCut ? null : dailySharesOf(ds, selectedCampaigns(ds, f));
 
   // anúncio da galeria: o servidor já somou, com o trecho e a campanha
   const gallery: Part[] | null = f.ads.length && opts.adSelection ? [{ key: f.ads.join(","), platform: "meta", ...opts.adSelection }] : null;
@@ -201,7 +239,7 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
   const cut = (rows: Pick<Dataset, "current" | "previous">) => {
     if (gallery) return scaled(rows, gallery, inDays.current);
     if (widget) return scaled(rows, widget, ds.current, widgetOnCampaign);
-    return scaled(rows, chosen, ds.current);
+    return scaled(rows, chosen, ds.current, undefined, chosenDaily);
   };
 
   const main = cut(inDays);
@@ -209,11 +247,20 @@ export function filterDataset(ds: Dataset, filters: DashFilters, opts: FilterDat
   // a frequência do recorte: a dos itens escolhidos, ou a de todas as campanhas no trecho
   const picked = gallery ?? widget ?? chosen ?? everyCampaign;
   const frequency = combinedFrequency(picked);
-  const filteredFrequency = { current: frequency, previous: previousFrequency(seed, picked, frequency, chosen || gallery || widget ? everyCampaign.filter((p) => picked.some((x) => x.platform === p.platform)) : picked) };
-  const chart = cut({ current: ds.current, previous: ds.previous });
+  // o anterior: nos dados reais, a mesma proporção anterior ÷ atual da conta inteira (por campanha a
+  // frequência anterior não vem); na amostra, a fictícia estável
+  const real = ds.spec.seed === "warehouse" && ds.filteredFrequency && ds.filteredFrequency.current > 0 ? ds.filteredFrequency : null;
+  const filteredFrequency = {
+    current: frequency,
+    previous: real ? frequency * (real.previous / real.current) : previousFrequency(seed, picked, frequency, chosen || gallery || widget ? everyCampaign.filter((p) => picked.some((x) => x.platform === p.platform)) : picked),
+  };
+  // o gráfico por dia mostra o período inteiro (o trecho de dias fica em destaque), mas só no dia da semana escolhido
+  const chart = cut(onWeekday({ current: ds.current, previous: ds.previous }, f.weekday, opts.today));
 
   // a tabela e as barras de campanha não respeitam o próprio filtro: o escolhido fica em destaque
-  const table = campaignsIn(ds, inDays.current);
+  // a tabela de campanhas não tem o dia a dia por campanha: com o dia da semana, ela fica no trecho de dias
+  // (números de verdade) e o bloco leva o selo "não filtrado por Dia da semana", nunca uma estimativa proporcional
+  const table = campaignsIn(ds, f.weekday != null ? sliceRows(ds, days, opts.today).current : inDays.current);
   const campaigns = f.platforms.length ? table.filter((c) => f.platforms.includes(c.platform)) : table;
 
   const withoutPlatform = f.campaigns.length ? selectedCampaigns(ds, { campaigns: f.campaigns, platforms: [] }).map(toPart) : null;

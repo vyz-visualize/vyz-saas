@@ -14,6 +14,9 @@ import {
   filtersKey,
   hasFilters,
   NO_FILTERS,
+  parseFilters,
+  serverFiltersKey,
+  WEEKDAY_NAME,
   notFilteredDims,
   notFilteredText,
   rangeLabel,
@@ -41,7 +44,9 @@ export type FilterApi = {
   announcement: string;
   toggle: (dim: FilterDim, id: string, name: string, e?: FilterModifiers) => void;
   selectDays: (days: DayRange | null) => void;
-  remove: (dim: FilterDim | "days", id?: string) => void;
+  /** Dia da semana (0 = domingo) ou null para todos. Vale para a página inteira, no navegador. */
+  setWeekday: (weekday: number | null) => void;
+  remove: (dim: FilterDim | "days" | "weekday", id?: string) => void;
   clear: () => void;
 };
 
@@ -83,13 +88,34 @@ export function useFilterState({ initial, labels = {}, periodDays, navigate, sus
     navigateRef.current = navigate;
   });
 
+  // o que está valendo agora, para saber se o servidor precisa refazer a conta
+  const latest = useRef(filters);
+  useEffect(() => {
+    latest.current = filters;
+  });
+
   const apply = useCallback((next: DashFilters, message?: string) => {
+    const before = latest.current;
+    latest.current = next;
     setFilters(next);
     if (message) setAnnouncement(message);
     const search = filterSearch(window.location.search, next);
     const go = navigateRef.current;
-    if (go) start(() => go(search));
-    else window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+    // só o dia da semana mudou: o recorte é feito no navegador, basta atualizar o endereço
+    if (go && serverFiltersKey(before) !== serverFiltersKey(next)) start(() => go(search));
+    else window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
+  }, []);
+
+  // URL → filtros: voltar e avançar do navegador (e quem trocar o endereço sem recarregar)
+  useEffect(() => {
+    const onPop = () => {
+      const fromUrl = parseFilters(new URLSearchParams(window.location.search));
+      if (filtersKey(fromUrl) === filtersKey(latest.current)) return;
+      latest.current = fromUrl;
+      setFilters(fromUrl);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   // modo personalizar: os números voltam ao total; ao sair, os filtros voltam
@@ -135,9 +161,17 @@ export function useFilterState({ initial, labels = {}, periodDays, navigate, sus
     [apply, filters],
   );
 
+  const setWeekday = useCallback(
+    (weekday: number | null) => {
+      if ((filters.weekday ?? null) === weekday) return;
+      apply({ ...filters, weekday }, weekday === null ? "Filtro de dia da semana removido" : `Filtro aplicado: Dia da semana ${WEEKDAY_NAME[weekday]}`);
+    },
+    [apply, filters],
+  );
+
   const remove = useCallback(
-    (dim: FilterDim | "days", id?: string) => {
-      const name = dim === "days" ? "" : (merged[dim]?.[id ?? ""] ?? "");
+    (dim: FilterDim | "days" | "weekday", id?: string) => {
+      const name = dim === "days" ? "" : dim === "weekday" ? (filters.weekday != null ? WEEKDAY_NAME[filters.weekday] : "") : (merged[dim]?.[id ?? ""] ?? "");
       apply(removeFilter(filters, dim, id), `Filtro removido: ${DIM_LABEL[dim]} ${name}`.trim());
     },
     [apply, filters, merged],
@@ -154,6 +188,7 @@ export function useFilterState({ initial, labels = {}, periodDays, navigate, sus
     announcement,
     toggle,
     selectDays,
+    setWeekday,
     remove,
     clear,
   };
@@ -170,8 +205,8 @@ const WORD: Record<FilterDim, string> = { campaigns: "campanha", ads: "anúncio"
 export const filterAria = (dim: FilterDim, name: string) => `Filtrar por ${WORD[dim]} ${name}`;
 
 /** O que chips, PDF e assistente mostram. */
-export function chipsOf(f: DashFilters, labels: FilterLabels, compared: DayRange | null): { dim: FilterDim | "days"; id?: string; text: string; name: string }[] {
-  const chips: { dim: FilterDim | "days"; id?: string; text: string; name: string }[] = [];
+export function chipsOf(f: DashFilters, labels: FilterLabels, compared: DayRange | null): { dim: FilterDim | "days" | "weekday"; id?: string; text: string; name: string }[] {
+  const chips: { dim: FilterDim | "days" | "weekday"; id?: string; text: string; name: string }[] = [];
   for (const dim of ["campaigns", "ads", "platforms"] as const) {
     for (const id of f[dim]) {
       const name = labels[dim]?.[id] ?? id;
@@ -182,6 +217,7 @@ export function chipsOf(f: DashFilters, labels: FilterLabels, compared: DayRange
     const text = rangeLabel(f.days);
     chips.push({ dim: "days", name: text, text: `Dias: ${text}${compared ? ` · vs ${rangeLabel(compared)}` : ""}` });
   }
+  if (f.weekday != null) chips.push({ dim: "weekday", name: WEEKDAY_NAME[f.weekday], text: `Dia da semana: ${WEEKDAY_NAME[f.weekday]}` });
   return chips;
 }
 

@@ -104,7 +104,8 @@ function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, su
   const top = 8;
   const bottom = fs + 22;
   const plotH = Math.max(40, H - top - bottom);
-  const { lo, hi, ticks } = yTicks(rawMin, rawMax, plotH);
+  const integerY = all.length > 0 && all.every((v) => Number.isInteger(v));
+  const { lo, hi, ticks } = yTicks(rawMin, rawMax, plotH, 36, integerY);
   const yLabelW = formatY ? widest(ticks.map(formatY), fs) : 0;
   const margin = useMemo(() => ({ top, bottom, left: yLabelW ? yLabelW + 14 : 6, right: goalLabel ? tagW + 10 : 10 }), [bottom, goalLabel, tagW, yLabelW]);
   const plotW = Math.max(40, W - margin.left - margin.right);
@@ -189,7 +190,7 @@ function LinePlot({ values, avg, previous, goal, maturingDays = 0, goalLabel, su
               <Line dataKey="media" stroke="var(--chart-line-primary)" strokeWidth={2.6} curve={curveMonotoneX} fadeEdges={false} />
             ))}
           {goal !== undefined && <GoalLine value={goal} label={goalLabel} labelWidth={tagW} fontSize={fs} mark={markGoal} />}
-          {formatY && <YAxis formatValue={formatY} numTicks={ticks.length} />}
+          {formatY && <YAxis formatValue={formatY} numTicks={ticks.length} integerTicks={integerY} />}
           <XAxis labels={labels} numTicks={xTicks} />
           <ChartTooltip
             showDatePill={false}

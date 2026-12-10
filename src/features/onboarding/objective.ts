@@ -74,3 +74,44 @@ export function suggestObjective(signals: readonly CampaignSignal[], businessTyp
 }
 
 export const objectiveLabel = (id: ObjectiveId) => OBJECTIVES.find((o) => o.id === id)?.label ?? id;
+
+/** Investimento dos últimos 30 dias por tipo de campanha (vendas, leads, alcance). */
+export type GoalMix = Record<GoalKind, number>;
+
+export function goalMixOf(signals: readonly CampaignSignal[]): GoalMix {
+  const mix: GoalMix = { sales: 0, leads: 0, reach: 0 };
+  for (const s of signals) {
+    const g = campaignGoal(s);
+    if (g && s.spend > 0) mix[g] += s.spend;
+  }
+  return mix;
+}
+
+/** A partir desta parte do investimento, as campanhas "são de" vendas (ou de leads). */
+const MISMATCH_SHARE = 0.7;
+
+export type ObjectiveMismatch = { goal: "sales" | "leads"; suggested: ObjectiveId; share: number; text: string };
+
+/**
+ * O objetivo escolhido não bate com as campanhas: 70% ou mais do investimento dos últimos 30 dias
+ * em vendas e o objetivo é de lead (ou o contrário). Só aviso: a pessoa pode seguir com o dela.
+ */
+export function objectiveMismatch(chosen: ObjectiveId, mix: GoalMix | null | undefined): ObjectiveMismatch | null {
+  if (!mix) return null;
+  const total = mix.sales + mix.leads + mix.reach;
+  if (!(total > 0)) return null;
+  for (const goal of ["sales", "leads"] as const) {
+    const share = mix[goal] / total;
+    if (share < MISMATCH_SHARE) continue;
+    const fits = goal === "sales" ? SALES_OBJECTIVES.includes(chosen) : LEAD_OBJECTIVES.includes(chosen);
+    if (fits) return null;
+    const suggested: ObjectiveId = goal === "sales" ? "ecommerce" : "leads";
+    return {
+      goal,
+      suggested,
+      share,
+      text: `Suas campanhas dos últimos 30 dias são de ${goal === "sales" ? "vendas" : "leads"} (${Math.round(share * 100)}% do investimento). Quer usar ${objectiveLabel(suggested)}?`,
+    };
+  }
+  return null;
+}

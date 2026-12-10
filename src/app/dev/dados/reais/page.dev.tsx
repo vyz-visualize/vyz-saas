@@ -2,6 +2,8 @@
 // (?id=), lido pelo mesmo caminho do painel; ?visual= e ?objetivo= trocam o modelo. ?capa=1 troca a miniatura gravada pela capa
 // grande que o próximo sync grava (busca na Meta só com GET; nada é escrito no banco).
 
+import { CoverageNotice } from "@/features/dashboards/CoverageNotice";
+import { periodFromQuery } from "@/features/dashboards/model";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -38,7 +40,9 @@ async function Real({ searchParams }: { searchParams: Promise<Record<string, str
   const templateId = d ? `${q.visual ?? visual}-${q.objetivo ?? rest.join("-")}` : undefined;
   const template = templateId ? anyDashboardTemplate(templateId) : undefined;
   if (!d || !template) return <p className="p-6">Dashboard não encontrado.</p>;
-  const warehouse = await loadTemplateWarehouse(d.id, { platforms: template.composed ? LINKABLE_SOURCES : template.sources, period: "30d", db: admin });
+  // o período da URL, pelo mesmo caminho do painel (?periodo=, ?inicio=&fim=, ?dias=)
+  const { period, customDays, range } = periodFromQuery(q, { period: "30d", customDays: 14 });
+  const warehouse = await loadTemplateWarehouse(d.id, { platforms: template.composed ? LINKABLE_SOURCES : template.sources, period, customDays, range, db: admin });
   if (!warehouse) return <p className="p-6">Sem contas ligadas.</p>;
   let sets = warehouse.sets;
   if (q.capa === "1")
@@ -54,13 +58,17 @@ async function Real({ searchParams }: { searchParams: Promise<Record<string, str
     );
   const dataset = datasetFromWarehouse(sets, { profile: template.profile, today: warehouse.today, current: warehouse.current, previous: warehouse.previous });
   return (
+    <>
+    <CoverageNotice coverage={{ current: warehouse.current, dataFrom: warehouse.dataFrom }} />
     <RealHarness
-      dashboard={{ id: d.id, templateId: template.id, name: "Vendas da loja", client: "Lipe", pages: template.pages, settings: { ...DEFAULT_SETTINGS, period: "30d" }, metricPrefs: parseMetricPrefs(d.metric_prefs) }}
+      dashboard={{ id: d.id, templateId: template.id, name: "Vendas da loja", client: "Lipe", pages: template.pages, settings: { ...DEFAULT_SETTINGS, period, customDays, range }, metricPrefs: parseMetricPrefs(d.metric_prefs) }}
       dataset={dataset}
       linkedPlatforms={[...new Set(warehouse.accounts.map((a) => a.platform))] as never}
+      sourceExtras={{ current: warehouse.current, previous: warehouse.previous, currency: "BRL", analytics: warehouse.analytics, crm: warehouse.crm, organic: warehouse.organic }}
       page={q.pagina}
       tour={q.tour === "1"}
     />
+    </>
   );
 }
 

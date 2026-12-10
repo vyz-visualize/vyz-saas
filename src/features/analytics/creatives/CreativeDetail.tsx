@@ -4,6 +4,7 @@
 // como ele está contra a média dos anúncios do período, a retenção (vídeo) e o alerta de
 // cansaço. Tudo sai do que a galeria já tem (CreativeVM): abrir não busca nada no servidor.
 
+import { GOOD_TEXT } from "@/features/metrics/tone";
 import { TrendSpark } from "@/components/charts/TrendSpark";
 import { Modal } from "@/components/ui/kit";
 import { decimal, int, pct } from "@/lib/format";
@@ -102,7 +103,7 @@ function Body({ c, data }: { c: CreativeVM; data: Data }) {
                     <span className="tnum">
                       <strong>{m.value == null ? "—" : m.fmt(m.value)}</strong>
                       <span className="text-fg-2"> · média {m.ref == null ? "—" : m.fmt(m.ref)}</span>
-                      {d != null && <span className={`ml-1.5 font-semibold ${good ? "text-accent" : "text-error-fg"}`}>{d >= 0 ? "+" : "−"}{pct(Math.abs(d), 0)}</span>}
+                      {d != null && <span className={`ml-1.5 font-semibold ${good ? GOOD_TEXT : "text-error-fg"}`}>{d >= 0 ? "+" : "−"}{pct(Math.abs(d), 0)}</span>}
                     </span>
                   </p>
                   <div className="space-y-1" aria-hidden>

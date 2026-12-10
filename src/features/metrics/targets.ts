@@ -17,3 +17,17 @@ export const hasMargin = (ds: Pick<Dataset, "marginSet">) => ds.marginSet !== fa
 
 /** ROAS de equilíbrio a mostrar: o do dashboard ou o padrão 1. */
 export const breakEvenOf = (ds: Pick<Dataset, "breakEven">) => (Number.isFinite(ds.breakEven) && ds.breakEven > 0 ? ds.breakEven : 1);
+
+/**
+ * O período traz os dias do mês corrente até ontem? A verba do mês (gasto, ritmo, projeção) é
+ * do mês corrente e sai dos dias do período (e do anterior): num período que não chega até ele
+ * (1–31/10 visto em dezembro), o gasto do mês não está nos dados e a verba não se mede.
+ */
+export function monthInView(ds: Pick<Dataset, "budget" | "current" | "previous">): boolean {
+  const agos = new Set([...ds.current, ...ds.previous].map((d) => d.ago));
+  for (let ago = 1; ago < ds.budget.day; ago++) if (!agos.has(ago)) return false;
+  return true;
+}
+
+/** O aviso quando a verba existe mas o período não chega ao mês corrente. */
+export const MONTH_OUT_OF_VIEW = "A verba é do mês corrente: o período escolhido não chega até ele.";
