@@ -80,7 +80,7 @@ export async function primaryWorkspaceOf(userId: string): Promise<string | null>
 }
 
 /** Workspace novo para quem nunca chegou ao checkout: nome do perfil (ou do e-mail), dono = a pessoa. */
-async function createWorkspaceFor(db: ReturnType<typeof createAdminSupabase>, userId: string): Promise<string> {
+export async function createWorkspaceFor(db: ReturnType<typeof createAdminSupabase>, userId: string): Promise<string> {
   const { data: u, error: uErr } = await db.auth.admin.getUserById(userId);
   if (uErr || !u.user) throw uErr ?? new Error("usuário não encontrado");
   const { data: profile } = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();
