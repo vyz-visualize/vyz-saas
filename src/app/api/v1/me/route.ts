@@ -5,7 +5,9 @@
 import { isUnlimitedMemberLimit } from "@/features/pricing/entitlements";
 import { publicAssetUrl } from "@/lib/supabase/storage";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
+import { createWorkspaceFor } from "@/server/admin/user-admin";
 import { settleTempPassword, sharedDashboardsFor } from "@/server/share/client-access";
+import { createAdminSupabase } from "@/server/supabase/admin";
 
 export async function GET(request: Request) {
   const session = await bearerSession(request);
@@ -22,6 +24,20 @@ export async function GET(request: Request) {
     }),
     settleTempPassword(session),
   ]);
+  // Login novo pelo app (ex.: Iniciar sessão com a Apple) sem organização e sem nada
+  // compartilhado: cria a organização da pessoa, para o plano e as assinaturas
+  // aparecerem já no primeiro acesso (revisão da Apple, diretriz 2.1(b)).
+  if (!members.error && !members.data?.length && !shared.length) {
+    try {
+      await createWorkspaceFor(createAdminSupabase(), userId);
+      const again = await db.from("workspace_members").select("role, workspace:workspaces!inner(id, name, onboarding_step, brand_color, brand_logo_path)").eq("user_id", userId);
+      if (!again.error) members.data = again.data;
+      const p = await db.from("profiles").select("full_name, email, avatar_url, default_workspace_id").eq("id", userId).maybeSingle();
+      if (!p.error) profile.data = p.data;
+    } catch (err) {
+      console.error("[vyz] api v1 me: criar organização", err);
+    }
+  }
   const ids = (members.data ?? []).map((m) => m.workspace.id);
   const access = ids.length ? await db.from("workspace_access").select("workspace_id, plan_id, has_access, provider, interval, accounts_quantity, cancel_at_period_end, current_period_end, max_members, is_trial").in("workspace_id", ids) : { data: [] };
   return apiJson({
