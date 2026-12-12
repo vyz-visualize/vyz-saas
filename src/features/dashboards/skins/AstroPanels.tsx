@@ -417,8 +417,59 @@ export function CampaignsPanel({ ctx, t, strength, selected, onPick }: { ctx: Ct
       actions={platforms.length > 1 && <Seg label="Plataforma" value={only} options={[{ value: "todas", label: "Todas" }, ...platforms.map((id) => ({ value: id as string, label: platformLabel(id) }))]} onChange={setOnly} />}
     >
       {list.length ? (
-        <div className="a-scroll min-h-0 flex-1 overflow-auto px-2 pb-2">
-          <table className="w-full border-separate border-spacing-0 text-[12px]">
+        <div className="a-scroll @container min-h-0 flex-1 overflow-auto px-2 pb-2">
+          <div className="flex items-center justify-end gap-1.5 px-2 pb-1.5 text-[11px] text-fg-2 @[440px]:hidden">
+            <label className="flex items-center gap-1.5">
+              Ordenar por
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className="h-7 rounded-full border border-line bg-[var(--a-muted)] px-2 text-[12px] text-fg outline-none focus-visible:ring-2 focus-visible:ring-[var(--a-violet)]"
+              >
+                <option value="spend">Investimento</option>
+                <option value="conv">{metric(g.conv, ctx.profile).label}</option>
+                <option value="cost">{g.cost === "cpl" ? "CPL" : "CPA"}</option>
+                <option value="ctr">CTR</option>
+                <option value="strength">Força</option>
+              </select>
+            </label>
+          </div>
+          <ul className="space-y-1 @[440px]:hidden">
+            {list.map((c) => {
+              const on = c.id === selected;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(c.id)}
+                    aria-pressed={on}
+                    className={`w-full rounded-[12px] px-2 py-2 text-left ${on ? "bg-[var(--a-accent)]/70" : "hover:bg-[var(--a-muted)]"}`}
+                  >
+                    <span className="flex items-start gap-2">
+                      <PlatformChip id={c.platform} color={platformColor(t, c.platform, platforms.indexOf(c.platform))} />
+                      <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] leading-snug font-medium">{c.name}</span>
+                      <StrengthBadge s={strength.get(c.id)} showLabel={false} />
+                    </span>
+                    <span className="mt-1 grid grid-cols-3 gap-2 pl-7 text-[10.5px] text-fg-2">
+                      <span className="min-w-0">
+                        Invest.
+                        <b className="block truncate text-[12px] font-semibold text-fg tnum">{money(ctx, c.spend, "moneyCompact")}</b>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate">{metric(g.conv, ctx.profile).label}</span>
+                        <b className="block truncate text-[12px] font-semibold text-fg tnum">{fmt.int(c.conversions)}</b>
+                      </span>
+                      <span className="min-w-0">
+                        {g.cost === "cpl" ? "CPL" : "CPA"}
+                        <b className="block truncate text-[12px] font-semibold text-fg tnum">{c.conversions > 0 ? money(ctx, c.spend / c.conversions, "money2") : "—"}</b>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <table className="hidden w-full border-separate border-spacing-0 text-[12px] @[440px]:table">
             <thead className="sticky top-0 z-[1] bg-card/95 text-[10.5px] tracking-wide text-fg-2 backdrop-blur">
               <tr>
                 <th scope="col" className="px-2 py-2 text-left font-medium uppercase">Campanha</th>

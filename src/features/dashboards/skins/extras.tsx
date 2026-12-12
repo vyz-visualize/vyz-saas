@@ -206,8 +206,8 @@ export function HourBars({ values, color, tone, what }: { values: readonly numbe
 
 /** Onde o mês fecha: o acumulado até hoje (cheio) e o previsto até o fim do mês (tracejado, com a faixa). */
 /** Um ponto do gráfico com o valor escrito ao lado (rótulo em cápsula, legível sobre a linha). */
-function Pin({ left, top, color, fg, side, caption, text, hollow }: { left: number; top: number; color: string; fg: string; side: "left" | "right"; caption: string; text: string; hollow: boolean }) {
-  const below = top < 22;
+function Pin({ left, top, color, fg, side, caption, text, hollow, under }: { left: number; top: number; color: string; fg: string; side: "left" | "right"; caption: string; text: string; hollow: boolean; /** Rótulo embaixo do ponto (para não bater em outro rótulo nem no eixo). */ under?: boolean }) {
+  const below = under || top < 22;
   return (
     <div className="pointer-events-none absolute" style={{ left: `${left}%`, top: `${top}%` }} aria-hidden>
       <span className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ borderColor: color, background: hollow ? "var(--card, #fff)" : color }} />
@@ -261,8 +261,20 @@ export function MonthCloseChart({ m, color, tone, label, format, className = "h-
           <line x1={x(off - 1)} x2={x(off - 1)} y1={0} y2={100} stroke={tone.fg2} strokeWidth={1} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" opacity={0.6} />
         </svg>
         {/* os dois números que importam, escritos no gráfico: até hoje e onde fecha */}
+        {/* "até hoje" à esquerda do ponto só com espaço até o eixo; no começo do mês ele vai para baixo e
+            à direita (embaixo da linha que sobe), sem bater no eixo nem no "previsto" (celular) */}
         {off > 0 && (
-          <Pin left={x(off - 1)} top={y(m.done.at(-1) ?? 0)} color={color} fg={tone.fg} side={m.future.length ? "left" : "right"} caption="até hoje" text={format(m.done.at(-1) ?? 0)} hollow={false} />
+          <Pin
+            left={x(off - 1)}
+            top={y(m.done.at(-1) ?? 0)}
+            color={color}
+            fg={tone.fg}
+            side={m.future.length && x(off - 1) > 55 ? "left" : "right"}
+            under={m.future.length > 0 && x(off - 1) <= 55}
+            caption="até hoje"
+            text={format(m.done.at(-1) ?? 0)}
+            hollow={false}
+          />
         )}
         {m.future.length > 0 && <Pin left={100} top={y(m.total)} color={color} fg={tone.fg} side="left" caption="previsto" text={format(m.total)} hollow />}
       </div>

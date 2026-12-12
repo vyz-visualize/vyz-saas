@@ -416,15 +416,21 @@ function Capa({ client, name, subtitle, campaigns, campaignShare, funnel, funnel
         <h1 className="mt-1.5 text-[34px] leading-[1.03] font-normal tracking-[-0.035em] text-balance @[720px]:text-[clamp(34px,4.3cqw,60px)]">{name}</h1>
         <p className="mt-2.5 max-w-[38ch] text-[13px] leading-snug text-fg-2">{subtitle}</p>
         {roomy && campaigns.length > 0 && (
-          <div className={`${GLASS} mt-5 w-fit max-w-full px-4 py-3`}>
-            <p className="text-[12.5px] font-medium">Campanhas em destaque</p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-              <span className="grid h-11 shrink-0 place-items-center rounded-[14px] bg-white/55 px-2.5">
-                <span className="rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap text-on-accent">{campaignShare} do total</span>
-              </span>
+          <div className={`${GLASS} mt-5 max-w-full px-4 py-3 ${narrow ? "w-full" : "w-fit"}`}>
+            {/* no celular: o selo na linha do título e as campanhas em duas colunas, com o nome em até duas linhas */}
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[12.5px] font-medium">Campanhas em destaque</p>
+              {narrow && <span className="rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap text-on-accent">{campaignShare} do total</span>}
+            </div>
+            <div className={`mt-2 gap-x-3.5 gap-y-2 ${narrow ? "grid grid-cols-2" : "flex flex-wrap items-center"}`}>
+              {!narrow && (
+                <span className="grid h-11 shrink-0 place-items-center rounded-[14px] bg-white/55 px-2.5">
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap text-on-accent">{campaignShare} do total</span>
+                </span>
+              )}
               {campaigns.map((c, i) => (
-                <div key={c.id} className={`min-w-0 max-w-[132px] ${i === 2 && !narrow ? "hidden @[1100px]:block" : ""}`}>
-                  <FullName text={c.name} className="text-[12px]" />
+                <div key={c.id} className={`min-w-0 ${narrow ? "" : "max-w-[132px]"} ${i === 2 && !narrow ? "hidden @[1100px]:block" : ""}`}>
+                  <FullName text={c.name} lines={narrow ? 2 : 1} className="text-[12px] leading-snug" />
                   <p className="truncate text-[10.5px] text-fg-2">{c.note}</p>
                 </div>
               ))}

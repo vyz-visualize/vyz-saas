@@ -159,6 +159,8 @@ type BodyProps = {
   fullScreen?: boolean;
   /** Texto à esquerda do rodapé (o aviso de só leitura do link público). */
   footnote?: ReactNode;
+  /** Dentro do app: sem o rodapé (aviso do link e crédito). */
+  embedded?: boolean;
   /** Visuais com capa: como gravar a imagem, o endereço e a planilha do lançamento. Sem isso, as mudanças valem só nesta aba. */
   coverHost?: CoverHost;
 };
@@ -183,7 +185,7 @@ const PRESENT_BAR_RESERVE = 72;
 /** Nomes de aba que aparecem em links feitos à mão ou antigos → o slug de verdade. */
 const PAGE_ALIASES: Record<string, string> = { "pagina-do-facebook": "pagina-facebook", facebook: "pagina-facebook", "pagina-facebook-ads": "pagina-facebook", meta: "meta-ads", google: "google-ads", ga4: "site", "visao": "visao-geral" };
 
-export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, coverHost }: BodyProps) {
+export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, embedded, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
   // para adicionar o primeiro gráfico): no link público e para quem só vê, ela fica fora das abas.
@@ -614,7 +616,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   // Rodapé de todo dashboard: o aviso do link (quando há) e "Dashboard desenvolvido pela Vyzualize"
   // (some só com a marca VYZ oculta, no Personalizado). No encaixe, a grade termina antes dele.
   const credit = !spec.brand?.hideVyz;
-  const hasFooter = !printing && (credit || !!footnote);
+  const hasFooter = !printing && !embedded && (credit || !!footnote);
   const skinControls = framed ? (
     <div className="flex flex-wrap items-end gap-2">
       <div inert={editing || undefined} className={`contents ${editing ? "[&>*]:opacity-50" : ""}`}>

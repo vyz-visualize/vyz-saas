@@ -823,11 +823,12 @@ export function LavandaSkin({
         {/* título (com o voltar de verdade no topo, a seta de enfeite sai para não repetir) */}
         <div className={`flex flex-wrap items-center ${screen ? "mt-3 gap-3" : "mt-6 gap-4"}`}>
           {/* na tela do dashboard, título e frase dividem a linha: sobra altura para os blocos */}
-          <div className={screen ? "min-w-0 flex-1 @[1000px]:flex @[1000px]:items-baseline @[1000px]:gap-3" : "min-w-0 flex-1"}>
+          {/* base de 260px: no celular o selo desce para a linha de baixo em vez de espremer o título */}
+          <div className={screen ? "min-w-0 flex-[1_1_260px] @[1000px]:flex @[1000px]:items-baseline @[1000px]:gap-3" : "min-w-0 flex-[1_1_260px]"}>
             <h2 className={`leading-none font-bold tracking-[-0.03em] ${screen ? "text-[24px]" : "text-[30px]"}`}>
               {name}
             </h2>
-            <p className={`text-[13px] ${screen ? "mt-1 min-w-0 truncate @[1000px]:mt-0" : "mt-1"}`} style={{ color: C.fg2 }}>
+            <p className={`text-[13px] ${screen ? "mt-1 min-w-0 @[1000px]:mt-0 @[1000px]:truncate" : "mt-1"}`} style={{ color: C.fg2 }}>
               Acompanhe {g.sales ? "receita" : label(ctx, g.conv).toLowerCase()}, investimento e campanhas num lugar só ·{" "}
               {monthOn ? `mês fechado · ${month!.info.label}` : periodLabel}
             </p>

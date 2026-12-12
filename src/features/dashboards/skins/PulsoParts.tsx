@@ -96,7 +96,7 @@ export function StatusTable({ ctx, platform, limit, className = "" }: { ctx: Ctx
       <table className="w-full border-separate @[640px]:min-w-[480px] border-spacing-0 text-[12px]" data-status-campanhas>
         <thead>
           <tr className="text-left align-bottom text-[10.5px] leading-tight tracking-wide uppercase" style={{ color: C.fg2 }}>
-            <th className="sticky top-0 w-[92px] py-1.5 pr-2 font-medium" style={{ background: C.card }} title="Pelos últimos 3 dias; as colunas são do período inteiro">Status · 3 dias</th>
+            <th className="sticky top-0 hidden w-[92px] py-1.5 pr-2 font-medium @[480px]:table-cell" style={{ background: C.card }} title="Pelos últimos 3 dias; as colunas são do período inteiro">Status · 3 dias</th>
             <th className="sticky top-0 py-1.5 pr-2 font-medium" style={{ background: C.card }}>Campanha</th>
             {!ctx.hideSpend && <th className="sticky top-0 hidden @[640px]:table-cell py-1.5 pr-2 text-right font-medium" style={{ background: C.card }}>Investimento</th>}
             <th className="sticky top-0 py-1.5 pr-2 text-right font-medium" style={{ background: C.card }}>{conv}</th>
@@ -109,7 +109,7 @@ export function StatusTable({ ctx, platform, limit, className = "" }: { ctx: Ctx
             const tone = filterTone(filters, "campaigns", c.id);
             return (
               <tr key={c.id} style={{ opacity: tone === "dimmed" ? 0.45 : 1 }} data-status={s?.status ?? "sem-dados"}>
-                <td className="border-t py-2 pr-2" style={{ borderColor: C.line }}>
+                <td className="hidden border-t py-2 pr-2 @[480px]:table-cell" style={{ borderColor: C.line }}>
                   <StatusChip s={s} />
                 </td>
                 <td className="max-w-[220px] border-t py-2 pr-2" style={{ borderColor: C.line }}>
@@ -124,11 +124,17 @@ export function StatusTable({ ctx, platform, limit, className = "" }: { ctx: Ctx
                     >
                       <span className="block truncate font-semibold" title={c.name} style={tone === "selected" ? { color: C.pinkFlat } : undefined}>{c.name}</span>
                       {!platform && <span className="block text-[10.5px]" style={{ color: C.fg2 }}>{platformName(c.platform)}</span>}
+                      <span className="mt-1 block @[480px]:hidden">
+                        <StatusChip s={s} />
+                      </span>
                     </button>
                   ) : (
                     <>
                       <FullName text={c.name} className="font-semibold" />
                       {!platform && <span className="block text-[10.5px]" style={{ color: C.fg2 }}>{platformName(c.platform)}</span>}
+                      <span className="mt-1 block @[480px]:hidden">
+                        <StatusChip s={s} />
+                      </span>
                     </>
                   )}
                 </td>

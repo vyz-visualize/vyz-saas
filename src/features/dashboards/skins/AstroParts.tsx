@@ -410,7 +410,7 @@ export function KpiCard({ k }: { k: Kpi }) {
 /** A fileira: todos numa linha só a partir de 1024 px; 3 colunas no médio; 2 no celular (o último ímpar ocupa as duas). */
 export function KpiRow({ kpis }: { kpis: Kpi[] }) {
   return (
-    <div data-kpi-row className="grid h-full min-h-0 grid-cols-2 gap-2.5 @[640px]:grid-cols-3 @[1024px]:auto-cols-fr @[1024px]:grid-flow-col @[1024px]:grid-cols-none max-@[640px]:[&>:last-child:nth-child(odd)]:col-span-2">
+    <div data-kpi-row className="grid h-full min-h-0 grid-cols-2 gap-2.5 @[640px]:grid-cols-3 @[1024px]:auto-cols-fr @[1024px]:grid-flow-col @[1024px]:grid-cols-none @max-[640px]:[&>:last-child:nth-child(odd)]:col-span-2">
       {kpis.map((k) => (
         <KpiCard key={k.id} k={k} />
       ))}
