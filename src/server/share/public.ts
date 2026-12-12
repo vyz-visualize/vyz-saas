@@ -45,10 +45,36 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   const status = linkStatus({ revokedAt: link.revoked_at, expiresAt: link.expires_at }, new Date());
   if (status !== "active") return { kind: status };
 
+  const read = await readDashboardWithBrand(admin, link.workspace_id, link.dashboard_id);
+  if (read.kind !== "ok") return read;
+  const { dashboard, brand, tier } = read;
+
+  const base = { kind: "ok" as const, db: admin, linkId: link.id, hideSpend: link.hide_spend, dashboard, brand, tier };
+  // clicar para filtrar não é uma visita nova; o limite por IP lá em cima continua valendo
+  if (await isInPageNavigation()) return base;
+
+  // Contador (batimento do servidor, sem auditoria) e histórico: depois da resposta
+  after(async () => {
+    const { error: e } = await admin.from("share_links").update({ view_count: link.view_count + 1, last_viewed_at: new Date().toISOString() }).eq("id", link.id);
+    if (e) console.error("[vyz] contador do link", e.message);
+  });
+  await logActivity({ workspaceId: link.workspace_id, event: "share_link.viewed", entityType: "share_link", entityId: link.id, metadata: { dashboard_id: dashboard.id } });
+
+  return base;
+}
+
+export type DashboardWithBrand = { kind: "ok"; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null } | { kind: "invalid" | "unavailable" };
+
+/**
+ * O dashboard (sem as páginas ocultas), a marca e o plano da organização, lidos com a chave
+ * de serviço. Quem chama já conferiu que a pessoa pode ver (link válido, ou o app com o
+ * código assinado e o acesso conferido). Assinatura parada: indisponível.
+ */
+export async function readDashboardWithBrand(admin: DB, workspaceId: string, dashboardId: string): Promise<DashboardWithBrand> {
   const [dash, access, ws] = await Promise.all([
-    admin.from("dashboards").select(DASHBOARD_SELECT).eq("id", link.dashboard_id).eq("workspace_id", link.workspace_id).maybeSingle(),
-    admin.from("workspace_access").select("has_access, plan_id, white_label, hide_vyz_brand_effective").eq("workspace_id", link.workspace_id).maybeSingle(),
-    admin.from("workspaces").select("brand_color, brand_logo_path").eq("id", link.workspace_id).maybeSingle(),
+    admin.from("dashboards").select(DASHBOARD_SELECT).eq("id", dashboardId).eq("workspace_id", workspaceId).maybeSingle(),
+    admin.from("workspace_access").select("has_access, plan_id, white_label, hide_vyz_brand_effective").eq("workspace_id", workspaceId).maybeSingle(),
+    admin.from("workspaces").select("brand_color, brand_logo_path").eq("id", workspaceId).maybeSingle(),
   ]);
   if (dash.error || access.error || ws.error) {
     console.error("[vyz] link público", dash.error?.message ?? access.error?.message ?? ws.error?.message);
@@ -63,7 +89,7 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   const whiteLabel = !!access.data.white_label;
   // logo e cor valem em todos os planos: a logo do próprio dashboard, senão a do workspace (cliente)
   // dele, senão a da organização. A cor só deste dashboard e esconder a VYZ, no Personalizado.
-  const project = dashboard.projectId ? await admin.from("projects").select("logo_path").eq("id", dashboard.projectId).eq("workspace_id", link.workspace_id).maybeSingle() : null;
+  const project = dashboard.projectId ? await admin.from("projects").select("logo_path").eq("id", dashboard.projectId).eq("workspace_id", workspaceId).maybeSingle() : null;
   if (project?.error) console.error("[vyz] logo do workspace no link", project.error.message);
   const brand: PublicBrand = {
     color: (whiteLabel && dashboard.brand?.color) || ws.data?.brand_color || null,
@@ -71,16 +97,5 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
     hideVyz: !!access.data.hide_vyz_brand_effective || (whiteLabel && !!dashboard.brand?.hideVyz),
   };
 
-  const base = { kind: "ok" as const, db: admin, linkId: link.id, hideSpend: link.hide_spend, dashboard, brand, tier: parsePlanDbId(access.data.plan_id)?.tier ?? null };
-  // clicar para filtrar não é uma visita nova; o limite por IP lá em cima continua valendo
-  if (await isInPageNavigation()) return base;
-
-  // Contador (batimento do servidor, sem auditoria) e histórico: depois da resposta
-  after(async () => {
-    const { error: e } = await admin.from("share_links").update({ view_count: link.view_count + 1, last_viewed_at: new Date().toISOString() }).eq("id", link.id);
-    if (e) console.error("[vyz] contador do link", e.message);
-  });
-  await logActivity({ workspaceId: link.workspace_id, event: "share_link.viewed", entityType: "share_link", entityId: link.id, metadata: { dashboard_id: dashboard.id } });
-
-  return base;
+  return { kind: "ok", dashboard, brand, tier: parsePlanDbId(access.data.plan_id)?.tier ?? null };
 }

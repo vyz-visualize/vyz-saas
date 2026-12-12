@@ -15,6 +15,7 @@
 //     &ocultar=1                               investimento oculto (como no link compartilhado)
 //     &barra=0                                 sem a barra da bancada (nem no hover)
 //     &link=1                                  como no link compartilhado (/r/<token>): tela toda, sem o painel
+//     &app=1                                   como dentro do app (/app/d/<código>): o link sem rodapé
 //     &logo=1                                  com a logo do cliente no dashboard
 //     &personalizadas=Resumo do mês,Extra       páginas personalizadas (Avançado), no fim das abas, com esses nomes
 //     &blocos=1                                a primeira página personalizada já vem com blocos (sem isso, em branco)
@@ -96,7 +97,8 @@ export function TemplatesBench() {
   const plan = (PLANS.find((p) => p === q.get("plano")) ?? "avancado") as Exclude<Tier, "personalizado">;
   const hideSpend = q.get("ocultar") === "1";
   const showBar = q.get("barra") !== "0";
-  const asLink = q.get("link") === "1";
+  const asApp = q.get("app") === "1";
+  const asLink = asApp || q.get("link") === "1";
   const withLogo = q.get("logo") === "1";
   // páginas personalizadas e ocultas, como viriam do dashboard salvo
   const customKey = q.get("personalizadas") ?? "";
@@ -218,7 +220,7 @@ export function TemplatesBench() {
       creatives={creatives}
       dataset={dataset}
       creativesAccess={{ tier: plan, upsell: !asLink, tab: cq.tab }}
-      {...(asLink ? { fullScreen: true, footnote: "Somente leitura · link válido até 31/12/2026" } : { backHref: "/dev/templates" })}
+      {...(asApp ? { fullScreen: true, embedded: true } : asLink ? { fullScreen: true, footnote: "Somente leitura · link válido até 31/12/2026" } : { backHref: "/dev/templates" })}
     />
   ) : (
     <p className="text-fg-2">Esse visual não tem modelo para o objetivo escolhido.</p>
@@ -235,7 +237,15 @@ export function TemplatesBench() {
           </div>
         )}
         {/* a mesma moldura da página real do dashboard (/painel/dashboards/[id]) ou a do link compartilhado (/r/<token>) */}
-        {asLink ? <PublicShell bleed>{body}</PublicShell> : <FocusShell>{body}</FocusShell>}
+        {asApp ? (
+          <div data-app-view>
+            <PublicShell bleed>{body}</PublicShell>
+          </div>
+        ) : asLink ? (
+          <PublicShell bleed>{body}</PublicShell>
+        ) : (
+          <FocusShell>{body}</FocusShell>
+        )}
       </TooltipProvider>
     </WorkspaceProvider>
   );

@@ -81,7 +81,8 @@ export function LavandaReport({
     return (
       <div className={h.cols}>
         {blocks.map((b) => (
-          <div key={b} className={`min-h-0 min-w-0 [&>*]:h-full [&>*]:min-w-0 ${presenting ? h.present : h.flow}`} data-bloco={b}>
+          // numa coluna só (celular), o bloco de plataformas não tem gráfico que preencha a altura fixa: fica com a dele
+          <div key={b} className={`min-h-0 min-w-0 [&>*]:h-full [&>*]:min-w-0 ${presenting ? h.present : b === "s-plataformas" && c.layout === "four" ? "@[560px]:h-[300px]" : h.flow}`} data-bloco={b}>
             {nodes[b]}
           </div>
         ))}

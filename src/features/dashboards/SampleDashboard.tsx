@@ -53,6 +53,8 @@ type Props = {
   fullScreen?: boolean;
   /** Texto à esquerda do rodapé (o aviso de só leitura do link público). */
   footnote?: ReactNode;
+  /** Dentro do app (/app/d/<código>): sem rodapé; o app já é a Vyzualize. */
+  embedded?: boolean;
   /** Dados reais das contas ligadas: trocar o período navega e o servidor lê de novo. */
   realData?: Dataset;
   /** GA4 e orgânico reais (modelos novos). */
@@ -71,7 +73,7 @@ type Props = {
   coverData?: CoverData;
 };
 
-export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, creativesAccess, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
+export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, creativesAccess, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, embedded, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -153,6 +155,7 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       backHref={backHref}
       fullScreen={fullScreen}
       footnote={footnote}
+      embedded={embedded}
       coverHost={coverHost}
       onFilterNavigate={creatives || extraMetrics?.length || realData ? (search) => go(`${pathname}${search}`, true) : undefined}
       onPeriodChange={

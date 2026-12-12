@@ -99,9 +99,10 @@ const PAGE_ICON: Partial<Record<PageId, LucideIcon>> = {
 function Card({ title, note, children, ...data }: { title: string; note?: React.ReactNode; children: React.ReactNode; "data-ritmo"?: number; "data-ontem"?: boolean }) {
   return (
     <section className="flex min-w-0 flex-col rounded-[22px] border p-4" style={{ background: C.card, borderColor: C.line }} {...data}>
-      <header className="flex shrink-0 items-baseline justify-between gap-2">
+      {/* a linha de apoio desce para baixo do título quando os dois não cabem lado a lado (celular) */}
+      <header className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <h3 className="text-[16px] font-bold tracking-tight">{title}</h3>
-        {note && <span className="truncate text-[11px]" style={{ color: C.fg2 }}>{note}</span>}
+        {note && <span className="max-w-full truncate text-[11px]" style={{ color: C.fg2 }}>{note}</span>}
       </header>
       <div className="mt-3 flex min-h-0 flex-1 flex-col">{children}</div>
     </section>
@@ -299,8 +300,9 @@ export function PulsoSkin({
 
             <SkinChrome palette={PAGE} controls={controls} note={note} screen={screen} className="mt-4" />
 
-            {/* no estreito, a lateral "Atenção agora" vem depois do nome e das abas (antes dos blocos) */}
-            {!ownPage && (
+            {/* no estreito, a lateral "Atenção agora" vem depois do nome e das abas, só na primeira aba:
+                nas outras ela empurraria os blocos para baixo toda vez (a aba Ações de hoje a mostra inteira) */}
+            {!ownPage && (active === "visao-geral" || active === pages[0]) && (
               <div className="mt-4 rounded-[22px] border p-4 @[1000px]:hidden" style={{ borderColor: C.line, background: "#0d0a18" }}>
                 <AttentionPanel ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} closed={closed} />
               </div>

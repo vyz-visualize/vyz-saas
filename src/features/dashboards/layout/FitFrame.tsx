@@ -5,19 +5,20 @@
 // do bloco, nunca a página. Arquivo à parte: as páginas das fontes e a de Criativos usam.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { GRID_MIN_WIDTH } from "./model";
 import { FIT_BOTTOM, useFitHeight } from "./useFitHeight";
 
 type Props = {
   fit: boolean;
   /** O miolo. Como função, recebe se o encaixe está valendo (para trocar rolagem por telas). */
   children: ReactNode | ((on: boolean) => ReactNode);
-  /** Só encaixa a partir desta largura (no celular a página rola normalmente). */
+  /** Só encaixa a partir desta largura (no celular a página rola normalmente). Padrão: a mesma da grade dos blocos. */
   minWidth?: number;
   className?: string;
 };
 
 // @container: os cards e as colunas se ajustam à largura da página (sem ele, ficam 2 por linha e enormes)
-export function FitFrame({ fit, children, minWidth = 0, className = "" }: Props) {
+export function FitFrame({ fit, children, minWidth = GRID_MIN_WIDTH, className = "" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(minWidth === 0);
   useLayoutEffect(() => {
