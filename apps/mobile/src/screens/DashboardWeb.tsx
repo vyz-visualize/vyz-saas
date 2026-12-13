@@ -25,7 +25,8 @@ type ViewResponse = { url: string; name: string | null; expiresAt: string };
 type PageState = { top: string; bottom: string; dark: boolean; expired: boolean };
 
 // Lê a cor do fundo do visual no alto e embaixo da tela e avisa o app quando muda (o visual
-// pode trocar de tema ou de página sem recarregar). Também avisa quando o código venceu.
+// pode trocar de tema ou de página sem recarregar). Também avisa quando o código venceu e
+// quando a página quebrou (a tela de erro do dashboard ou a padrão do Next), com o detalhe.
 const WATCH = `(() => {
   const paint = (el) => {
     while (el) {
@@ -42,7 +43,9 @@ const WATCH = `(() => {
   const tick = () => {
     const top = at(1), bottom = at(innerHeight - 2);
     const dark = 0.2126 * top[0] + 0.7152 * top[1] + 0.0722 * top[2] < 140;
-    const msg = JSON.stringify({ type: "state", top: css(top), bottom: css(bottom), dark, expired: !!document.querySelector("[data-app-expired]") });
+    const broke = document.querySelector("[data-app-error]");
+    const failed = broke ? broke.getAttribute("data-app-error") || "erro" : document.getElementById("__next_error__") ? "erro na página" : "";
+    const msg = JSON.stringify({ type: "state", top: css(top), bottom: css(bottom), dark, expired: !!document.querySelector("[data-app-expired]"), failed });
     if (msg !== last) { last = msg; window.ReactNativeWebView.postMessage(msg); }
   };
   tick();
@@ -87,12 +90,14 @@ export function DashboardWeb({ onFallback }: { onFallback: () => void }) {
 
   const [view, setView] = useState<ViewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState("");
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState<PageState>({ top: t.bg, bottom: t.bg, dark: t.scheme === "dark", expired: false });
   const renewing = useRef(false);
 
   const open = useCallback(async () => {
     setError(null);
+    setFailure("");
     try {
       const r = await api<ViewResponse>(`/dashboards/${id}/view`, { method: "POST" });
       const url = params.campanha ? `${r.url}?campanha=${encodeURIComponent(params.campanha)}` : r.url;
@@ -110,13 +115,19 @@ export function DashboardWeb({ onFallback }: { onFallback: () => void }) {
 
   const origin = view ? new URL(view.url).origin : "";
   const onMessage = (e: WebViewMessageEvent): void => {
-    let msg: { type?: string } & Partial<PageState>;
+    let msg: { type?: string; failed?: string } & Partial<PageState>;
     try {
       msg = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
     if (msg.type !== "state") return;
+    // a página quebrou: a tela nativa oferece tentar de novo e a versão simples, com o detalhe para o suporte
+    if (msg.failed) {
+      setFailure(msg.failed);
+      setError("Este dashboard não abriu nesta tela. Tente de novo ou veja a versão simples.");
+      return;
+    }
     setPage({ top: msg.top ?? page.top, bottom: msg.bottom ?? page.bottom, dark: !!msg.dark, expired: !!msg.expired });
     // código vencido (tela aberta por horas): pede outro e recarrega, sem a pessoa fazer nada
     if (msg.expired && !renewing.current) {
@@ -201,6 +212,11 @@ export function DashboardWeb({ onFallback }: { onFallback: () => void }) {
           <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", padding: 28, gap: 14, backgroundColor: t.bg }}>
             <Text style={{ color: t.fg, fontSize: 17, fontWeight: "700", textAlign: "center" }}>Não deu para abrir o dashboard</Text>
             <Text style={{ color: t.fg2, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{error}</Text>
+            {failure ? (
+              <Text selectable style={{ color: t.fg2, opacity: 0.7, fontSize: 11, lineHeight: 15, textAlign: "center" }}>
+                {failure}
+              </Text>
+            ) : null}
             <View style={{ gap: 10, alignSelf: "stretch" }}>
               <Button
                 label="Tentar de novo"
