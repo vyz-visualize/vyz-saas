@@ -1,6 +1,6 @@
 "use client";
 
-// Campos de ajustes do dashboard: nome, cliente, meta de CPA/CPL (opcional), margem, verba,
+// Campos de ajustes do dashboard: nome, cliente, meta de custo do objetivo (opcional), margem, verba,
 // período e atribuição. Os mesmos no "Novo dashboard" e no editor; cada tela decide o layout.
 
 import { SelectField, TextField } from "@/components/ui/kit";
@@ -15,6 +15,7 @@ export function SettingsFields({
   placeholderName,
   errors,
   goalLabel,
+  withoutTargets,
 }: {
   draft: Settings;
   save: (patch: Partial<Settings>) => void;
@@ -22,6 +23,8 @@ export function SettingsFields({
   errors?: Partial<Record<"name" | "client", string>>;
   /** Com rótulo, mostra a meta de CPA/CPL (no editor ela fica na aba Metas). */
   goalLabel?: string;
+  /** Sem margem e verba (no editor elas ficam na aba Metas, junto da meta de custo). */
+  withoutTargets?: boolean;
 }) {
   return (
     <>
@@ -30,19 +33,23 @@ export function SettingsFields({
       {goalLabel && (
         <TextField label={goalLabel} prefix="R$" inputMode="numeric" value={reais(draft.goal)} placeholder="60" hint="Vira a linha tracejada nos gráficos." onChange={(v) => save({ goal: toCents(v) })} />
       )}
-      <TextField
-        label="Margem"
-        suffix="%"
-        inputMode="numeric"
-        value={draft.margin ? String(Math.round(draft.margin * 100)) : ""}
-        placeholder="sem margem"
-        hint={draft.margin ? `ROAS de equilíbrio = 1 ÷ margem = ${breakEvenRoas(draft.margin)}` : "Sem margem, o equilíbrio é ROAS 1 (receita = investimento)."}
-        onChange={(v) => {
-          const n = Number(v.replace(/\D/g, ""));
-          save({ margin: n > 0 ? Math.min(100, n) / 100 : null });
-        }}
-      />
-      <TextField label="Verba mensal" prefix="R$" inputMode="numeric" value={reais(draft.budget)} placeholder="50000" hint="Usada no pacing e na projeção do mês." onChange={(v) => save({ budget: toCents(v) })} />
+      {!withoutTargets && (
+        <>
+          <TextField
+            label="Margem"
+            suffix="%"
+            inputMode="numeric"
+            value={draft.margin ? String(Math.round(draft.margin * 100)) : ""}
+            placeholder="sem margem"
+            hint={draft.margin ? `ROAS de equilíbrio = 1 ÷ margem = ${breakEvenRoas(draft.margin)}` : "Sem margem, o equilíbrio é ROAS 1 (receita = investimento)."}
+            onChange={(v) => {
+              const n = Number(v.replace(/\D/g, ""));
+              save({ margin: n > 0 ? Math.min(100, n) / 100 : null });
+            }}
+          />
+          <TextField label="Verba mensal" prefix="R$" inputMode="numeric" value={reais(draft.budget)} placeholder="50000" hint="Usada no pacing e na projeção do mês." onChange={(v) => save({ budget: toCents(v) })} />
+        </>
+      )}
       <SelectField label="Período padrão" value={draft.period} onChange={(v) => save({ period: v as PeriodId })} options={PERIODS} />
       {draft.period === "custom" && (
         <TextField

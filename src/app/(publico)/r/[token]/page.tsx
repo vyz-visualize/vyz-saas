@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { CoverageNotice } from "@/features/dashboards/CoverageNotice";
 import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
@@ -10,11 +9,12 @@ import { parseFilters } from "@/features/analytics/filters";
 import { LiveDashboard, LiveDashboardSkeleton } from "@/features/analytics/LiveDashboard";
 import { periodFromQuery } from "@/features/dashboards/model";
 import { PeriodNav } from "@/features/dashboards/PeriodNav";
-import { SampleDashboard } from "@/features/dashboards/SampleDashboard";
 import { showsSampleData } from "@/features/dashboards/sample-gate";
 import { anyDashboardTemplate } from "@/features/templates/live";
 import { loadDashboardData } from "@/server/dashboards/real-data";
 import { appPathOf } from "@/features/share/message";
+import { appPublished } from "@/lib/store-links";
+import { PublicSampleDashboard } from "@/features/share/PublicDashboard";
 import { PublicShell, ShareMessage } from "@/features/share/SharedDashboard";
 import { VisitTracker } from "@/features/share/VisitTracker";
 import { openSharedDashboard } from "@/server/share/public";
@@ -82,37 +82,38 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   const tracking = await loadDashboardTracking(shared.workspaceId, d.id, shared.db);
   const showTracking = tracking?.show ? tracking : null;
   return (
-    <VisitTracker token={token}>
-      {/* o dashboard ocupa a tela toda, como no painel; a logo e o rodapé (aviso de só leitura e o crédito) vão dentro dele */}
-      <PublicShell brand={shared.brand} note={note} bleed>
-        <CoverageNotice coverage={coverage} />
-        <SampleDashboard
-          dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout }}
-          brand={{ color: shared.brand.color ?? "", logo: shared.brand.logoUrl ?? undefined, hideVyz: shared.brand.hideVyz }}
-          fullScreen
-          footnote={
-            <>
-              <Link href={appPathOf(token)} className="pointer-events-auto font-semibold underline underline-offset-2">
-                Ver no app
-              </Link>
-              {" · "}
-              {note}
-            </>
-          }
-          hideSpend={shared.hideSpend}
-          initialPage={q.page}
-          creativesAccess={{ tier: shared.tier, upsell: false, tab: q.tab }}
-          initialFilters={filters}
-          realData={realData}
-          linkedPlatforms={linkedPlatforms}
-          sourceExtras={sourceExtras}
-          mmmReadiness={mmm}
-          // o cliente vê os alertas; o "peça acesso ao dono do BM" é recado para a equipe
-          trackingChip={showTracking ? <TrackingChip status={{ ...showTracking.status, notices: [] }} /> : undefined}
-          trackingInPresent={!!showTracking}
-          trackingAlerts={showTracking?.status.alerts}
-        />
-      </PublicShell>
-    </VisitTracker>
+    <PublicSampleDashboard
+      token={token}
+      shell={{ brand: shared.brand, note }}
+      coverage={coverage}
+      dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout }}
+      brand={{ color: shared.brand.color ?? "", logo: shared.brand.logoUrl ?? undefined, hideVyz: shared.brand.hideVyz }}
+      footnote={
+        // "Ver no app" só com o app numa loja: antes disso o cliente não teria onde baixar
+        appPublished() ? (
+          <>
+            <Link href={appPathOf(token)} className="pointer-events-auto font-semibold underline underline-offset-2">
+              Ver no app
+            </Link>
+            {" · "}
+            {note}
+          </>
+        ) : (
+          note
+        )
+      }
+      hideSpend={shared.hideSpend}
+      initialPage={q.page}
+      creativesAccess={{ tier: shared.tier, upsell: false, tab: q.tab }}
+      initialFilters={filters}
+      realData={realData}
+      linkedPlatforms={linkedPlatforms}
+      sourceExtras={sourceExtras}
+      mmmReadiness={mmm}
+      // o cliente vê os alertas; o "peça acesso ao dono do BM" é recado para a equipe
+      trackingChip={showTracking ? <TrackingChip status={{ ...showTracking.status, notices: [] }} /> : undefined}
+      trackingInPresent={!!showTracking}
+      trackingAlerts={showTracking?.status.alerts}
+    />
   );
 }

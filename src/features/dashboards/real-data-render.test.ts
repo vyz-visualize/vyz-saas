@@ -40,6 +40,6 @@ describe("modelos comuns com dados reais", () => {
         await act(async () => root.unmount());
         host.remove();
       }
-    });
+    }, 60_000); // desenha todas as páginas: com a suíte inteira em paralelo, passa dos 15 s padrão
   }
 });

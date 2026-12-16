@@ -439,7 +439,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
   const { rootRef, presenting, stop: stopPresenting } = usePresentation({ pages: tabs, page, setPage, blocked: metrics.open });
   if (!t) return <p className="text-fg-2">Template não encontrado.</p>;
   // apresentação, link do cliente e quem só vê: sem os convites de configuração (quem não pode ou não vai mexer não precisa deles)
-  const ctxOptions = { hideSpend, compare, showPrevious: compare, visibleColumns: metrics.visibility.columns, today, goals: spec.metricGoals, quiet: presenting || !customizeId };
+  const ctxOptions = { hideSpend, compare, showPrevious: compare, visibleColumns: metrics.visibility.columns, today, goals: spec.metricGoals, quiet: presenting || !customizeId, editId: presenting ? undefined : customizeId };
   const baseCtx = makeContext(ds, ctxOptions);
   const ctx = filtered.active ? makeContext(filtered.ds, { ...ctxOptions, base: baseCtx, chart: filtered.chart, platformsDs: filtered.platforms }) : baseCtx;
   const chips = chipsOf(filterState.filters, filterState.labels, compare ? filterState.compared : null);

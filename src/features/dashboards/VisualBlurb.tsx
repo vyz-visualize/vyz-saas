@@ -2,10 +2,20 @@
 // só ele tem e o selo "Recomendado para …" quando combina com o objetivo escolhido. Qualquer
 // visual funciona com qualquer objetivo; o selo só ajuda a escolher.
 
-import { Sparkles } from "lucide-react";
+import { LayoutGrid, Rows3, Sparkles } from "lucide-react";
+import { isFramedSkin } from "./skins/blocks";
 import { OBJECTIVES, recommendedFor, VISUALS, type ObjectiveId, type Visual } from "@/features/templates/dashboards/composed";
 
-export function VisualBlurb({ v, objective, className = "" }: { v: Pick<Visual, "description" | "forWhom" | "only" | "recommended">; objective?: ObjectiveId | null; className?: string }) {
+/** O que dá para mudar no visual: o Vyz monta com qualquer gráfico; os com moldura têm o desenho fixo e os cards de cada plataforma. */
+export function visualEditing(v: Pick<Visual, "skin">): { free: boolean; label: string; hint: string } {
+  return isFramedSkin(v.skin)
+    ? { free: false, label: "Cards por plataforma", hint: "O desenho do visual é fixo; você escolhe os cards de cada plataforma." }
+    : { free: true, label: "Gráficos livres", hint: "Adicione, tire e arrume gráficos em qualquer página." };
+}
+
+export function VisualBlurb({ v, objective, className = "" }: { v: Pick<Visual, "description" | "forWhom" | "only" | "recommended" | "skin">; objective?: ObjectiveId | null; className?: string }) {
+  const editing = visualEditing(v);
+  const Icon = editing.free ? LayoutGrid : Rows3;
   const goal = OBJECTIVES.find((o) => o.id === objective);
   return (
     <span className={`block min-w-0 ${className}`}>
@@ -20,6 +30,12 @@ export function VisualBlurb({ v, objective, className = "" }: { v: Pick<Visual, 
           <span className="font-semibold text-fg">Só nele:</span> {v.only}.
         </span>
       )}
+      <span className="mt-1 flex items-start gap-1.5 text-[12px] text-fg-2" data-visual-edicao={editing.free ? "livre" : "cards"} title={editing.hint}>
+        <Icon size={12} aria-hidden className="mt-[3px] shrink-0 text-fg" />
+        <span>
+          <span className="font-semibold text-fg">{editing.label}:</span> {editing.hint.charAt(0).toLowerCase() + editing.hint.slice(1)}
+        </span>
+      </span>
     </span>
   );
 }

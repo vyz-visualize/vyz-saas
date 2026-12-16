@@ -25,6 +25,7 @@ import { skinGrid } from "./blocks";
 import { CrmStageDetail, FunnelRail, LeadSources, stagesOf, type Stage } from "./AreiaParts";
 import { PAGE_PLATFORM } from "@/features/templates/dashboards/composed";
 import { brl, change, chrono, daily, dayLabel, decimal, goalOf, HIDDEN, initials, int, Invite, label, money, pct, platformName, value, type SkinProps } from "./shared";
+import { TargetInvite } from "../TargetInvite";
 
 const P: SkinPalette = {
   scheme: "light",
@@ -143,7 +144,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
         title={label(ctx, costKey)}
         v={value(ctx, costKey)}
         delta={hide ? undefined : change(ctx, costKey)}
-        note={hide ? "oculto neste link" : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })} · ${ctx.cur[costKey] <= ctx.ds.goal ? "dentro" : "acima"}` : ctx.quiet ? undefined : GOAL_INVITE}
+        note={hide ? "oculto neste link" : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })} · ${ctx.cur[costKey] <= ctx.ds.goal ? "dentro" : "acima"}` : ctx.quiet ? undefined : <TargetInvite editId={ctx.editId} field="meta" className="font-medium">{GOAL_INVITE}</TargetInvite>}
         // com alvo: a barra com o marcador do alvo no lugar da minilinha
         values={hide || hasGoal(ctx.ds) ? undefined : daily(ctx, costKey)}
         footer={!hide && hasGoal(ctx.ds) ? <BulletBar value={ctx.cur[costKey]} target={ctx.ds.goal} color={ctx.cur[costKey] <= ctx.ds.goal ? TEAL : P.error} tone={TONE} label={`${label(ctx, costKey)} ${value(ctx, costKey)} contra o alvo de ${brl(ctx.ds.goal, { decimals: false })}.`} /> : undefined}
@@ -231,7 +232,7 @@ export function AreiaSkin({ ctx, name, client, pages, active, onPage, periodLabe
           <p className="text-[12px] text-fg-2">O investimento está oculto neste link.</p>
         ) : !hasBudget(ctx.ds) ? (
           <p className="text-[12px] text-fg-2">
-            {ctx.quiet ? "Sem verba do mês definida." : <><span className="font-medium text-accent">{BUDGET_INVITE}</span> para ver o quanto já foi usado e onde o mês fecha.</>}
+            {ctx.quiet ? "Sem verba do mês definida." : <><TargetInvite editId={ctx.editId} field="verba">{BUDGET_INVITE}</TargetInvite> para ver o quanto já foi usado e onde o mês fecha.</>}
           </p>
         ) : !monthInView(ctx.ds) ? (
           <p className="text-[12px] text-fg-2">{MONTH_OUT_OF_VIEW}</p>

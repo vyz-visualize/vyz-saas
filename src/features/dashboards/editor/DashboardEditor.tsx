@@ -12,7 +12,7 @@
 
 import { ArrowDown, ArrowUpRight, Eye, EyeOff, GripVertical, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { ColorField } from "@/components/ui/ColorField";
@@ -39,7 +39,7 @@ import { CoverSetting } from "./CoverSetting";
 import { removeBrandLogo, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
 import { DashboardBody } from "../DashboardBody";
 import { pageLayout } from "../data";
-import type { MetricGoal } from "../goals";
+import { objectiveCostGoal, objectiveCostMetricGoal, withObjectiveCostGoal, type MetricGoal } from "../goals";
 import { draftBaseFrom, fieldsFromDraft, type DraftBase } from "../draft-fields";
 import type { DashboardLayout, PageGrid } from "../layout/model";
 import { pageName, pageOptions, visiblePages, type DashboardDetail, type SourceOption } from "../model";
@@ -47,9 +47,9 @@ import type { DashboardFields } from "../schema";
 import type { SourceExtras } from "../SourcePages";
 import { SettingsFields } from "../SettingsFields";
 import { featuresOf, recompose } from "./draft";
-import { GoalsPanel } from "./GoalsPanel";
+import { GoalsPanel, type GoalField } from "./GoalsPanel";
 
-type TabId = "contas" | "paginas" | "recursos" | "metas" | "marca";
+export type TabId = "contas" | "paginas" | "recursos" | "metas" | "marca";
 const TABS: { id: TabId; label: string }[] = [
   { id: "contas", label: "Contas" },
   { id: "paginas", label: "Páginas" },
@@ -94,11 +94,13 @@ type Props = {
   cover?: DashboardCover;
   /** Aba aberta ao entrar (sem isso: Contas, ou Páginas nos modelos sem contas). */
   initialTab?: TabId;
+  /** Campo da aba Metas que abre com o cursor (links "Defina a verba do mês", "Defina o alvo"...). */
+  initialField?: GoalField;
   /** O que grava na hora (página personalizada nova, métricas e blocos do Personalizar). A bancada local troca por versões em memória. */
   actions?: Partial<{ addCustomPage: typeof addDashboardCustomPage; saveLayout: typeof saveDashboardLayout; saveMetrics: typeof saveDashboardMetricPrefs }>;
 };
 
-export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null, cover, initialTab, actions }: Props) {
+export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabel, canArrange, workspaceBrand, preview, clientLogo = null, cover, initialTab, initialField, actions }: Props) {
   const router = useRouter();
   const t = anyDashboardTemplate(dashboard.templateId);
   // páginas personalizadas criadas nesta visita ao editor: já estão gravadas
@@ -114,6 +116,19 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
   // a prévia abre na página recém-criada
   const [openPage, setOpenPage] = useState<PageId | undefined>(undefined);
   const [tab, setTab] = useState<TabId>(initialTab ?? (t && usesAccounts(t) ? "contas" : "paginas"));
+  // o campo da aba Metas que abre com o cursor; um convite clicado na prévia ("Defina a verba do mês") troca a aba e o campo
+  const [goalField, setGoalField] = useState<GoalField | undefined>(initialTab === "metas" ? initialField : undefined);
+  const search = useSearchParams();
+  const asked = `${search?.get("aba") ?? ""}|${search?.get("campo") ?? ""}`;
+  const [seenAsk, setSeenAsk] = useState(asked);
+  if (asked !== seenAsk) {
+    setSeenAsk(asked);
+    const campo = search?.get("campo");
+    if (search?.get("aba") === "metas") {
+      setTab("metas");
+      setGoalField(campo === "verba" || campo === "margem" || campo === "meta" ? campo : undefined);
+    }
+  }
   const [color, setColor] = useState(workspaceBrand.color);
   const [logo, setLogo] = useState<string | null>(workspaceBrand.logoUrl);
   // a logo só deste dashboard (a do cliente): grava na hora, como as outras logos
@@ -163,7 +178,15 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
   const platforms = platformsOf(draft.accountIds, sources);
   const features = featuresOf(draft.pages);
   const profile = t.profile;
-  const isLeadProfile = ["leads", "imob", "saude", "educacao", "infoproduto"].includes(profile);
+  // uma meta de custo só: o campo do topo da aba Metas e a meta "máximo" de custo da lista andam juntos
+  function setCostGoal(cents: number) {
+    save({ goal: cents, metricGoals: withObjectiveCostGoal(draft.metricGoals, cents, profile) });
+  }
+  function setMetricGoals(metricGoals: MetricGoal[]) {
+    const had = !!objectiveCostMetricGoal(draft.metricGoals, profile);
+    const has = !!objectiveCostMetricGoal(metricGoals, profile);
+    save({ metricGoals, ...(has ? { goal: objectiveCostGoal(0, metricGoals, profile) } : had ? { goal: 0 } : {}) });
+  }
 
   function setAccounts(accountIds: string[]) {
     save({ accountIds, ...(composed ? { pages: recompose(t!, pagesTier, draft.pages, platformsOf(accountIds, sources), features) } : {}) });
@@ -633,8 +656,20 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
             )}
 
             {tab === "metas" && (
-              <Panel title="Metas" text="Toda métrica dos cards pode ter uma meta. O card mostra se está no alvo.">
-                <GoalsPanel goals={draft.metricGoals} onGoals={(metricGoals) => save({ metricGoals })} kpis={kpis} profile={profile} cpaGoal={draft.goal} onCpaGoal={(goal) => save({ goal })} cpaLabel={isLeadProfile ? "Meta de CPL (linha nos gráficos)" : "Meta de CPA (linha nos gráficos)"} />
+              <Panel title="Metas" text="A meta de custo, a verba do mês e a margem; e uma meta para qualquer métrica dos cards. O card mostra se está no alvo.">
+                <GoalsPanel
+                  goals={draft.metricGoals}
+                  onGoals={setMetricGoals}
+                  kpis={kpis}
+                  profile={profile}
+                  costGoal={draft.goal}
+                  onCostGoal={setCostGoal}
+                  budget={draft.budget}
+                  onBudget={(budget) => save({ budget })}
+                  margin={draft.margin}
+                  onMargin={(margin) => save({ margin })}
+                  focus={goalField}
+                />
               </Panel>
             )}
 
@@ -642,7 +677,14 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
               <div className="space-y-6">
                 <Panel title="Ajustes">
                   <div className="space-y-3">
-                    <SettingsFields draft={draft} save={save} placeholderName={t.name} errors={error?.fields} />
+                    <SettingsFields draft={draft} save={save} placeholderName={t.name} errors={error?.fields} withoutTargets />
+                    <p className="text-[12.5px] text-fg-2">
+                      Verba mensal, margem e a meta de custo ficam na aba{" "}
+                      <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => setTab("metas")}>
+                        Metas
+                      </button>
+                      .
+                    </p>
                   </div>
                 </Panel>
 

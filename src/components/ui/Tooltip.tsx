@@ -6,19 +6,23 @@
 
 import { Info } from "lucide-react";
 import { Tooltip as T } from "radix-ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePortalContainer } from "./portal";
+
+/** Há um TooltipProvider em volta? Sem ele, cada Tooltip traz o seu (nunca quebra a página). */
+const InProvider = createContext(false);
 
 export const TooltipProvider = ({ children }: { children: ReactNode }) => (
   <T.Provider delayDuration={150} skipDelayDuration={300}>
-    {children}
+    <InProvider value>{children}</InProvider>
   </T.Provider>
 );
 
 export function Tooltip({ content, children, side = "right", disabled = false }: { content: ReactNode; children: ReactNode; side?: "top" | "right" | "bottom" | "left"; disabled?: boolean }) {
   const container = usePortalContainer();
+  const provided = use(InProvider);
   if (disabled) return <>{children}</>;
-  return (
+  const tip = (
     <T.Root>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal container={container}>
@@ -34,6 +38,9 @@ export function Tooltip({ content, children, side = "right", disabled = false }:
       </T.Portal>
     </T.Root>
   );
+  // fora de um TooltipProvider (ex.: o link público, que não tem o AppShell): o Radix exige um
+  // Provider e derrubaria a página inteira com "`Tooltip` must be used within `TooltipProvider`"
+  return provided ? tip : <TooltipProvider>{tip}</TooltipProvider>;
 }
 
 /**

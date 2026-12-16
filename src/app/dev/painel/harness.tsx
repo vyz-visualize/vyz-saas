@@ -4,7 +4,7 @@
 // ?papel=viewer troca o papel e ?plano=base|pro|avancado troca o plano; ?tour=1 mostra o tour do painel.
 // ?org=compartilhada abre a organização de outra pessoa (convidado como Editor), com a faixa de aviso.
 // No editor (?tela=editor): &personalizadas=Nome A,Nome B (páginas personalizadas que já existem),
-// &ocultas=funil (páginas ocultas) e &aba=paginas (aba aberta). Criar página e o Personalizar gravam só na memória.
+// &ocultas=funil (páginas ocultas) e &aba=paginas|metas (aba aberta; com &campo=verba|margem|meta, o campo com o cursor). Criar página e o Personalizar gravam só na memória.
 
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
@@ -366,7 +366,8 @@ function EditorBench({ tier, params }: { tier: Exclude<Tier, "personalizado">; p
       canArrange={tier === "avancado"}
       workspaceBrand={{ color: "#4B5320", logoUrl: null, hideVyz: false, canEdit: true }}
       preview={{}}
-      initialTab={params?.get("aba") === "paginas" ? "paginas" : undefined}
+      initialTab={params?.get("aba") === "paginas" || params?.get("aba") === "metas" ? (params.get("aba") as "paginas" | "metas") : undefined}
+      initialField={(["verba", "margem", "meta"] as const).find((c) => c === params?.get("campo"))}
       // ?capa=1: como num visual com capa (Fachada), com o painel da imagem de fundo
       cover={params?.get("capa") === "1" ? NO_COVER : undefined}
       actions={{

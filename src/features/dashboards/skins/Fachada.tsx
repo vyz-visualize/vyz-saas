@@ -68,6 +68,7 @@ import { SkinGrid } from "./SkinGrid";
 import { SkinCreatives } from "./CreativeViews";
 import { skinGrid } from "./blocks";
 import { brl, change, chrono, dayLabel, goalOf, int, label, pct, platformName, platformShort, value, type SkinProps } from "./shared";
+import { TargetInvite } from "../TargetInvite";
 
 const P: SkinPalette = {
   scheme: "light",
@@ -709,7 +710,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
             budgetOut ? (
               <span className="text-center text-[11.5px] text-fg-2">{MONTH_OUT_OF_VIEW}</span>
             ) : (
-              <span className="text-[11.5px] font-medium text-accent">{ctx.quiet ? "" : BUDGET_INVITE}</span>
+              ctx.quiet ? null : <TargetInvite editId={ctx.editId} field="verba" className="text-[11.5px] font-medium text-accent">{BUDGET_INVITE}</TargetInvite>
             )
           )}
         </div>
@@ -764,7 +765,7 @@ export function FachadaSkin({ ctx, name, client, pages, active, onPage, periodLa
           summary={withGoal ? `${costLabel}: ${value(ctx, g.cost)}, ${pct(cost / ds.goal, 0)} do alvo de ${brl(ds.goal, { decimals: false })}.` : `${costLabel}: ${value(ctx, g.cost)}. Alvo não definido.`}
         />
         <div className="mt-1 flex shrink-0 justify-center">
-          {withGoal ? <Status good={cost <= ds.goal}>{cost <= ds.goal ? "dentro do alvo" : "acima do alvo"}</Status> : (ctx.quiet ? null : <span className="text-[11.5px] font-medium text-accent">{GOAL_INVITE}</span>)}
+          {withGoal ? <Status good={cost <= ds.goal}>{cost <= ds.goal ? "dentro do alvo" : "acima do alvo"}</Status> : (ctx.quiet ? null : <TargetInvite editId={ctx.editId} field="meta" className="text-[11.5px] font-medium text-accent">{GOAL_INVITE}</TargetInvite>)}
         </div>
       </Card>
     ),

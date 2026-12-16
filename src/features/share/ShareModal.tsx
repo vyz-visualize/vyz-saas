@@ -9,6 +9,7 @@ import { ddmmyyyy } from "@/lib/format";
 import { createShareLink, type CreatedShareLink } from "@/server/share/actions";
 import { EXPIRY_OPTIONS, type ExpiryOption } from "./links";
 import { shareMessage } from "./message";
+import { appPublished } from "@/lib/store-links";
 
 // rodapé dos modais de compartilhar: o principal por último no código; à direita no computador e, no celular, em cima e na largura toda
 const footer = "flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end max-sm:[&>*]:w-full";
@@ -42,7 +43,7 @@ export function ShareModal({ open, onClose, dashboard, initialLink = null }: { o
   const [error, setError] = useState<string | null>(null);
   // o que foi copiado por último: a mensagem pronta ou só o link
   const [copied, setCopied] = useState<"message" | "link" | null>(null);
-  const [message, setMessage] = useState(() => (initialLink ? shareMessage({ dashboard: dashboard.name, recipient: initialLink.recipientName, url: initialLink.url, expiresAt: initialLink.expiresAt }) : ""));
+  const [message, setMessage] = useState(() => (initialLink ? shareMessage({ dashboard: dashboard.name, recipient: initialLink.recipientName, url: initialLink.url, expiresAt: initialLink.expiresAt, withApp: appPublished() }) : ""));
   const [pending, start] = useTransition();
 
   function create() {
@@ -51,7 +52,7 @@ export function ShareModal({ open, onClose, dashboard, initialLink = null }: { o
       const r = await createShareLink({ dashboardId: dashboard.id, expires, hideSpend, recipientName: recipient });
       if (!r.ok) return setError(r.error.message);
       setLink(r.data);
-      setMessage(shareMessage({ dashboard: dashboard.name, recipient: r.data.recipientName, url: r.data.url, expiresAt: r.data.expiresAt }));
+      setMessage(shareMessage({ dashboard: dashboard.name, recipient: r.data.recipientName, url: r.data.url, expiresAt: r.data.expiresAt, withApp: appPublished() }));
       setCopied(null);
     });
   }

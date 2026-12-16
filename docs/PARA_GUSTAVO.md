@@ -45,6 +45,18 @@ Uma intenção nova no motor local. Não mexi nas outras intenções, na voz, no
 - Testes em `features/agent/engine/tracking.test.ts` (arquivo novo; `local.test.ts` não mudou).
 - **Ficou de fora:** as sugestões iniciais do drawer vazio (`SUGGESTIONS` em `AgentDrawer.tsx`) continuam fixas, porque o drawer ainda não tem o contexto antes da primeira pergunta. Para mostrar as de rastreamento ali quando houver alerta, o drawer precisaria buscar o contexto ao abrir.
 
+## Aviso: Esc, metas e convites (mesma branch, 16/12/2026)
+
+Achados do teste de gestor. Toquei no mínimo perto do seu código:
+
+- **Esc com o assistente aberto** (`features/agent/AgentDrawer.tsx`):
+  - `onEscapeKeyDown={escapeToModal}`: com um `<dialog>` nativo aberto por cima (painel de Rastreamento, qualquer `Modal` do kit), o Esc fecha só esse modal e o assistente fica. Com um popover do Radix aberto dentro do modal, o Esc fecha só o popover;
+  - `onInteractOutside`: clicar no modal da frente não fecha o assistente;
+  - `components/ui/kit.tsx` (`Modal`): `pointer-events: auto` no `<dialog>`, porque o Radix modal põe `pointer-events: none` no `body` e os cliques no modal por cima paravam de funcionar.
+- **Meta de custo no contexto do assistente** (`server/agent/context.ts`): o `select` lê também `metric_goals`, e os números de amostra usam `objectiveCostGoal` (a meta "máximo" de custo de "Metas por métrica" vale; sem ela, o `goal_cents`). As respostas não mudaram.
+- **Convites "Defina a verba do mês", "Defina o alvo" e "defina a margem"** viraram link para `/painel/dashboards/<id>/editar?aba=metas&campo=verba|meta|margem` (componente `features/dashboards/TargetInvite.tsx`; o contexto dos widgets ganhou `editId`, só com permissão de editar e fora do Apresentar). No modo edição nada mudou. O `Invite` de `widgets/Widgets.tsx` (o do Padrão VYZ) é o mesmo componente, e o Astro não tem convites.
+- **Escolha do visual** (`features/dashboards/VisualBlurb.tsx`): cada visual mostra "Gráficos livres" (Vyz) ou "Cards por plataforma" (os com moldura, por `isFramedSkin`). O texto aparece também no primeiro acesso (`onboarding/LayoutCard.tsx`), que usa o mesmo `VisualBlurb`. Se o Vyz deixar de montar páginas livres, ou se um visual com moldura passar a aceitar gráficos livres, é só mudar `visualEditing`.
+
 ## Aviso: período do dashboard no `DashboardBody`
 
 Para corrigir o período personalizado (o calendário mandava só "N dias" e a consulta usava "hoje − N dias"), mexi em `features/dashboards/DashboardBody.tsx` só no trecho do período, nada do modo edição:

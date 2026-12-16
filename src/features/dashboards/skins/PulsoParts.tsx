@@ -20,6 +20,8 @@ import { MiniSpark } from "./extras";
 import { FullName } from "./FullName";
 import { actionToday, campaignStatus, type CampaignStatus, lastFullDay, maturingTail, type Pacing, pacing, tiredCreatives } from "./insights";
 import { decimal, initials, int, label, money, platformName, type SkinProps } from "./shared";
+import { TargetInvite, targetHref } from "../TargetInvite";
+import Link from "next/link";
 
 export const C = {
   bg: "#07050f",
@@ -170,6 +172,8 @@ export type Attention = {
   detail: string;
   campaign?: Campaign;
   creative?: Creative;
+  /** Convite com destino: abre o campo certo do editor (só para quem edita). */
+  href?: string;
 };
 
 /**
@@ -207,7 +211,7 @@ export function attentionOf(ctx: Ctx, syncHours?: number, tracking?: TrackingAle
     });
   for (const t of tiredCreatives(ctx.ds.creatives, 3))
     items.push({ id: `a-${t.creative.id}`, kind: "criativo", tone: "warn", title: t.creative.name, detail: `cansando: frequência ${decimal(t.creative.frequency, 1)} e CTR ${decimal(t.ctr * 100, 2)}% (média ${decimal(t.avgCtr * 100, 2)}%)`, creative: t.creative });
-  if (!pace && !ctx.hideSpend && !ctx.quiet && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.` });
+  if (!pace && !ctx.hideSpend && !ctx.quiet && !(ctx.ds.budget.monthly > 0)) items.push({ id: "convite-verba", kind: "convite", tone: "info", title: "Ritmo da verba", detail: `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.`, ...(ctx.editId ? { href: targetHref(ctx.editId, "verba") } : {}) });
   return { items, pace };
 }
 
@@ -259,6 +263,11 @@ function AttentionRow({ a, onPage, pages, compact }: { a: Attention; onPage?: (p
           {a.detail}
         </span>
       </span>
+      {!act && a.href && (
+        <Link href={a.href} scroll={false} data-invite="verba" className="inline-flex h-7 shrink-0 items-center self-center rounded-full border px-2.5 text-[11px] font-semibold" style={{ borderColor: C.line, color: C.fg }}>
+          Definir
+        </Link>
+      )}
       {act && (
         <button type="button" onClick={act.run} className="h-7 shrink-0 self-center rounded-full border px-2.5 text-[11px] font-semibold" style={{ borderColor: C.line, color: C.fg }}>
           {act.label}
@@ -446,7 +455,7 @@ export function ActionsPage({ ctx, syncHours, tracking, pages, onPage }: { ctx: 
               </span>
             </p>
           ) : (
-            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para saber se o mês vai estourar ou sobrar.`}</p>
+            <p className="text-[12.5px]" style={{ color: C.fg2 }}>{ctx.quiet ? "Sem verba do mês definida." : <><TargetInvite editId={ctx.editId} field="verba" className="font-medium">{BUDGET_INVITE}</TargetInvite> para saber se o mês vai estourar ou sobrar.</>}</p>
           )}
         </Section>
       )}

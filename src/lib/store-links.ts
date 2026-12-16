@@ -16,3 +16,6 @@ const valid = (url: string | undefined, host: RegExp) => {
 export function storeLinks(env: { appStore?: string; playStore?: string } = { appStore: process.env.NEXT_PUBLIC_APP_STORE_URL, playStore: process.env.NEXT_PUBLIC_PLAY_STORE_URL }): StoreLinks {
   return { appStore: valid(env.appStore, /(^|\.)apple\.com$/), playStore: valid(env.playStore, /(^|\.)play\.google\.com$/) };
 }
+
+/** O app está publicado em alguma loja? Sem isso, nada de "Ver no app" nem do trecho do app na mensagem. */
+export const appPublished = (links: StoreLinks = storeLinks()) => !!(links.appStore || links.playStore);
