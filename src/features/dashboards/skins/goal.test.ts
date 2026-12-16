@@ -35,9 +35,9 @@ describe("blocos sem nada para mostrar saem sem deixar buraco", () => {
   it("bloco na ponta esquerda: o da direita cresce para a esquerda; o layout original não muda", () => {
     const base = skinGrid("pulso");
     const g = withoutBlocks(base, ["s-tabela"]);
-    expect(row(g, 24)).toEqual(["s-ranking:0+12"]);
+    expect(row(g, 27)).toEqual(["s-ranking:0+12"]);
     expect(base.find((it) => it.id === "s-tabela")).toBeTruthy();
-    expect(SKIN_BLOCKS.pulso.length).toBe(7);
+    expect(SKIN_BLOCKS.pulso.length).toBe(8);
   });
   it("nada a esconder: a mesma grade", () => {
     const base = skinGrid("areia");
@@ -50,6 +50,6 @@ describe("bloco escondido que ocupava a fileira sozinho", () => {
     const g = withoutBlocks(skinGrid("lavanda"), ["s-filtros"]);
     expect(g.find((it) => it.id === "s-filtros")).toBeUndefined();
     expect(g.find((it) => it.id === "s-campanhas")?.y).toBe(31);
-    expect(g.find((it) => it.id === "s-cpa")?.y).toBe(5);
+    expect(g.find((it) => it.id === "s-cpa")?.y).toBe(11);
   });
 });

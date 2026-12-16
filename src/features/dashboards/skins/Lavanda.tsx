@@ -27,6 +27,7 @@ import { movement } from "./movement";
 import { metric, type MetricId } from "@/features/metrics/definitions";
 import { ADJUST_LABEL, bestDay, waterfall } from "./insights";
 import { CreativeImage, isVideoFormat } from "../widgets/CreativeImage";
+import { KpiStrip, type KpiTone } from "./KpiStrip";
 import { LavandaReport } from "./LavandaReport";
 import { SkinCreatives } from "./CreativeViews";
 import { AnnexChapter } from "./TabViews";
@@ -69,6 +70,19 @@ function weekdayOf(today: string | undefined, ago: number): string {
 
 /** Cores dos blocos exclusivos (extras.tsx) nos cards claros do Lavanda. */
 const TONE = { fg: C.fg, fg2: C.fg2, line: C.line, accent: C.accent, good: "#1f9d55", bad: "#e5484d" };
+
+/** A fileira de números nos cards claros; o primeiro número no lilás do resumo. */
+const KPI_TONE: KpiTone = {
+  card: C.card,
+  line: C.line,
+  fg: C.fg,
+  fg2: C.fg2,
+  good: "#1f9d55",
+  bad: "#e5484d",
+  spark: C.accent,
+  radius: 18,
+  lead: { bg: C.panel, fg: "#ffffff", fg2: "rgb(255 255 255 / 0.8)", spark: "#ffffff", shadow: "0 14px 36px rgba(91,79,240,.22)" },
+};
 
 /** Card claro dos blocos novos. */
 function Card({ title, note, children }: { title: string; note?: React.ReactNode; children: React.ReactNode }) {
@@ -197,6 +211,7 @@ export function LavandaSkin({
   // nada em branco: sem campanhas no período (só GA4 ou orgânico), a lista sai; a barra de filtros era só desenho
   const hide = campaigns.length ? ["s-filtros"] : ["s-filtros", "s-campanhas"];
   const nodes: Record<string, React.ReactNode> = {
+            "s-kpis": <KpiStrip ctx={ctx} tone={KPI_TONE} />,
             "s-cpa": (
               <section
                 className="fit-fill flex min-h-[230px] flex-col overflow-hidden rounded-[20px] border p-4"

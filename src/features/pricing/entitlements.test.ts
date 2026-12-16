@@ -31,8 +31,8 @@ describe("limites por plano", () => {
     expect(LIMIT_TIERS.map((t) => LIMIT_ROWS.find((r) => r.label === "Plataformas")?.value(t))).toEqual(["todas", "todas", "todas"]);
   });
 
-  it("as que funcionam hoje: Meta Ads, Instagram, Facebook, Google Ads e GA4", () => {
-    expect(availablePlatformsText()).toBe("Meta Ads, Instagram, Facebook, Google Ads e GA4");
+  it("as que funcionam hoje: anúncios, orgânico, GA4 e os CRMs", () => {
+    expect(availablePlatformsText()).toBe("Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4, RD Station, HubSpot, Pipedrive, Kommo e Salesforce");
     for (const id of AVAILABLE_PLATFORMS) expect(CONNECTIONS[id].status).toBe("live");
   });
 

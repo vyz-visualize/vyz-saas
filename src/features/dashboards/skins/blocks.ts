@@ -13,27 +13,33 @@ const b = (id: string, label: string, x: number, y: number, w: number, h: number
 const c = (id: string, label: string, x: number, y: number, w: number, h: number): SkinBlock => ({ id, label, x, y, w, h, card: true });
 
 export const SKIN_BLOCKS: Record<SkinId, SkinBlock[]> = {
+  // Lavanda: a fileira de números de ponta a ponta; o resumo em texto ao lado dos destaques;
+  // os quatro cards dos números; o comparativo e a cascata; as campanhas.
   lavanda: [
-    b("s-resumo", "Resumo do período", 0, 0, 12, 5),
-    b("s-cpa", "Custo por venda", 0, 5, 3, 9),
-    b("s-receita", "Receita por semana", 3, 5, 3, 9),
-    b("s-roas", "ROAS médio", 6, 5, 3, 9),
-    b("s-plataformas", "Investimento por plataforma", 9, 5, 3, 9),
-    b("s-destaques", "Destaques do período", 0, 14, 12, 6),
+    c("s-kpis", "Números do período", 0, 0, 12, 4),
+    b("s-resumo", "Resumo do período", 0, 4, 5, 7),
+    b("s-destaques", "Destaques do período", 5, 4, 7, 7),
+    b("s-cpa", "Custo por venda", 0, 11, 3, 9),
+    b("s-receita", "Receita por semana", 3, 11, 3, 9),
+    b("s-roas", "ROAS médio", 6, 11, 3, 9),
+    b("s-plataformas", "Investimento por plataforma", 9, 11, 3, 9),
     b("s-comparativo", "Este período e o anterior", 0, 20, 6, 11),
     b("s-cascata", "O que explica a variação", 6, 20, 6, 11),
     c("s-filtros", "Filtros", 0, 31, 12, 2),
     b("s-campanhas", "Campanhas no período", 0, 33, 12, 16),
   ],
+  // Pulso: a fileira de números de ponta a ponta (repete em cada tela do encaixe); embaixo, a
+  // visão geral com a campanha líder e o custo; o ritmo da verba e o ontem; as campanhas.
   pulso: [
-    b("s-visao", "Visão geral", 0, 0, 8, 14),
-    b("s-melhor", "Melhor campanha", 8, 0, 4, 4),
-    b("s-custo", "Custo por lead", 8, 4, 4, 10),
-    b("s-ritmo", "Ritmo da verba no mês", 0, 14, 7, 10),
-    b("s-ontem", "Ontem contra a semana", 7, 14, 5, 10),
+    c("s-kpis", "Números do período", 0, 0, 12, 4),
+    b("s-visao", "Visão geral", 0, 4, 8, 13),
+    b("s-melhor", "Melhor campanha", 8, 4, 4, 4),
+    b("s-custo", "Custo por lead", 8, 8, 4, 9),
+    b("s-ritmo", "Ritmo da verba no mês", 0, 17, 7, 10),
+    b("s-ontem", "Ontem contra a semana", 7, 17, 5, 10),
     // o que pede ação saiu para a aba "Ações de hoje" e a lateral "Atenção agora"
-    b("s-tabela", "Campanhas agora", 0, 24, 8, 16),
-    b("s-ranking", "Ranking de campanhas", 8, 24, 4, 16),
+    b("s-tabela", "Campanhas agora", 0, 27, 8, 16),
+    b("s-ranking", "Ranking de campanhas", 8, 27, 4, 16),
   ],
   monocromo: [
     b("s-gantt", "Linha do tempo", 0, 0, 6, 12),
