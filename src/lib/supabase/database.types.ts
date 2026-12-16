@@ -1353,6 +1353,7 @@ export type Database = {
           layout: Json
           metric_goals: Json
           cover: Json
+          show_tracking_alerts: boolean
         }
         Insert: {
           id?: string
@@ -1378,6 +1379,7 @@ export type Database = {
           layout?: Json
           metric_goals?: Json
           cover?: Json
+          show_tracking_alerts?: boolean
         }
         Update: {
           id?: string
@@ -1403,6 +1405,7 @@ export type Database = {
           layout?: Json
           metric_goals?: Json
           cover?: Json
+          show_tracking_alerts?: boolean
         }
         Relationships: [
           {
@@ -3961,6 +3964,105 @@ export type Database = {
             foreignKeyName: "tasks_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracking_alerts: {
+        Row: {
+          id: string
+          workspace_id: string
+          ad_account_id: string
+          campaign_id: string | null
+          pixel_id: string | null
+          event: string | null
+          rule: string
+          severity: string
+          since: string
+          details: Json
+          first_seen: string
+          last_seen: string
+          resolved_at: string | null
+          notified_at: string | null
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          ad_account_id: string
+          campaign_id?: string | null
+          pixel_id?: string | null
+          event?: string | null
+          rule: string
+          severity: string
+          since: string
+          details?: Json
+          first_seen?: string
+          last_seen?: string
+          resolved_at?: string | null
+          notified_at?: string | null
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          ad_account_id?: string
+          campaign_id?: string | null
+          pixel_id?: string | null
+          event?: string | null
+          rule?: string
+          severity?: string
+          since?: string
+          details?: Json
+          first_seen?: string
+          last_seen?: string
+          resolved_at?: string | null
+          notified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracking_alerts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracking_alerts_workspace_id_ad_account_id_fkey"
+            columns: ["workspace_id","ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["workspace_id","id"]
+          },
+          {
+            foreignKeyName: "tracking_alerts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracking_checks: {
+        Row: {
+          workspace_id: string
+          last_run_at: string | null
+          last_manual_at: string | null
+        }
+        Insert: {
+          workspace_id: string
+          last_run_at?: string | null
+          last_manual_at?: string | null
+        }
+        Update: {
+          workspace_id?: string
+          last_run_at?: string | null
+          last_manual_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracking_checks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
             referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },

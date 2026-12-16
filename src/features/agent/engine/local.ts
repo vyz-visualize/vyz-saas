@@ -3,11 +3,15 @@
 // número: sem dado, diz que não tem.
 
 import { metric, type MetricId } from "@/features/metrics/definitions";
+import { describeAlert } from "@/features/tracking/describe";
+import { firstSentence } from "@/features/tracking/pixel-rules";
 import { change, count, money, periodLabel, ratio } from "./format";
 import type { AgentAnswer, AgentContext, ClientData, VyzEngine } from "./types";
 
 export const SUGGESTIONS = ["Quanto investi esse mês?", "Qual cliente teve o melhor CPA?", "Quantos dashboards ainda posso criar?", "Ativar modo escuro"];
 const NO_DATA = "Não tenho esse dado";
+/** Perguntas de rastreamento sugeridas quando há alerta aberto. */
+export const TRACKING_SUGGESTIONS = ["Tem algum problema no meu pixel?", "As vendas sumiram: é o rastreamento?", "A API de Conversões está funcionando?"];
 
 /** O período da resposta: o mês até hoje ou, com filtros, o período aberto no dashboard. */
 const when = (ctx: AgentContext) => ctx.focus?.period ?? periodLabel(ctx.now);
@@ -173,9 +177,74 @@ function act(q: string): AgentAnswer | null {
   return null;
 }
 
+
+// ---- rastreamento (alertas de pixel e coleta, os mesmos do selo) ---------------
+
+/** Pixel, evento, coleta, CAPI, "vendas sumiram", "conversão não aparece"… */
+export function isTrackingQuestion(q: string): boolean {
+  if (has(q, "pixel*", "rastream*", "rastrei*", "tracking", "capi", "coleta*", "evento*", "gerenciador de eventos")) return true;
+  if (has(q, "api*") && has(q, "conversao", "conversoes")) return true;
+  const outcome = has(q, "venda*", "conversao", "conversoes", "compra*", "lead*", "resultado*");
+  return outcome && has(q, "sum*", "desaparec*", "nao aparec*", "nao cheg*", "nao registr*", "nao cont*", "parou", "pararam", "zerou", "zeraram");
+}
+
+const atLabel = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(", ", " às ");
+
+function tracking(ctx: AgentContext): AgentAnswer {
+  const t = ctx.tracking;
+  if (!t) return answer({ text: "Não há conta do Meta ligada aqui para eu verificar o rastreamento. O selo **Rastreamento** olha o pixel e a coleta de eventos das contas do Meta." });
+  const { status } = t;
+  const n = status.accounts;
+  const ofAccounts = n === 1 ? "da conta" : `das ${count(n)} contas`;
+  const link = { href: t.panelHref, label: "Abrir Rastreamento" };
+  const noticeLine = status.notices.length ? ` Além disso, não consigo ler ${status.notices.length === 1 ? "1 pixel" : `${count(status.notices.length)} pixels`} (falta acesso no Gerenciador de Negócios): o passo a passo está no painel.` : "";
+
+  if (!status.alerts.length && !status.lastRunAt) {
+    return answer({
+      text: `Ainda não verifiquei o rastreamento ${ofAccounts} do Meta. A verificação roda depois da próxima sincronização de anúncios; se quiser agora, abra o painel e clique em **Verificar agora**.`,
+      card: { label: "Rastreamento", value: "Não verificado", note: `${count(n)} ${n === 1 ? "conta" : "contas"} do Meta` },
+      link: { ...link, label: "Abrir e verificar agora" },
+    });
+  }
+  if (!status.alerts.length) {
+    return answer({
+      text: `Nada estranho nos números e nos pixels ${ofAccounts}. Última verificação: **${atLabel(status.lastRunAt!)}**.${noticeLine}`,
+      card: { label: "Rastreamento", value: "OK", note: `Última verificação: ${atLabel(status.lastRunAt!)}` },
+      link,
+    });
+  }
+  // os mais graves primeiro (a lista já vem em ordem de urgência), no máximo 3
+  const top = status.alerts.slice(0, 3).map((a, i) => {
+    const d = describeAlert(a);
+    const pixel = typeof a.details.pixelName === "string" ? `pixel ${a.details.pixelName}` : null;
+    const where = a.campaignName ? `campanha ${a.campaignName}` : (pixel ?? a.accountName);
+    return `${i + 1}. **${d.title}** (${where}): ${firstSentence(d.todo)}`;
+  });
+  const total = status.alerts.length;
+  const more = total > 3 ? ` E mais ${count(total - 3)} no painel.` : "";
+  const high = status.alerts.filter((a) => a.severity === "high").length;
+  return answer({
+    text: `${total === 1 ? "Há **1 alerta** aberto" : `Há **${count(total)} alertas** abertos`} no rastreamento ${ofAccounts}${total > 1 ? ", os mais graves primeiro" : ""}: ${top.join(" ")}${more}${noticeLine}`,
+    card: { label: "Rastreamento", value: `${count(total)} ${total === 1 ? "alerta" : "alertas"}`, note: [high && `${count(high)} ${high === 1 ? "problema" : "problemas"}`, status.lastRunAt && `verificado em ${atLabel(status.lastRunAt)}`].filter(Boolean).join(" · ") || undefined },
+    link,
+  });
+}
+
+/** Com alerta aberto, as perguntas de rastreamento entram nas sugestões (até 3 no total). */
+function withTrackingSuggestions(a: AgentAnswer, ctx: AgentContext): AgentAnswer {
+  if (!ctx.tracking?.status.alerts.length) return a;
+  return { ...a, suggestions: [...TRACKING_SUGGESTIONS.slice(0, 2), ...(a.suggestions ?? []).filter((s) => !TRACKING_SUGGESTIONS.includes(s))].slice(0, 3) };
+}
+
 /** A resposta, de forma síncrona e pura (testável). */
 export function respond(question: string, ctx: AgentContext): AgentAnswer {
   const q = normalize(question);
+  if (q && isTrackingQuestion(q)) return tracking(ctx);
+  return withTrackingSuggestions(route(q, ctx), ctx);
+}
+
+function route(q: string, ctx: AgentContext): AgentAnswer {
   if (!q) return answer({ text: "Oi! Pode perguntar. Por exemplo:", suggestions: SUGGESTIONS.slice(0, 3) });
 
   // limites antes das ações: "quantos dashboards ainda posso criar?" não é "criar dashboard"
@@ -203,7 +272,7 @@ export function respond(question: string, ctx: AgentContext): AgentAnswer {
 
   return answer({
     understood: false,
-    text: "Ainda não sei responder isso. Por enquanto eu leio os números dos seus dashboards (investimento, vendas, leads, CPA, CPL e ROAS), os limites do plano e abro seções do painel. Tente uma destas:",
+    text: "Ainda não sei responder isso. Por enquanto eu leio os números dos seus dashboards (investimento, vendas, leads, CPA, CPL e ROAS), os alertas de rastreamento, os limites do plano e abro seções do painel. Tente uma destas:",
     suggestions: SUGGESTIONS.slice(0, 3),
   });
 }

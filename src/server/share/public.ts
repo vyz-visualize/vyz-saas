@@ -6,15 +6,13 @@ import "server-only";
 // Só depois disso a página usa o admin para ler o dashboard. O contador de
 // visitas e o histórico são gravados depois da resposta.
 
-import { after } from "next/server";
 import { withoutHiddenPages, type DashboardDetail } from "@/features/dashboards/model";
 import type { Tier } from "@/features/pricing/entitlements";
 import { parsePlanDbId } from "@/features/pricing/pricing";
 import { isShareToken, linkStatus } from "@/features/share/links";
 import { publicAssetUrl } from "@/lib/supabase/storage";
 import { fromJoined, DASHBOARD_SELECT, type JoinedDashboard } from "@/server/dashboards/queries";
-import { logActivity } from "@/server/history/log";
-import { isInPageNavigation, requestContext } from "@/server/http/request";
+import { requestContext } from "@/server/http/request";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import type { DB } from "@/server/supabase/server";
@@ -23,7 +21,7 @@ import { hashShareToken } from "./token";
 export type PublicBrand = { color: string | null; logoUrl: string | null; hideVyz: boolean };
 
 export type SharedDashboard =
-  | { kind: "ok"; db: DB; linkId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null }
+  | { kind: "ok"; db: DB; linkId: string; workspaceId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null }
   | { kind: "invalid" | "expired" | "revoked" | "unavailable" | "rate_limited" };
 
 export async function openSharedDashboard(token: string): Promise<SharedDashboard> {
@@ -34,7 +32,7 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   const admin = createAdminSupabase();
   const { data: link, error } = await admin
     .from("share_links")
-    .select("id, workspace_id, dashboard_id, hide_spend, expires_at, revoked_at, view_count")
+    .select("id, workspace_id, dashboard_id, hide_spend, expires_at, revoked_at")
     .eq("token_hash", hashShareToken(token))
     .maybeSingle();
   if (error) {
@@ -49,17 +47,10 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   if (read.kind !== "ok") return read;
   const { dashboard, brand, tier } = read;
 
-  const base = { kind: "ok" as const, db: admin, linkId: link.id, hideSpend: link.hide_spend, dashboard, brand, tier };
-  // clicar para filtrar não é uma visita nova; o limite por IP lá em cima continua valendo
-  if (await isInPageNavigation()) return base;
-
-  // Contador (batimento do servidor, sem auditoria) e histórico: depois da resposta
-  after(async () => {
-    const { error: e } = await admin.from("share_links").update({ view_count: link.view_count + 1, last_viewed_at: new Date().toISOString() }).eq("id", link.id);
-    if (e) console.error("[vyz] contador do link", e.message);
-  });
-  await logActivity({ workspaceId: link.workspace_id, event: "share_link.viewed", entityType: "share_link", entityId: link.id, metadata: { dashboard_id: dashboard.id } });
-
+  const base = { kind: "ok" as const, db: admin, linkId: link.id, workspaceId: link.workspace_id, hideSpend: link.hide_spend, dashboard, brand, tier };
+  // O contador (view_count) e o histórico ("share_link.viewed") não sobem aqui: só quando o
+  // dashboard aparece na tela de verdade (o primeiro sinal da visita, server/share/visits.ts).
+  // Uma página que quebra no navegador não conta visita.
   return base;
 }
 

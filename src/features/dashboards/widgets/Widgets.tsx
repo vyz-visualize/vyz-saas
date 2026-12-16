@@ -23,6 +23,7 @@ import {
   MONTH_OUT_OF_VIEW,
 } from "@/features/metrics/targets";
 import type { CSSProperties, ReactNode } from "react";
+import { TargetInvite, type TargetField } from "../TargetInvite";
 import { BarList } from "@/components/charts/BarList";
 import { StageFunnel } from "@/components/charts/StageFunnel";
 import { Funnel } from "@/components/charts/Funnel";
@@ -50,6 +51,7 @@ import {
   type MetricDef,
   type MetricId,
   type Profile,
+  VOCAB,
 } from "@/features/metrics/definitions";
 import { rankMetric } from "@/features/metrics/rank";
 import type { Dataset } from "@/features/metrics/source";
@@ -112,6 +114,8 @@ export type WidgetContext = {
   goals?: readonly MetricGoal[];
   /** Sem os convites de configuração ("Defina o alvo", "defina a margem"…): apresentação, link compartilhado e quem só vê. */
   quiet?: boolean;
+  /** Dashboard que quem está vendo pode editar (fora da apresentação): os convites viram link para a aba Metas do editor. */
+  editId?: string;
 };
 
 export function makeContext(
@@ -203,12 +207,12 @@ function Delta({
   );
 }
 
-/** Convite no lugar de um número que depende de algo ainda não definido no dashboard. */
-function Invite({ text }: { text: string }) {
+/** Convite no lugar de um número que depende de algo ainda não definido no dashboard: abre o campo certo do editor. */
+function Invite({ text, field, ctx }: { text: string; field: TargetField; ctx: WidgetContext }) {
   return (
-    <span data-invite className="font-medium text-accent">
+    <TargetInvite editId={ctx.editId} field={field}>
       {text}
-    </span>
+    </TargetInvite>
   );
 }
 
@@ -302,7 +306,7 @@ export function Kpi({
         />
       ) : (
         <FootText strong={strong}>
-          {ctx.quiet ? "sem verba definida" : <Invite text={BUDGET_INVITE} />}
+          {ctx.quiet ? "sem verba definida" : <Invite text={BUDGET_INVITE} field="verba" ctx={ctx} />}
         </FootText>
       );
       break;
@@ -310,7 +314,7 @@ export function Kpi({
       if (!hasGoal(ds)) {
         foot = (
           <FootText strong={strong}>
-            {ctx.quiet ? "sem alvo definido" : <Invite text={GOAL_INVITE} />}
+            {ctx.quiet ? "sem alvo definido" : <Invite text={GOAL_INVITE} field="meta" ctx={ctx} />}
           </FootText>
         );
         break;
@@ -339,7 +343,17 @@ export function Kpi({
           value={Math.min(1, v / (be * 2))}
           marker={0.5}
           tone={ratio >= 1 ? "ok" : "bad"}
-          text={`equilíbrio ${decimal(be)}${ratio > 0 ? ` · ${decimal(ratio, 1)}× ${ratio >= 1 ? "acima" : "abaixo"}` : ""}${hasMargin(ds) || ctx.quiet ? "" : ` · ${MARGIN_INVITE}`}`}
+          text={
+            <>
+              {`equilíbrio ${decimal(be)}${ratio > 0 ? ` · ${decimal(ratio, 1)}× ${ratio >= 1 ? "acima" : "abaixo"}` : ""}`}
+              {hasMargin(ds) || ctx.quiet ? null : (
+                <>
+                  {" · "}
+                  <Invite text={MARGIN_INVITE} field="margem" ctx={ctx} />
+                </>
+              )}
+            </>
+          }
           hint="A marca é o ROAS de equilíbrio"
         />
       );
@@ -468,7 +482,7 @@ function FootText({
 }) {
   return (
     <p
-      className={`truncate text-[10.5px] leading-tight ${strong ? "opacity-85 [&_span]:text-inherit" : "text-fg-2"}`}
+      className={`truncate text-[10.5px] leading-tight ${strong ? "opacity-85 [&_a]:text-inherit [&_span]:text-inherit" : "text-fg-2"}`}
     >
       {children}
     </p>
@@ -487,7 +501,7 @@ function Meter({
   value: number;
   marker?: number;
   tone: "ok" | "warn" | "bad";
-  text: string;
+  text: ReactNode;
   hint?: string;
   strong?: boolean;
 }) {
@@ -516,7 +530,7 @@ function Meter({
         )}
       </div>
       <p
-        className={`mt-1 truncate text-[10.5px] leading-tight ${strong ? "opacity-85" : "text-fg-2"}`}
+        className={`mt-1 truncate text-[10.5px] leading-tight ${strong ? "opacity-85 [&_a]:text-inherit" : "text-fg-2"}`}
       >
         {text}
       </p>
@@ -1491,18 +1505,28 @@ function Goals({ ctx }: { ctx: WidgetContext }) {
   const b = ds.budget;
   // sem verba ou sem alvo, o acompanhamento do mês não tem com o que comparar: convite, não zero
   if (!hasBudget(ds) || !hasGoal(ds)) {
-    const missing = [
-      !hasBudget(ds) ? "a verba do mês" : null,
-      !hasGoal(ds)
-        ? `o alvo de ${metric("cpa", ctx.profile).label.toLowerCase()}`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" e ");
+    const goalText = `o alvo de ${metric("cpa", ctx.profile).label.toLowerCase()}`;
+    const parts: { field: TargetField; text: string }[] = [
+      ...(!hasBudget(ds) ? [{ field: "verba" as const, text: "a verba do mês" }] : []),
+      ...(!hasGoal(ds) ? [{ field: "meta" as const, text: goalText }] : []),
+    ];
+    // quem só vê (e o link do cliente): o que falta, sem pedir para definir
+    if (ctx.quiet)
+      return (
+        <p className="text-[12px] leading-relaxed text-fg-2">
+          Sem {parts.map((p) => p.text).join(" e ")} definid{parts.length > 1 ? "os" : "a"}: o acompanhamento do mês aparece aqui quando houver.
+        </p>
+      );
+    // cada parte abre o campo dela no editor
     return (
       <p className="text-[12px] leading-relaxed text-fg-2">
-        <Invite text={`Defina ${missing}`} /> para acompanhar o mês aqui: o
-        quanto já foi usado, a projeção e se o custo está dentro do alvo.
+        {parts.map((p, i) => (
+          <span key={p.field}>
+            {i > 0 ? " e " : ""}
+            <Invite text={i === 0 ? `Defina ${p.text}` : p.text} field={p.field} ctx={ctx} />
+          </span>
+        ))}{" "}
+        para acompanhar o mês aqui: o quanto já foi usado, a projeção e se o custo está dentro do alvo.
       </p>
     );
   }
@@ -1533,14 +1557,14 @@ function Goals({ ctx }: { ctx: WidgetContext }) {
       warn: used > pacing * 1.08,
     },
     {
-      label: "Conversões",
+      label: metric("conversions", ctx.profile).label,
       value: Math.min(1, convToDate / targetConv),
       marker: pacing,
       text: `${int(convToDate)} de ${int(targetConv)}`,
       // meta × conversões daria a verba: fica de fora com o investimento oculto
       note: ctx.hideSpend
         ? `Dia ${b.day} de ${b.daysInMonth}`
-        : `Alvo de ${brl(ds.goal, { decimals: false })} por conversão`,
+        : `Alvo de ${brl(ds.goal, { decimals: false })} por ${VOCAB[ctx.profile].one}`,
       warn: convToDate / targetConv < pacing * 0.9,
     },
     {

@@ -29,7 +29,8 @@ export default function Page({ params, searchParams }: PageProps<"/painel/dashbo
 
 async function Editar({ params, searchParams }: { params: PageProps<"/painel/dashboards/[id]/editar">["params"]; searchParams: PageProps<"/painel/dashboards/[id]/editar">["searchParams"] }) {
   // ?aba=paginas: vem do painel de edição do dashboard (atalho de ordem e páginas)
-  const aba = (await searchParams).aba;
+  // ?aba=metas&campo=verba|margem|meta: vem dos convites do dashboard ("Defina a verba do mês", "Defina o alvo"...)
+  const { aba, campo } = await searchParams;
   await connection();
   const { id } = await params;
   const session = await requireWorkspace({ minRole: "member", next: `/painel/dashboards/${id}/editar` });
@@ -65,7 +66,8 @@ async function Editar({ params, searchParams }: { params: PageProps<"/painel/das
   const project = dashboard.projectId ? session.projects?.find((p) => p.id === dashboard.projectId) : undefined;
   return (
     <DashboardEditor
-      initialTab={aba === "paginas" ? "paginas" : undefined}
+      initialTab={aba === "paginas" || aba === "metas" ? aba : undefined}
+      initialField={campo === "verba" || campo === "margem" || campo === "meta" ? campo : undefined}
       dashboard={dashboard}
       sources={sources}
       tier={session.access.tier ?? "base"}

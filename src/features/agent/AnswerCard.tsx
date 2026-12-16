@@ -1,6 +1,7 @@
 "use client";
 
-import { LocateFixed } from "lucide-react";
+import { ArrowUpRight, LocateFixed } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { AgentAnswer, AgentTarget } from "./engine";
 
@@ -21,8 +22,8 @@ export function RichText({ text }: { text: string }): ReactNode {
 /** KPI + variação + mini barras, e o "Mostrar no painel" quando o card existe. */
 export function AnswerCard({ answer, onShow }: { answer: AgentAnswer; onShow: (t: AgentTarget) => void }) {
   // o alvo só vem quando o dashboard está no contexto do servidor e tem o card
-  const { card, chart, target } = answer;
-  if (!card && !chart) return null;
+  const { card, chart, target, link } = answer;
+  if (!card && !chart && !link) return null;
   const max = chart ? Math.max(...chart.items.map((i) => i.value)) || 1 : 1;
   return (
     <div className="mt-2.5 rounded-card border border-line bg-bg p-3">
@@ -61,6 +62,11 @@ export function AnswerCard({ answer, onShow }: { answer: AgentAnswer; onShow: (t
         <button type="button" onClick={() => onShow(target)} className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-control border border-line px-2.5 text-[12.5px] font-medium text-fg outline-none hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">
           <LocateFixed size={14} aria-hidden /> Mostrar no painel
         </button>
+      )}
+      {link && (
+        <Link href={link.href} className={`${card || chart ? "mt-3 " : ""}inline-flex h-8 items-center gap-1.5 rounded-control border border-line px-2.5 text-[12.5px] font-medium text-fg outline-none hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent`}>
+          <ArrowUpRight size={14} aria-hidden /> {link.label}
+        </Link>
       )}
     </div>
   );

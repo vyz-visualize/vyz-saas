@@ -25,6 +25,7 @@ import { NoturnoFunnel } from "./TabViews";
 import { AnalysisBar, MasterDetail, ProductsPage } from "./NoturnoParts";
 import { PAGE_PLATFORM } from "@/features/templates/dashboards/composed";
 import { brl, change, daily, decimal, goalOf, int, label, value, type SkinProps } from "./shared";
+import { TargetInvite } from "../TargetInvite";
 
 const P: SkinPalette = {
   scheme: "dark",
@@ -49,7 +50,8 @@ const PREV = "rgb(238 240 247 / 0.45)";
  * Noturno editorial: o azul-noite com o âmbar como a única cor de destaque, sem degradê nem brilho.
  * Os blocos viram seções separadas por linhas finas (sem cartão dentro de cartão), os títulos são
  * rótulos em caixa-alta e os números são grandes. Os blocos são os comuns (bklit-blocks e os
- * widgets padrão): o estilo vale só dentro do Noturno.
+ * widgets padrão): o estilo vale só dentro do Noturno. O card em destaque perde o fundo âmbar
+ * como os outros: o texto dele volta para a cor do texto (antes ficava escuro no fundo escuro).
  */
 const EDITORIAL_CSS = `
 .noturno-ed section.rounded-\\[22px\\], .noturno-ed .m-in { border-radius: 0; background: transparent; border-width: 0; border-top: 1px solid var(--line); box-shadow: none; padding-left: 0; padding-right: 0; }
@@ -57,6 +59,7 @@ const EDITORIAL_CSS = `
 .noturno-ed section.rounded-\\[22px\\] p.text-\\[26px\\] { font-size: 34px; font-weight: 700; letter-spacing: -.035em; }
 .noturno-ed section.rounded-\\[22px\\] .rounded-\\[9px\\] { display: none; }
 .noturno-ed [data-grid-item] { overflow: visible; }
+.noturno-ed .m-in.text-on-accent { --on-accent: var(--fg); border-top-color: var(--accent); }
 `;
 /** Cores dos blocos exclusivos (extras.tsx). */
 /** Contagem (dados reais) é inteira; a amostra reparte o total e pode ter casa decimal. */
@@ -103,8 +106,8 @@ export function NoturnoSkin({ ctx, name, client, pages, active, onPage, periodLa
     "s-invest": <StatBlock title={label(ctx, "spend")} v={value(ctx, "spend")} delta={hide ? undefined : change(ctx, "spend")} note={hide ? "oculto neste link" : `${int(ctx.cur[g.conv])} ${resultName.toLowerCase()}`} values={hide ? undefined : daily(ctx, "spend")} color={BLUE} icon={Wallet} />,
     "s-roas": !g.sales ? (
       <StatBlock title={label(ctx, "convRate")} v={value(ctx, "convRate")} delta={change(ctx, "convRate")} note={`${resultName.toLowerCase()} ÷ visitas da página`} values={daily(ctx, "convRate")} color={P.accent} icon={Percent} />
-    ) : <StatBlock title={label(ctx, "roas")} v={value(ctx, "roas")} delta={hide ? undefined : change(ctx, "roas")} note={hide ? undefined : `equilíbrio em ${decimal(breakEvenOf(ctx.ds), 1)}${hasMargin(ctx.ds) || ctx.quiet ? "" : ` · ${MARGIN_INVITE}`}`} values={hide ? undefined : daily(ctx, "roas")} color={P.accent} icon={Percent} />,
-    "s-cpa": <StatBlock title={label(ctx, g.cost)} v={value(ctx, g.cost)} delta={hide ? undefined : change(ctx, g.cost)} note={hide ? undefined : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })}` : ctx.quiet ? undefined : GOAL_INVITE} values={hide ? undefined : daily(ctx, g.cost)} color={VIOLET} icon={Target} />,
+    ) : <StatBlock title={label(ctx, "roas")} v={value(ctx, "roas")} delta={hide ? undefined : change(ctx, "roas")} note={hide ? undefined : <>{`equilíbrio em ${decimal(breakEvenOf(ctx.ds), 1)}`}{hasMargin(ctx.ds) || ctx.quiet ? null : <> · <TargetInvite editId={ctx.editId} field="margem" className="font-medium">{MARGIN_INVITE}</TargetInvite></>}</>} values={hide ? undefined : daily(ctx, "roas")} color={P.accent} icon={Percent} />,
+    "s-cpa": <StatBlock title={label(ctx, g.cost)} v={value(ctx, g.cost)} delta={hide ? undefined : change(ctx, g.cost)} note={hide ? undefined : hasGoal(ctx.ds) ? `alvo ${brl(ctx.ds.goal, { decimals: false })}` : ctx.quiet ? undefined : <TargetInvite editId={ctx.editId} field="meta" className="font-medium">{GOAL_INVITE}</TargetInvite>} values={hide ? undefined : daily(ctx, g.cost)} color={VIOLET} icon={Target} />,
     "s-calor": (
       <Block title={`${resultName} por dia da semana e hora`} aside={peak ? <span className="text-[11px] text-fg-2">pico: {WEEKDAYS[peak.day]}, {peak.hour}h</span> : undefined}>
         {hourWeek && <HeatGrid grid={hourWeek} color={P.accent} tone={TONE} what={resultName} format={countOrShare} />}

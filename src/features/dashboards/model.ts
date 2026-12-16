@@ -13,7 +13,8 @@ import type { IsoRange } from "@/features/analytics/ranges";
 import { ATTRIBUTIONS, type Dashboard, type DashboardSettings, type PeriodId } from "@/features/workspace/types";
 import { parseLayout, type DashboardLayout } from "./layout/model";
 import { parseMetricPrefs, type MetricPrefs } from "./metric-prefs";
-import { parseMetricGoals, type MetricGoal } from "./goals";
+import { objectiveCostGoal, parseMetricGoals, type MetricGoal } from "./goals";
+import { anyDashboardTemplate } from "@/features/templates/live";
 
 export const PERIOD_IDS: PeriodId[] = ["7d", "14d", "30d", "60d", "mes", "custom"];
 export const isPeriodId = (v: unknown): v is PeriodId => typeof v === "string" && (PERIOD_IDS as string[]).includes(v);
@@ -116,7 +117,11 @@ export function toDashboard(row: DashboardRow, pages: PageRow[], sources: Source
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const accounts: Dashboard["accounts"] = {};
   for (const s of list) accounts[s.platformId] ??= s.id;
-  const settings = toSettings(row);
+  const metricGoals = parseMetricGoals(row.metric_goals);
+  const profile = anyDashboardTemplate(row.template_id)?.profile;
+  const base = toSettings(row);
+  // uma meta de custo só: a de "Metas por métrica" (custo por venda máx. R$ 50) alimenta a linha, o card e o texto
+  const settings = profile ? { ...base, goal: objectiveCostGoal(base.goal, metricGoals, profile) } : base;
   return {
     id: row.id,
     templateId: row.template_id,
@@ -136,7 +141,7 @@ export function toDashboard(row: DashboardRow, pages: PageRow[], sources: Source
     margin: row.margin == null ? null : settings.margin,
     metricPrefs: parseMetricPrefs(row.metric_prefs),
     layout: parseLayout(row.layout),
-    metricGoals: parseMetricGoals(row.metric_goals),
+    metricGoals,
     projectId: row.project_id ?? null,
     logoUrl: publicAssetUrl(row.brand_logo_path),
     logoPath: row.brand_logo_path ?? null,

@@ -36,6 +36,8 @@ import { isSamePageNavigation } from "@/server/http/request";
 import { logActivity } from "@/server/history/log";
 import { hasCoverSkin } from "@/features/dashboards/skins/blocks";
 import { loadCoverData } from "@/server/dashboards/cover";
+import { TrackingChip } from "@/features/tracking/TrackingChip";
+import { loadDashboardTracking } from "@/server/tracking/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -104,10 +106,15 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   const upsell = <LockedPages templateId={d.templateId} tier={session.access.tier} pagesTier={session.access.entitlements?.pages ?? null} />;
 
   if (d.live) {
+    // selo "Rastreamento" na barra do topo (a apresentação é em tela cheia do dashboard: a barra não aparece)
+    const liveTracking = await loadDashboardTracking(session.workspace.id, d.id);
     return (
       <div style={brandVars(color)}>
         {/* editar, compartilhar e exportar ficam na barra do topo da tela, não no dashboard */}
-        <FocusBarActions>{actions}</FocusBarActions>
+        <FocusBarActions>
+          {liveTracking && <TrackingChip status={liveTracking.status} canEdit={canEdit} dashboard={{ id: d.id, showToClient: liveTracking.show }} />}
+          {actions}
+        </FocusBarActions>
         <Suspense key={`${period}:${customDays}:${range?.from ?? ""}:${range?.to ?? ""}`} fallback={<LiveDashboardSkeleton />}>
           <LiveDashboard
             dashboardId={d.id}
@@ -137,6 +144,8 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   // contas ligadas: o modelo desenha com os dados reais delas; sem nenhuma, a amostra (com o aviso fixo)
   const { realData, linkedPlatforms, sourceExtras, sync, mmm, coverage } = await loadDashboardData(d, template, { period, customDays, range });
   const sample = !realData;
+  // selo "Rastreamento": só com dados reais (contas Meta ligadas ao dashboard)
+  const tracking = realData ? await loadDashboardTracking(session.workspace.id, d.id) : null;
   // "Conectar" no aviso: com conta ativa no workspace, liga ao dashboard (editar); sem nenhuma, conecta em Contas
   const hasEnabledAccounts = sample ? await workspaceHasEnabledAccounts(session.workspace.id) : false;
   // visuais com capa: a imagem, o endereço e a planilha do lançamento
@@ -154,6 +163,9 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
         mmmReadiness={mmm}
         syncStamp={sync?.lastSyncedAt ? <SyncStamp dashboardId={d.id} lastSyncedAt={sync.lastSyncedAt} timeZone={sync.timeZone} autoRefresh /> : undefined}
         syncHours={sync?.lastSyncedAt ? hoursSince(sync.lastSyncedAt) : undefined}
+        trackingChip={tracking ? <TrackingChip status={tracking.status} canEdit={canEdit} dashboard={{ id: d.id, showToClient: tracking.show }} /> : undefined}
+        trackingInPresent={tracking?.show}
+        trackingAlerts={tracking?.status.alerts}
         syncedAt={sync?.lastSyncedAt ?? undefined}
         timeZone={sync?.timeZone}
         dashboard={{

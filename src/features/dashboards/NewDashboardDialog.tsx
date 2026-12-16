@@ -4,7 +4,7 @@
 //   1. objetivo e visual;
 //   2. plataformas e, só delas, as contas (agrupadas e identificadas);
 //   3. páginas: só as que as contas pedem, já marcadas;
-//   4. nome e cliente.
+//   4. nome e cliente, e (opcionais) a verba do mês e a meta de custo do objetivo, para já nascer com pacing.
 // Criar leva direto ao dashboard novo (a ação redireciona).
 
 import Link from "next/link";
@@ -22,6 +22,8 @@ import { PAGES } from "@/features/templates/pages";
 import type { PageId } from "@/features/templates/types";
 import { createDashboard } from "@/server/dashboards/actions";
 import { allowedPages, type SourceOption } from "./model";
+import { reais, toCents } from "./draft-fields";
+import { objectiveCostGoalTitle } from "./goals";
 import { ModelPicker } from "./ModelPicker";
 import { FirstProject } from "@/features/projects/FirstProject";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
@@ -101,6 +103,9 @@ export function NewDashboardDialog({
   const [hovered, setHovered] = useState<FeatureId | null>(null);
   const [name, setName] = useState("");
   const [client, setClient] = useState("");
+  // opcionais: com eles o dashboard já nasce com o ritmo da verba e a linha do alvo
+  const [budget, setBudget] = useState(0);
+  const [goal, setGoal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const t = templateId ? anyDashboardTemplate(templateId) : undefined;
@@ -129,6 +134,8 @@ export function NewDashboardDialog({
     setFeatures([]);
     setName("");
     setClient("");
+    setBudget(0);
+    setGoal(0);
     setError(null);
   }
   function close() {
@@ -158,8 +165,8 @@ export function NewDashboardDialog({
         templateId: t.id,
         name: name.trim() || t.name,
         client: client.trim(),
-        goal: 0,
-        budget: 0,
+        goal,
+        budget,
         margin: null,
         period: "30d",
         customDays: 14,
@@ -447,10 +454,12 @@ export function NewDashboardDialog({
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField label="Nome do dashboard" value={name} onChange={setName} placeholder={t.name} />
                 <TextField label="Cliente (opcional)" value={client} onChange={setClient} placeholder="Ex.: Loja Verde" />
+                <TextField label="Verba do mês (opcional)" prefix="R$" inputMode="numeric" value={reais(budget)} placeholder="25000" hint="Mostra o ritmo do gasto no mês." onChange={(v) => setBudget(toCents(v))} />
+                <TextField label={`${objectiveCostGoalTitle(t.profile)} (opcional)`} prefix="R$" inputMode="numeric" value={reais(goal)} placeholder="50" hint="Vira a linha do alvo nos gráficos." onChange={(v) => setGoal(toCents(v))} />
               </div>
               <p className="text-[13px] text-fg-2">
                 {t.name} · {pages.length} {pages.length === 1 ? "página" : "páginas"} ·{" "}
-                {accountIds.length ? `${accountIds.length} ${accountIds.length === 1 ? "conta" : "contas"}` : "dados de exemplo"}. Metas, verba e margem você ajusta depois, em Editar.
+                {accountIds.length ? `${accountIds.length} ${accountIds.length === 1 ? "conta" : "contas"}` : "dados de exemplo"}. As outras metas e a margem você ajusta depois, em Editar.
               </p>
               {error && <p className="rounded-control bg-error/10 px-3 py-2 text-[13px] text-error">{error}</p>}
             </div>

@@ -1,9 +1,11 @@
 // Meta em texto livre, em português: "quero atingir um CPM de 6,50 na primeira semana",
 // "CPL abaixo de 20 reais esse mês", "500 leads em dezembro". Sem IA: regras fixas,
 // sempre a mesma resposta para o mesmo texto. A tela mostra a leitura para a pessoa
-// confirmar antes de salvar.
+// confirmar antes de salvar. Várias metas num texto só ("custo por venda abaixo de 50
+// reais e verba de 25 mil em dezembro"): parseGoalsText lê cada parte, põe a verba na
+// Verba mensal e diz o que ficou de fora.
 
-import { metric, type MetricId } from "@/features/metrics/definitions";
+import { metric, type MetricId, type Profile } from "@/features/metrics/definitions";
 import type { GoalDirection, GoalPeriod, MetricGoal } from "./goals";
 
 export type GoalParse = { ok: true; goal: MetricGoal; /** Partes que a leitura supôs (sem período, sentido padrão...). */ assumed: string[] } | { ok: false; error: string };
@@ -72,6 +74,7 @@ const SYNONYMS: [string, MetricId][] = [
   ["gasto", "spend"],
   ["gastar", "spend"],
   ["verba", "spend"],
+  ["orcamento", "spend"],
   ["impressoes", "impressions"],
   ["cliques", "clicks"],
   ["sessoes", "sessions"],
@@ -273,4 +276,91 @@ export function parseGoalText(text: string, today: string): GoalParse {
   }
 
   return { ok: true, goal: { metric: metricId, value, direction, period: period?.value ?? { kind: "month" }, text: raw.slice(0, 200) }, assumed };
+}
+
+// ---- várias metas num texto ------------------------------------------------------------
+
+export type GoalsRead =
+  | {
+      ok: true;
+      goals: MetricGoal[];
+      /** "verba de 25 mil": vai para a Verba mensal (centavos), não para as metas por métrica. */
+      budget?: number;
+      assumed: string[];
+      /** Partes do texto que não deu para ler, com o motivo. */
+      skipped: string[];
+    }
+  | { ok: false; error: string };
+
+// "e", vírgula com espaço (6,50 fica inteiro), ponto e vírgula, "além de"
+const SEPARATOR = /(\s*;\s*|,\s+|\s+e\s+|\s+al[eé]m de\s+)/i;
+
+const hasMetric = (s: string) => SYNONYMS.some(([syn]) => word(syn).test(normalize(s)));
+
+/**
+ * As partes do texto, uma meta em cada. Pedaço sem métrica mas com número ou período
+ * ("entre 20 e 30", "esse mês") volta para a parte de antes; o que não tem nada disso
+ * ("e manter o cliente feliz") fica de fora, para a tela avisar.
+ */
+export function goalParts(text: string, today: string): { parts: string[]; unread: string[] } {
+  const bits = text.trim().split(SEPARATOR);
+  const parts: string[] = [];
+  const unread: string[] = [];
+  let lead = "";
+  for (let i = 0; i < bits.length; i += 2) {
+    const seg = bits[i] ?? "";
+    const sep = bits[i - 1] ?? "";
+    if (!seg.trim()) continue;
+    const t = normalize(seg);
+    if (hasMetric(seg)) {
+      parts.push(lead + seg);
+      lead = "";
+    } else if (!findNumber(t) && !findPeriod(t, today)) {
+      // "quero", "a meta é" no começo seguem junto; no meio do texto é uma parte que não deu para ler
+      if (parts.length || i + 1 >= bits.length) unread.push(seg.trim());
+      else lead += seg + (bits[i + 1] ?? " ");
+    } else if (parts.length) parts[parts.length - 1] += sep + seg;
+    else lead += seg + (bits[i + 1] ?? " ");
+  }
+  if (lead.trim()) parts.push(lead.trim());
+  return { parts: parts.map((s) => s.trim()).filter(Boolean), unread };
+}
+
+/** O período cobre um mês inteiro do calendário (ou "este mês")? Diz qual, se não for o atual. */
+function monthOf(p: GoalPeriod, today: string): { whole: boolean; other?: string } {
+  if (p.kind === "month") return { whole: true };
+  if (p.kind !== "custom") return { whole: false };
+  const [y, m] = parts(p.from);
+  if (p.from !== iso(y, m, 1) || p.to !== iso(y, m, lastDay(y, m))) return { whole: false };
+  return { whole: true, other: p.from.slice(0, 7) === today.slice(0, 7) ? undefined : MONTHS[m - 1] };
+}
+
+/** Lê uma ou mais metas do texto; a verba ("verba", "orçamento") vira a Verba mensal. */
+export function parseGoalsText(text: string, today: string, profile: Profile = "ecommerce"): GoalsRead {
+  const { parts: segs, unread } = goalParts(text, today);
+  if (!segs.length) return parseGoalText(text, today) as { ok: false; error: string };
+  const goals: MetricGoal[] = [];
+  const assumed: string[] = [];
+  const skipped: string[] = unread.map((u) => `“${u}”: não entendi esta parte.`);
+  const many = segs.length > 1;
+  let budget: number | undefined;
+  let firstError = "";
+  for (const seg of segs) {
+    const r = parseGoalText(seg, today);
+    if (!r.ok) {
+      firstError ||= r.error;
+      skipped.push(`“${seg}”: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}`);
+      continue;
+    }
+    const month = monthOf(r.goal.period, today);
+    if (r.goal.metric === "spend" && /(^|[^a-z])(verba|orcamento)([^a-z]|$)/.test(normalize(seg)) && month.whole && r.goal.direction === "max") {
+      budget = r.goal.value;
+      if (month.other) assumed.push(`A Verba mensal vale para todo mês: o “${month.other}” do texto não fica guardado.`);
+      continue;
+    }
+    goals.push({ ...r.goal, text: many ? seg.slice(0, 200) : r.goal.text });
+    for (const a of r.assumed) assumed.push(many ? `${metric(r.goal.metric, profile).label} · ${a}` : a);
+  }
+  if (!goals.length && budget == null) return { ok: false, error: firstError };
+  return { ok: true, goals, ...(budget != null ? { budget } : {}), assumed, skipped };
 }

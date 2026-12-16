@@ -168,7 +168,7 @@ type StatBlockProps = {
   v: string;
   delta?: Delta;
   /** Texto curto ao lado da variação ("alvo R$ 60"). */
-  note?: string;
+  note?: ReactNode;
   /** Série do período (minilinha). */
   values?: number[];
   /** Em vez da minilinha: poucas barras (etapas de um funil, por exemplo). */

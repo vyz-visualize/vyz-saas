@@ -5,6 +5,9 @@
 // e pega as contas dos logins que a organização já tem; sem login, conecta um e volta para cá)
 // e os logins que alimentam o workspace. Só admin mexe; member pede sincronização.
 
+import { describeAlert, SEVERITY_LABEL } from "@/features/tracking/describe";
+import { TrackingChip } from "@/features/tracking/TrackingChip";
+import type { TrackingStatus } from "@/features/tracking/types";
 import { AlertTriangle, ArrowRight, ArrowUpRight, ChevronLeft, FolderInput, MoreHorizontal, Plug, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
@@ -265,7 +268,7 @@ function AddAccounts({ data, projectId, projectName, onDone }: { data: ProjectAc
   );
 }
 
-export function WorkspaceAccounts({ data, projectId, projectName }: { data: ProjectAccountsData; projectId: string; projectName: string }) {
+export function WorkspaceAccounts({ data, projectId, projectName, tracking }: { data: ProjectAccountsData; projectId: string; projectName: string; tracking?: TrackingStatus | null }) {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [moving, setMoving] = useState<AdAccountDTO | null>(null);
@@ -306,7 +309,14 @@ export function WorkspaceAccounts({ data, projectId, projectName }: { data: Proj
       <PageHeader
         title="Contas"
         text={`${plural(enabled, "conta ligada", "contas ligadas")} em ${projectName}. Os dashboards deste workspace usam só estas contas (até ${plural(data.maxAccountsPerPlatform, "conta", "contas")} de cada plataforma; na Meta Ads, as da mesma BM contam como uma).`}
-        actions={addButton || undefined}
+        actions={
+          tracking || addButton ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {tracking && <TrackingChip status={tracking} canEdit={data.canSync || data.canManage} />}
+              {addButton}
+            </div>
+          ) : undefined
+        }
       />
 
       {groups.length === 0 ? (
@@ -351,6 +361,7 @@ export function WorkspaceAccounts({ data, projectId, projectName }: { data: Proj
                             {st.tone === "error" && <AlertTriangle size={12} aria-hidden className="shrink-0" />}
                             <span className="truncate">{[st.detail, login && `via ${login}`].filter(Boolean).join(" · ")}</span>
                           </span>
+                          <TrackingLine alerts={tracking?.alerts.filter((t) => t.accountId === a.id)} />
                         </span>
                         <Badge tone={st.tone} className="max-sm:hidden">
                           {working ? "…" : st.label}
@@ -519,5 +530,21 @@ export function WorkspaceAccounts({ data, projectId, projectName }: { data: Proj
       </Modal>
       {toast.node}
     </div>
+  );
+}
+
+/** Uma linha por conta com alerta de rastreamento: o mais grave e quantos são. */
+function TrackingLine({ alerts }: { alerts?: TrackingStatus["alerts"] }) {
+  if (!alerts?.length) return null;
+  const top = alerts[0];
+  const more = alerts.length - 1;
+  return (
+    <span className={`flex items-center gap-1 truncate text-[12.5px] ${top.severity === "high" ? "text-error-fg" : "text-fg-2"}`}>
+      <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${top.severity === "high" ? "bg-error" : "bg-warning"}`} />
+      <span className="truncate">
+        Rastreamento · {SEVERITY_LABEL[top.severity]}: {describeAlert(top).title}
+        {more > 0 && ` (+${more})`}
+      </span>
+    </span>
   );
 }

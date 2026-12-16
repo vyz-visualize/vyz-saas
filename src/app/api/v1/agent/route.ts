@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const ws = await bearerWorkspace(session, workspaceId);
     if (!ws) return apiError("workspace:not_found", "Organização não encontrada.", 404);
     const focus = dashboardId ? { dashboardId, search: search ?? "" } : undefined;
-    const ctx = await loadAgentContext(new Date(), focus, { session: ws, db: session.db });
+    const ctx = await loadAgentContext(new Date(), focus, { session: ws, db: session.db }, dashboardId);
     const answer = await createEngine().ask(question, ctx);
     return apiJson({ answer: forApp(answer) });
   } catch (err) {

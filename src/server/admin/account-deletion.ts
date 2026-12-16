@@ -63,6 +63,8 @@ export const SHELL_PURGE_ORDER = [
   "landing_waitlist_visits",
   "landing_pages",
   "sync_runs",
+  // rastreamento: a última verificação (os alertas saem em cascata com ad_accounts)
+  "tracking_checks",
   // MMM: eventos e resultados ficam pendurados no workspace (o resto do mmm sai com ad_accounts)
   "mmm.eventos",
   "mmm.outcomes_daily",
@@ -85,7 +87,7 @@ export const REMOVED_WITH_USER = ["workspace_members", "project_members", "produ
 /** Rótulo de cada tabela no relatório. Tabela nova sem rótulo aparece como "sem classificação". */
 export const CATEGORY: Record<string, string> = {
   connections: "Tokens e conexões", connection_secrets: "Tokens e conexões", oauth_states: "Tokens e conexões",
-  ad_accounts: "Métricas e contas de anúncio", ad_campaigns: "Métricas e contas de anúncio", ads: "Métricas e contas de anúncio", ad_products: "Métricas e contas de anúncio", sync_runs: "Métricas e contas de anúncio", insights_account_daily: "Métricas e contas de anúncio", insights_ad_daily: "Métricas e contas de anúncio", insights_breakdown_daily: "Métricas e contas de anúncio", insights_campaign_daily: "Métricas e contas de anúncio", insights_product_daily: "Métricas e contas de anúncio", insights_search_term_daily: "Métricas e contas de anúncio", organic_daily: "Métricas e contas de anúncio", organic_posts: "Métricas e contas de anúncio", analytics_daily: "Métricas e contas de anúncio", crm_daily: "Métricas e contas de anúncio",
+  ad_accounts: "Métricas e contas de anúncio", ad_campaigns: "Métricas e contas de anúncio", ads: "Métricas e contas de anúncio", ad_products: "Métricas e contas de anúncio", sync_runs: "Métricas e contas de anúncio", insights_account_daily: "Métricas e contas de anúncio", insights_ad_daily: "Métricas e contas de anúncio", insights_breakdown_daily: "Métricas e contas de anúncio", insights_campaign_daily: "Métricas e contas de anúncio", insights_product_daily: "Métricas e contas de anúncio", insights_search_term_daily: "Métricas e contas de anúncio", organic_daily: "Métricas e contas de anúncio", organic_posts: "Métricas e contas de anúncio", analytics_daily: "Métricas e contas de anúncio", crm_daily: "Métricas e contas de anúncio", tracking_alerts: "Métricas e contas de anúncio", tracking_checks: "Métricas e contas de anúncio",
   dashboards: "Dashboards", dashboard_pages: "Dashboards", dashboard_sources: "Dashboards", dashboard_launch_sheets: "Dashboards", dashboard_exports: "Dashboards", share_links: "Dashboards", share_visits: "Dashboards", scheduled_reports: "Dashboards", scheduled_report_recipients: "Dashboards", report_deliveries: "Dashboards",
   projects: "Workspaces",
   "mmm.raw_insights": "Base de MMM", "mmm.media_daily": "Base de MMM", "mmm.outcomes_daily": "Base de MMM", "mmm.eventos": "Base de MMM", "mmm.daily": "Base de MMM", "mmm.backfill_jobs": "Base de MMM",

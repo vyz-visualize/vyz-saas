@@ -4,6 +4,7 @@
 // números do gerador de amostra (mesmos para o mesmo nome + cliente). O PDF
 // imprime todas as páginas, uma por folha.
 
+import type { TrackingAlertDTO } from "@/features/tracking/types";
 import type { MmmReadinessData } from "@/features/mmm/readiness";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
@@ -62,6 +63,9 @@ type Props = {
   linkedPlatforms?: PlatformId[];
   /** Selo "atualizado em" / "Atualizando…" (só no painel, com dados reais). */
   syncStamp?: ReactNode;
+  trackingChip?: ReactNode;
+  trackingInPresent?: boolean;
+  trackingAlerts?: TrackingAlertDTO[];
   /** Horas desde a última sincronização (no servidor, na hora de abrir): o Pulso avisa quando atrasa. */
   syncHours?: number;
   /** O que falta para o MMM de cada cliente (dados reais com a aba de MMM). */
@@ -73,7 +77,7 @@ type Props = {
   coverData?: CoverData;
 };
 
-export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, creativesAccess, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, embedded, realData, sourceExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
+export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpend, assemble, creatives, creativesAccess, extraMetrics, initialPage, initialFilters, backHref, fullScreen, footnote, embedded, realData, sourceExtras, linkedPlatforms, syncStamp, trackingChip, trackingInPresent, trackingAlerts, syncHours, syncedAt, timeZone, mmmReadiness, sampleOnly = false, coverData }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -140,6 +144,9 @@ export function SampleDashboard({ dashboard, brand, canEdit, canArrange, hideSpe
       sourceExtras={sourceExtras}
       linkedPlatforms={linkedPlatforms}
       syncStamp={syncStamp}
+      trackingChip={trackingChip}
+      trackingInPresent={trackingInPresent}
+      trackingAlerts={trackingAlerts}
       syncHours={syncHours}
       mmmReadiness={mmmReadiness}
       syncedAt={syncedAt}

@@ -18,6 +18,7 @@ import { datasetFor, pageLayout, sampleDefaultKpis } from "@/features/dashboards
 import { GOOGLE_CATALOG, IMPORT_CATALOG, META_CATALOG, pageKpiIds, parseMetricPrefs, sampleCatalog, visibleIds } from "@/features/dashboards/metric-prefs";
 import type { MetricId } from "@/features/metrics/definitions";
 import { periodFromQuery } from "@/features/dashboards/model";
+import { objectiveCostGoal, parseMetricGoals } from "@/features/dashboards/goals";
 import { currentTotals, previousTotals, totals, type Totals } from "@/features/metrics/compute";
 import { ENTITLEMENTS, TIER_LABEL } from "@/features/pricing/entitlements";
 import { localDate } from "@/features/sync/dates";
@@ -30,6 +31,7 @@ import { unwrap } from "@/server/supabase/errors";
 import { createServerSupabase, type DB } from "@/server/supabase/server";
 import type { WorkspaceSession } from "@/features/workspace/session";
 import { landingPagesEnabledFor } from "@/lib/flags";
+import { agentTracking } from "@/server/tracking/queries";
 
 const PAGE_SIZE = 1000;
 
@@ -64,7 +66,8 @@ function engineTotals(t: ViewTotals): Totals {
 /** Sessão e cliente já resolvidos (o app manda o Bearer); sem isso, os cookies do site. */
 export type AgentDeps = { session: WorkspaceSession; db: DB };
 
-export async function loadAgentContext(now = new Date(), focus?: AgentFocus, deps?: AgentDeps): Promise<AgentContext> {
+/** `openDashboardId`: o dashboard aberto na tela (com ou sem filtro), escopo do rastreamento. */
+export async function loadAgentContext(now = new Date(), focus?: AgentFocus, deps?: AgentDeps, openDashboardId?: string | null): Promise<AgentContext> {
   const session = deps?.session ?? (await authorize("viewer", { access: false }));
   const ws = session.workspace.id;
   const tier = session.access.tier ?? "base";
@@ -74,7 +77,7 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
     unwrap(
       await supabase
         .from("dashboards")
-        .select("id, name, client_name, template_id, goal_cents, margin, monthly_budget_cents, period, custom_days, metric_prefs, pages:dashboard_pages!dashboard_pages_workspace_id_dashboard_id_fkey(page_type_id, position)")
+        .select("id, name, client_name, template_id, goal_cents, margin, monthly_budget_cents, period, custom_days, metric_prefs, metric_goals, pages:dashboard_pages!dashboard_pages_workspace_id_dashboard_id_fkey(page_type_id, position)")
         .eq("workspace_id", ws)
         .order("updated_at", { ascending: false })
         .limit(50),
@@ -144,7 +147,7 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
     if (!t) return [];
     const pages = [...d.pages].sort((a, b) => a.position - b.position);
     const first = (pages[0]?.page_type_id ?? "visao-geral") as PageId;
-    const ds = datasetFor({ templateId: d.template_id, name: d.name, client: d.client_name, settings: { goal: d.goal_cents ?? 0, margin: d.margin ?? 0, budget: d.monthly_budget_cents ?? 0 } }, days);
+    const ds = datasetFor({ templateId: d.template_id, name: d.name, client: d.client_name, settings: { goal: objectiveCostGoal(d.goal_cents ?? 0, parseMetricGoals(d.metric_goals), t.profile), margin: d.margin ?? 0, budget: d.monthly_budget_cents ?? 0 } }, days);
     return [{ dashboardId: d.id, dashboardName: d.name, client, profile: t.profile, cur: currentTotals(ds), prev: previousTotals(ds), kpis: visibleSampleKpis(t, pages.map((p) => p.page_type_id as PageId), first, d.metric_prefs) }];
   });
 
@@ -169,7 +172,7 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
     } else if (hasFilters(filters)) {
       const t = dashboardTemplate(open.template_id);
       if (t) {
-        const ds = datasetFor({ templateId: open.template_id, name: open.name, client: open.client_name, settings: { goal: open.goal_cents ?? 0, margin: open.margin ?? 0, budget: open.monthly_budget_cents ?? 0 } }, days);
+        const ds = datasetFor({ templateId: open.template_id, name: open.name, client: open.client_name, settings: { goal: objectiveCostGoal(open.goal_cents ?? 0, parseMetricGoals(open.metric_goals), t.profile), margin: open.margin ?? 0, budget: open.monthly_budget_cents ?? 0 } }, days);
         const cut = sampleFocus(t, ds, { period, customDays, range }, filters);
         const when = filters.days ? `nos dias ${rangeLabel(filters.days)}` : openPeriod;
         scoped = { client: { ...openClient, cur: currentTotals(cut.ds), prev: previousTotals(cut.ds) }, focus: { label: filterSummary(filters, cut.labels), period: when } };
@@ -177,8 +180,12 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
     }
   }
 
+  // alertas de rastreamento no escopo do selo (dashboard aberto ou workspace atual), com o RLS de quem pergunta
+  const tracking = await agentTracking(ws, { db: supabase, dashboardId: openDashboardId ?? focus?.dashboardId, projectId: session.currentProjectId });
+
   return {
     now,
+    tracking,
     focus: scoped?.focus,
     tier,
     tierLabel: TIER_LABEL[tier],

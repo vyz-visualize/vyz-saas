@@ -24,6 +24,7 @@ import { createDashboard, updateDashboard } from "@/server/dashboards/actions";
 import { breakEvenRoas, draftBaseFrom, fieldsFromDraft, type DraftBase } from "./draft-fields";
 import { allowedPages, defaultPages, pageOptions, type DashboardDetail, type SourceOption } from "./model";
 import { SettingsFields } from "./SettingsFields";
+import { objectiveCostGoalTitle } from "./goals";
 import type { DashboardFields } from "./schema";
 import { ModelPicker } from "./ModelPicker";
 
@@ -136,7 +137,8 @@ export function NewDashboardFlow({ dashboard, sources, tier, pagesTier, whiteLab
   // modelo novo: só as páginas das plataformas com conta marcada (e as que o dashboard já tem)
   const fitting = t?.composed ? new Set<string>([...composePages([...new Set(sources.filter((s) => draft.accountIds.includes(s.id)).map((s) => s.platformId))]), ...draft.pages]) : null;
   const options = t ? pageOptions(t, pagesTier).filter((o) => !fitting || fitting.has(o.id)) : [];
-  const isLeadProfile = t && ["leads", "imob", "saude", "educacao", "infoproduto"].includes(t.profile);
+  // a meta de custo pelo nome do objetivo: "Meta de custo por venda", "Meta de custo por lead"...
+  const costGoalLabel = t ? objectiveCostGoalTitle(t.profile) : "Meta de custo";
   // dashboards de exemplo não usam contas: o passo 2 fica de fora
   const skip = t && !pickAccounts ? [2] : [];
   const go = (s: number) => setStep(skip.includes(s) ? (s > step ? s + 1 : s - 1) : s);
@@ -304,7 +306,7 @@ export function NewDashboardFlow({ dashboard, sources, tier, pagesTier, whiteLab
         <div className="space-y-4">
           <Section title="Metas e ajustes">
             <div className="grid gap-4 sm:grid-cols-2">
-              <SettingsFields draft={draft} save={save} placeholderName={t.name} errors={error?.fields} goalLabel={isLeadProfile ? "Meta de CPL" : "Meta de CPA"} />
+              <SettingsFields draft={draft} save={save} placeholderName={t.name} errors={error?.fields} goalLabel={costGoalLabel} />
             </div>
           </Section>
 
@@ -342,7 +344,7 @@ export function NewDashboardFlow({ dashboard, sources, tier, pagesTier, whiteLab
               value={pickAccounts ? platformSources.filter((s) => draft.accountIds.includes(s.id)).map((s) => s.name).join(", ") || (live ? "nenhuma" : "dados de exemplo") : "dados de exemplo"}
             />
             <Info label="Páginas" value={draft.pages.map((p) => PAGES[p].name).join(", ") || "nenhuma"} />
-            <Info label={isLeadProfile ? "Meta de CPL" : "Meta de CPA"} value={draft.goal ? brl(draft.goal, { decimals: false }) : "automática"} />
+            <Info label={costGoalLabel} value={draft.goal ? brl(draft.goal, { decimals: false }) : "automática"} />
             <Info label="Margem e equilíbrio" value={draft.margin ? `${Math.round(draft.margin * 100)}% · ROAS ${breakEvenRoas(draft.margin)}` : "sem margem · ROAS 1"} />
             <Info label="Verba mensal" value={draft.budget ? brl(draft.budget, { decimals: false }) : "automática"} />
             <Info label="Período e atribuição" value={`${PERIODS.find((p) => p.value === draft.period)?.label} · ${ATTRIBUTIONS.find((a) => a.value === draft.attribution)?.label}`} />

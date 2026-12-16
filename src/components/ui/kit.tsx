@@ -95,6 +95,8 @@ export function Modal({
       onCancel={(e) => ref.current?.querySelector("[data-radix-popper-content-wrapper]") && e.preventDefault()}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={title}
+      // aberto por cima de um painel Radix modal (o assistente VYZ), que desliga os cliques no body
+      style={{ pointerEvents: "auto" }}
       className={`modal m-auto max-h-[calc(100dvh-2rem)] overflow-hidden rounded-[calc(var(--r-card)+4px)] border border-line bg-bg p-0 text-fg shadow-pop backdrop:bg-black/50 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[calc(100dvh-1.5rem)] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${size}`}
     >
       {open && (

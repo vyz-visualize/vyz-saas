@@ -1,20 +1,32 @@
 "use client";
 
-// Aba Metas do editor: a meta de CPA de sempre (linha tracejada) e uma meta para
-// qualquer KPI do dashboard, escrita em texto livre ou nos campos. O texto passa
-// pelo leitor (goal-parser) e a leitura aparece para a pessoa confirmar.
+// Aba Metas do editor: no topo, o que o gestor procura primeiro (a meta de custo do
+// objetivo, que vira a linha nos gráficos, a verba do mês e a margem); depois uma meta
+// para qualquer KPI, escrita em texto livre ou nos campos. O texto passa pelo leitor
+// (goal-parser), que separa as partes ("custo por venda abaixo de 50 e verba de 25 mil"),
+// e a leitura aparece para a pessoa confirmar, com o que ficou de fora.
 
 import { Plus, Sparkles, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { metric, type MetricId, type Profile } from "@/features/metrics/definitions";
 import { DEFAULT_TIME_ZONE, localDate } from "@/features/sync/dates";
-import { parseGoalText, type GoalParse } from "../goal-parser";
-import { describeGoal, GOAL_METRICS, MAX_GOALS, withGoal, type GoalPeriod, type MetricGoal } from "../goals";
+import { brl } from "@/lib/format";
+import { breakEvenRoas, reais, toCents } from "../draft-fields";
+import { parseGoalsText, type GoalsRead } from "../goal-parser";
+import { describeGoal, GOAL_METRICS, MAX_GOALS, objectiveCostGoalTitle, objectiveCostLabel, withGoal, type GoalPeriod, type MetricGoal } from "../goals";
 
-const EXAMPLES = ["CPL abaixo de 20 reais esse mês", "quero atingir um CPM de 6,50 na primeira semana", "500 leads em dezembro"];
+/** Campos que um link pode abrir direto (?aba=metas&campo=verba). */
+export type GoalField = "meta" | "verba" | "margem";
+
+/** Exemplos com o nome do objetivo: "custo por venda" num dashboard de vendas, "custo por lead" no de leads. */
+function examplesFor(profile: Profile): string[] {
+  const cost = objectiveCostLabel(profile);
+  const lower = /^[A-Z]{2}/.test(cost) ? cost : cost.charAt(0).toLowerCase() + cost.slice(1);
+  return [`${lower} abaixo de 50 reais e verba de 25 mil este mês`, "quero atingir um CPM de 6,50 na primeira semana", `500 ${metric("conversions", profile).label.toLowerCase()} em dezembro`];
+}
 
 const isMoney = (id: MetricId) => ["brl", "brlCompact"].includes(metric(id, "ecommerce").format);
 const isRate = (id: MetricId) => metric(id, "ecommerce").format === "pct";
@@ -42,15 +54,30 @@ type Props = {
   /** KPIs que aparecem nos cards do dashboard. */
   kpis: MetricId[];
   profile: Profile;
-  /** Meta de CPA de sempre (centavos). */
-  cpaGoal: number;
-  onCpaGoal: (cents: number) => void;
-  cpaLabel: string;
+  /** Meta de custo do objetivo (centavos): a linha nos gráficos, o card e o texto. */
+  costGoal: number;
+  onCostGoal: (cents: number) => void;
+  /** Verba do mês (centavos) e margem (fração): o pacing e o ROAS de equilíbrio. */
+  budget: number;
+  onBudget: (cents: number) => void;
+  margin: number | null;
+  onMargin: (m: number | null) => void;
+  /** Campo para abrir já com o cursor (link "Defina a verba do mês" no dashboard). */
+  focus?: GoalField;
 };
 
-export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, cpaLabel }: Props) {
+export function GoalsPanel({ goals, onGoals, kpis, profile, costGoal, onCostGoal, budget, onBudget, margin, onMargin, focus }: Props) {
   const [text, setText] = useState("");
-  const [read, setRead] = useState<GoalParse | null>(null);
+  const [read, setRead] = useState<GoalsRead | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  // veio de um link do dashboard: rola até o campo e põe o cursor nele
+  useEffect(() => {
+    if (!focus) return;
+    const input = top.current?.querySelector<HTMLInputElement>(`[data-campo="${focus}"] input`);
+    input?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }, [focus]);
+  const examples = examplesFor(profile);
   const today = useMemo(() => localDate(new Date(), DEFAULT_TIME_ZONE), []);
   const label = (id: MetricId) => metric(id, profile).label;
   const options = (current?: MetricId): SelectOption[] => {
@@ -62,10 +89,13 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
   const update = (i: number, patch: Partial<MetricGoal>) => onGoals(goals.map((g, j) => (j === i ? { ...g, ...patch, text: undefined } : g)));
 
   function interpret() {
-    setRead(parseGoalText(text, today));
+    setRead(parseGoalsText(text, today, profile));
   }
-  function confirm(goal: MetricGoal) {
-    onGoals(withGoal(goals, goal));
+  function confirm(r: Extract<GoalsRead, { ok: true }>) {
+    let next = goals;
+    for (const g of r.goals) next = withGoal(next, g);
+    if (r.goals.length) onGoals(next.slice(0, MAX_GOALS));
+    if (r.budget != null) onBudget(r.budget);
     setRead(null);
     setText("");
   }
@@ -77,8 +107,41 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
   }
 
   return (
-    <div className="space-y-5">
-      <section className="space-y-2">
+    <div className="space-y-5" ref={top}>
+      <section className="space-y-3" aria-label="Meta, verba e margem">
+        <div data-campo="meta">
+          <TextField
+            label={objectiveCostGoalTitle(profile)}
+            prefix="R$"
+            inputMode="numeric"
+            value={reais(costGoal)}
+            placeholder="50"
+            hint="Vira a linha do alvo nos gráficos de custo, o card e o texto da página Metas. É a mesma meta da lista abaixo."
+            onChange={(v) => onCostGoal(toCents(v))}
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div data-campo="verba">
+            <TextField label="Verba mensal" prefix="R$" inputMode="numeric" value={reais(budget)} placeholder="25000" hint="Usada no pacing e na projeção do mês." onChange={(v) => onBudget(toCents(v))} />
+          </div>
+          <div data-campo="margem">
+            <TextField
+              label="Margem"
+              suffix="%"
+              inputMode="numeric"
+              value={margin ? String(Math.round(margin * 100)) : ""}
+              placeholder="sem margem"
+              hint={margin ? `ROAS de equilíbrio = 1 ÷ margem = ${breakEvenRoas(margin)}` : "Sem margem, o equilíbrio é ROAS 1."}
+              onChange={(v) => {
+                const n = Number(v.replace(/\D/g, ""));
+                onMargin(n > 0 ? Math.min(100, n) / 100 : null);
+              }}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-2 border-t border-line pt-4">
         <h3 className="text-[13px] font-semibold">Escreva a meta</h3>
         <p className="text-[12.5px] text-fg-2">Do jeito que você falaria. A gente mostra como entendeu antes de salvar.</p>
         <textarea
@@ -96,7 +159,7 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
           rows={2}
           maxLength={200}
           aria-label="Meta em texto livre"
-          placeholder="Ex.: CPL abaixo de 20 reais esse mês"
+          placeholder={`Ex.: ${examples[0]}`}
           className="w-full resize-none rounded-control border border-line bg-bg px-3 py-2 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +167,7 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
             <Sparkles size={14} aria-hidden /> Entender meta
           </button>
           {!text &&
-            EXAMPLES.map((ex) => (
+            examples.map((ex) => (
               <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-chip border border-line px-2 py-0.5 text-[11.5px] text-fg-2 hover:border-accent hover:text-fg">
                 {ex}
               </button>
@@ -118,17 +181,45 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
         {read?.ok && (
           <div className="space-y-2 rounded-control border border-accent bg-accent-soft p-3 text-[13.5px]" aria-live="polite">
             <p className="text-[12px] text-fg-2">Entendi assim:</p>
-            <p className="font-semibold">{describeGoal(read.goal, profile)}</p>
+            <ul className="space-y-1">
+              {read.goals.map((g) => (
+                <li key={g.metric} className="font-semibold">
+                  {describeGoal(g, profile)}
+                </li>
+              ))}
+              {read.budget != null && <li className="font-semibold">Verba mensal: {brl(read.budget, { decimals: false })}</li>}
+            </ul>
             {read.assumed.map((a) => (
               <p key={a} className="text-[12px] text-fg-2">
                 {a}
               </p>
             ))}
-            {!kpis.includes(read.goal.metric) && <p className="text-[12px] text-fg-2">{label(read.goal.metric)} não está em nenhum card do dashboard: a meta fica salva e aparece quando o card entrar.</p>}
-            {goals.some((g) => g.metric === read.goal.metric) && <p className="text-[12px] text-fg-2">Substitui a meta atual de {label(read.goal.metric)}.</p>}
+            {read.goals
+              .filter((g) => !kpis.includes(g.metric))
+              .map((g) => (
+                <p key={`sem-card-${g.metric}`} className="text-[12px] text-fg-2">
+                  {label(g.metric)} não está em nenhum card do dashboard: a meta fica salva e aparece quando o card entrar.
+                </p>
+              ))}
+            {read.goals
+              .filter((g) => goals.some((x) => x.metric === g.metric))
+              .map((g) => (
+                <p key={`troca-${g.metric}`} className="text-[12px] text-fg-2">
+                  Substitui a meta atual de {label(g.metric)}.
+                </p>
+              ))}
+            {read.budget != null && budget > 0 && read.budget !== budget && <p className="text-[12px] text-fg-2">Substitui a verba de {brl(budget, { decimals: false })}.</p>}
+            {read.skipped.length > 0 && (
+              <div className="rounded-control border border-warning/50 bg-warning/10 px-2.5 py-2 text-[12.5px]" data-ficou-de-fora>
+                <p className="font-semibold">Ficou de fora:</p>
+                {read.skipped.map((sk) => (
+                  <p key={sk}>{sk}</p>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2 pt-1">
-              <button type="button" className={btn.small} onClick={() => confirm(read.goal)}>
-                Confirmar meta
+              <button type="button" className={btn.small} onClick={() => confirm(read)}>
+                {read.goals.length + (read.budget != null ? 1 : 0) > 1 ? "Confirmar metas" : "Confirmar meta"}
               </button>
               <button type="button" className={`${btn.ghost} h-9`} onClick={() => setRead(null)}>
                 Corrigir texto
@@ -183,17 +274,6 @@ export function GoalsPanel({ goals, onGoals, kpis, profile, cpaGoal, onCpaGoal, 
         )}
       </section>
 
-      <section className="space-y-2 border-t border-line pt-4">
-        <TextField
-          label={cpaLabel}
-          prefix="R$"
-          inputMode="numeric"
-          value={cpaGoal ? String(Math.round(cpaGoal / 100)) : ""}
-          placeholder="60"
-          hint="Vira a linha tracejada nos gráficos de custo e o alvo do pacing."
-          onChange={(v) => onCpaGoal(Math.round((Number(v.replace(/\./g, "").replace(",", ".")) || 0) * 100))}
-        />
-      </section>
     </div>
   );
 }

@@ -48,6 +48,7 @@ import { SkinCreatives } from "./CreativeViews";
 import { PulsoFunnel } from "./TabViews";
 import { ActionsPage, AttentionPanel, C, PlatformStatus, StatusTable, TiredStrip, TONE, useAttentionClosed } from "./PulsoParts";
 import { PAGE_PLATFORM } from "@/features/templates/dashboards/composed";
+import { TargetInvite } from "../TargetInvite";
 import {
   buckets,
   change,
@@ -124,6 +125,7 @@ export function PulsoSkin({
   screen,
   bar,
   syncHours,
+  trackingAlerts,
   pageCtx,
   cards,
 }: SkinProps) {
@@ -304,7 +306,7 @@ export function PulsoSkin({
                 nas outras ela empurraria os blocos para baixo toda vez (a aba Ações de hoje a mostra inteira) */}
             {!ownPage && (active === "visao-geral" || active === pages[0]) && (
               <div className="mt-4 rounded-[22px] border p-4 @[1000px]:hidden" style={{ borderColor: C.line, background: "#0d0a18" }}>
-                <AttentionPanel ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} closed={closed} />
+                <AttentionPanel ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} closed={closed} />
               </div>
             )}
 
@@ -328,7 +330,7 @@ export function PulsoSkin({
                   )}
                 </>
               ) : ownPage ? (
-                <ActionsPage ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} />
+                <ActionsPage ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} />
               ) : (
               <SkinGrid
                 skin="pulso"
@@ -424,7 +426,7 @@ export function PulsoSkin({
                           <div className="min-w-0 px-1 pb-5">
                             <p className="text-[10.5px] text-white/70">{label(ctx, "convRate")}</p>
                             <p className="text-[15px] leading-tight font-semibold whitespace-nowrap tnum @[420px]:text-[18px] @[520px]:text-[22px]">{value(ctx, "convRate")}</p>
-                            <p className="text-[11px] text-white/70">{ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}</p>
+                            <p className="text-[11px] text-white/70">{ctx.quiet ? "Sem alvo de custo" : <TargetInvite editId={ctx.editId} field="meta" className="font-medium text-white">{`${GOAL_INVITE} de custo`}</TargetInvite>}</p>
                           </div>
                         )}
                       </div>
@@ -469,7 +471,7 @@ export function PulsoSkin({
                         <div className="min-w-0">
                           <p className="text-[26px] leading-tight font-bold tnum">{value(ctx, cost)}</p>
                           <p className="text-[11px] text-white/85">
-                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : ctx.quiet ? "Sem alvo de custo" : `${GOAL_INVITE} de custo`}
+                            {withGoal ? `Alvo ${money(ctx, ctx.ds.goal)} · ${goalOk ? "dentro" : "acima"}` : ctx.quiet ? "Sem alvo de custo" : <TargetInvite editId={ctx.editId} field="meta" className="font-medium">{`${GOAL_INVITE} de custo`}</TargetInvite>}
                           </p>
                         </div>
                         {pages.includes("campanhas") && (
@@ -495,7 +497,7 @@ export function PulsoSkin({
                         </>
                       ) : (
                         <p className="m-auto text-center text-[12.5px]" style={{ color: C.fg2 }}>
-                          {ctx.hideSpend ? "Investimento oculto neste link." : withBudget && !budgetInView ? MONTH_OUT_OF_VIEW : ctx.quiet ? "Sem verba do mês definida." : `${BUDGET_INVITE} para ver se o mês vai estourar ou sobrar.`}
+                          {ctx.hideSpend ? "Investimento oculto neste link." : withBudget && !budgetInView ? MONTH_OUT_OF_VIEW : ctx.quiet ? "Sem verba do mês definida." : <><TargetInvite editId={ctx.editId} field="verba" className="font-medium">{BUDGET_INVITE}</TargetInvite> para ver se o mês vai estourar ou sobrar.</>}
                         </p>
                       )}
                     </Card>
@@ -567,7 +569,7 @@ export function PulsoSkin({
             className={`hidden min-w-0 @[1000px]:block @[1000px]:border-l ${closed ? "@[1000px]:p-0" : "@[1000px]:p-5"} ${screen ? "@[1000px]:overflow-y-auto @[1000px]:[contain:size] @[1000px]:[scrollbar-width:thin]" : ""}`}
             style={{ borderColor: C.line, background: "#0d0a18" }}
           >
-            <AttentionPanel ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} closed={closed} />
+            <AttentionPanel ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} closed={closed} />
           </aside>
         )}
       </div>

@@ -12,6 +12,51 @@ Os caminhos são relativos a `src/`. As linhas são as da `main` em `d1ab3d3`.
 - **O que não mudou:** a edição e tudo o que acontece depois de medir seguem como estavam.
 - **Se preferir outro caminho:** a mudança está concentrada no ramo `!wide && size == null && !editing`.
 
+## Aviso: selo "Rastreamento" no `DashboardBody` e no Pulso (branch `feat/alertas-rastreamento`)
+
+Alertas de erro no pixel e na coleta de eventos (`features/tracking/`). Nada do editor, do Vyz, do Astro, do tour nem do seletor de workspace mudou. Só acréscimos:
+
+- `features/dashboards/DashboardBody.tsx`: props novas `trackingChip`, `trackingInPresent` e `trackingAlerts`. O selo é desenhado ao lado do `syncStamp`, nos dois lugares em que ele já aparece, e some no modo Apresentar (`!presenting`), a não ser com a opção do dashboard ligada. `trackingAlerts` segue para o `SkinView` pelo mesmo caminho de `syncHours`.
+- `features/dashboards/SampleDashboard.tsx`: só repassa as três props.
+- `features/dashboards/skins/shared.tsx` (`SkinProps.trackingAlerts`), `skins/Pulso.tsx` (repassa `tracking` para `AttentionPanel` e `ActionsPage`) e `skins/PulsoParts.tsx`:
+  - `attentionOf(ctx, syncHours, tracking)` acrescenta os alertas de severidade alta, com `kind: "rastreamento"` e o ícone `Activity`;
+  - o desenho da lista e a coluna de status não mudaram.
+- **Se quiser outro lugar para o selo nos visuais:** basta mover o `{trackingChip}`. O componente é `features/tracking/TrackingChip.tsx`.
+
+## Aviso: assistente VYZ responde sobre rastreamento (mesma branch)
+
+Uma intenção nova no motor local. Não mexi nas outras intenções, na voz, no mascote nem no desenho do drawer. O que mudou:
+
+- `features/agent/engine/types.ts`:
+  - `AgentContext.tracking` (os alertas abertos no escopo do selo e o endereço do painel);
+  - `AgentAnswer.link` (botão de link no card; diferente de `action`, não navega sozinho).
+- `features/agent/engine/local.ts`:
+  - `isTrackingQuestion` reconhece pixel, evento, coleta, rastreamento, API de Conversões, CAPI, "vendas sumiram" e "conversão não aparece";
+  - `tracking(ctx)` cobre os três estados: nunca verificado, tudo certo e com alertas (até 3, os mais graves primeiro);
+  - `respond` virou `isTrackingQuestion ? tracking : route` (o corpo antigo, sem mudança, agora em `route`);
+  - com alerta aberto, duas perguntas de `TRACKING_SUGGESTIONS` entram nas sugestões das outras respostas;
+  - o texto do "Ainda não sei responder" agora cita os alertas de rastreamento.
+- `features/agent/AnswerCard.tsx`: desenha `link` (ícone `ArrowUpRight`) abaixo do "Mostrar no painel". O card aparece também quando só há `link`.
+- `features/agent/AgentProvider.tsx`: `getAgentContext(dashboardFocus(), openDashboardId())`. O dashboard aberto vai sempre, com ou sem filtro, para o escopo do rastreamento. O recorte por filtro continua igual.
+- `server/agent/context.ts` e `server/agent/actions.ts`:
+  - `loadAgentContext` ganhou o 4º parâmetro `openDashboardId`;
+  - o contexto lê `agentTracking` (`server/tracking/queries.ts`) com o cliente de quem pergunta: o dashboard aberto ou, fora dele, as contas Meta do workspace atual.
+- `app/api/v1/agent/route.ts`: passa o `dashboardId` do app como escopo do rastreamento. O app não recebe o `link`.
+- Testes em `features/agent/engine/tracking.test.ts` (arquivo novo; `local.test.ts` não mudou).
+- **Ficou de fora:** as sugestões iniciais do drawer vazio (`SUGGESTIONS` em `AgentDrawer.tsx`) continuam fixas, porque o drawer ainda não tem o contexto antes da primeira pergunta. Para mostrar as de rastreamento ali quando houver alerta, o drawer precisaria buscar o contexto ao abrir.
+
+## Aviso: Esc, metas e convites (mesma branch, 16/12/2026)
+
+Achados do teste de gestor. Toquei no mínimo perto do seu código:
+
+- **Esc com o assistente aberto** (`features/agent/AgentDrawer.tsx`):
+  - `onEscapeKeyDown={escapeToModal}`: com um `<dialog>` nativo aberto por cima (painel de Rastreamento, qualquer `Modal` do kit), o Esc fecha só esse modal e o assistente fica. Com um popover do Radix aberto dentro do modal, o Esc fecha só o popover;
+  - `onInteractOutside`: clicar no modal da frente não fecha o assistente;
+  - `components/ui/kit.tsx` (`Modal`): `pointer-events: auto` no `<dialog>`, porque o Radix modal põe `pointer-events: none` no `body` e os cliques no modal por cima paravam de funcionar.
+- **Meta de custo no contexto do assistente** (`server/agent/context.ts`): o `select` lê também `metric_goals`, e os números de amostra usam `objectiveCostGoal` (a meta "máximo" de custo de "Metas por métrica" vale; sem ela, o `goal_cents`). As respostas não mudaram.
+- **Convites "Defina a verba do mês", "Defina o alvo" e "defina a margem"** viraram link para `/painel/dashboards/<id>/editar?aba=metas&campo=verba|meta|margem` (componente `features/dashboards/TargetInvite.tsx`; o contexto dos widgets ganhou `editId`, só com permissão de editar e fora do Apresentar). No modo edição nada mudou. O `Invite` de `widgets/Widgets.tsx` (o do Padrão VYZ) é o mesmo componente, e o Astro não tem convites.
+- **Escolha do visual** (`features/dashboards/VisualBlurb.tsx`): cada visual mostra "Gráficos livres" (Vyz) ou "Cards por plataforma" (os com moldura, por `isFramedSkin`). O texto aparece também no primeiro acesso (`onboarding/LayoutCard.tsx`), que usa o mesmo `VisualBlurb`. Se o Vyz deixar de montar páginas livres, ou se um visual com moldura passar a aceitar gráficos livres, é só mudar `visualEditing`.
+
 ## Aviso: período do dashboard no `DashboardBody`
 
 Para corrigir o período personalizado (o calendário mandava só "N dias" e a consulta usava "hoje − N dias"), mexi em `features/dashboards/DashboardBody.tsx` só no trecho do período, nada do modo edição:

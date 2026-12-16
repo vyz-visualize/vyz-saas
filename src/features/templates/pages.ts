@@ -1,7 +1,7 @@
 // Biblioteca de páginas do dashboard. Cada página monta a lista de widgets a
 // partir do perfil do negócio e das fontes conectadas.
 
-import type { Profile } from "@/features/metrics/definitions";
+import { metric, type Profile } from "@/features/metrics/definitions";
 import { CUSTOM_PAGE_IDS, CUSTOM_PAGE_NAME, CUSTOM_PAGES_TIER } from "./custom-pages";
 import type { BuildContext, PageDef, PageId, PageLayout } from "./types";
 
@@ -115,12 +115,12 @@ export const PAGES: Record<PageId, PageDef> = {
     name: "Por plataforma",
     tier: "base",
     description: "Meta, Google Ads e GA4 lado a lado, com o que cada uma atribui.",
-    build: () => ({
+    build: ({ profile }) => ({
       kpis: [{ metric: "spend", sub: "delta" }, { metric: "ctr", sub: "delta" }, { metric: "cpc", sub: "delta" }, { metric: "conversions", sub: "split" }],
       widgets: [
         { type: "platforms", span: 4, title: "Cada plataforma" },
         { type: "split", span: 2, title: "Atribuído pelas plataformas × confirmado" },
-        { type: "bars", source: "platforms", metric: "cpa", span: 2, title: "Custo por conversão atribuída" },
+        { type: "bars", source: "platforms", metric: "cpa", span: 2, title: `${metric("cpa", profile).label} atribuído` },
       ],
     }),
   },
@@ -134,7 +134,7 @@ export const PAGES: Record<PageId, PageDef> = {
       widgets: [
         profile === "ecommerce" || profile === "marketplace" || profile === "executivo" || profile === "infoproduto"
           ? { type: "bars", source: "campaigns", metric: "roas", reference: "breakEven", span: 4, title: "ROAS por campanha · linha de equilíbrio" }
-          : { type: "bars", source: "campaigns", metric: "cpa", reference: "goal", span: 4, title: "Custo por conversão, por campanha · alvo" },
+          : { type: "bars", source: "campaigns", metric: "cpa", reference: "goal", span: 4, title: `${metric("cpa", profile).label}, por campanha · alvo` },
         { type: "table", source: "campaigns", span: 4, title: "Todas as campanhas" },
       ],
     }),
@@ -282,11 +282,11 @@ export const PAGES: Record<PageId, PageDef> = {
     name: "Metas e progresso",
     tier: "pro",
     description: "Barras de progresso, pacing de verba e projeção do mês.",
-    build: () => ({
+    build: ({ profile }) => ({
       kpis: [{ metric: "spend", sub: "budget", highlight: true }, { metric: "conversions", sub: "delta" }, { metric: "cpa", sub: "goal" }, { metric: "roas", sub: "breakEven" }],
       widgets: [
         { type: "goals", span: 2, title: "Metas do mês" },
-        { type: "line", metric: "cpa", goal: true, span: 2, title: "Custo por conversão × alvo" },
+        { type: "line", metric: "cpa", goal: true, span: 2, title: `${metric("cpa", profile).label} × alvo` },
       ],
     }),
   },
@@ -352,10 +352,10 @@ export const PAGES: Record<PageId, PageDef> = {
     tier: "avancado",
     templateOnly: true,
     description: "Custo e retorno de cada canal, na mesma régua.",
-    build: () => ({
+    build: ({ profile }) => ({
       kpis: [{ metric: "spend", sub: "delta" }, { metric: "conversions", sub: "split" }, { metric: "cpa", sub: "delta" }, { metric: "roas", sub: "breakEven", highlight: true }],
       widgets: [
-        { type: "bars", source: "platforms", metric: "cpa", span: 2, title: "Custo por conversão atribuída, por canal" },
+        { type: "bars", source: "platforms", metric: "cpa", span: 2, title: `${metric("cpa", profile).label} atribuído, por canal` },
         { type: "split", span: 2, title: "Atribuído × confirmado" },
         { type: "platforms", span: 4, title: "Cada canal" },
       ],

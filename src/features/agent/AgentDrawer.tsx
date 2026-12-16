@@ -129,6 +129,21 @@ function Composer() {
   );
 }
 
+/** O modal (<dialog> nativo, do Modal do kit) aberto por cima do assistente, se houver. */
+const modalOnTop = () => (typeof document === "undefined" ? null : ([...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1) ?? null));
+
+/**
+ * Esc com um modal por cima: fecha o modal da frente, não o assistente. O Radix ouve o Esc antes
+ * do navegador; impedir o padrão segura o assistente, mas também o fechamento nativo do <dialog>,
+ * que então é feito aqui (com um menu aberto dentro do modal, o Esc é do menu).
+ */
+function escapeToModal(e: KeyboardEvent) {
+  const top = modalOnTop();
+  if (!top) return;
+  e.preventDefault();
+  if (!top.querySelector("[data-radix-popper-content-wrapper]")) top.close();
+}
+
 export function AgentDrawer() {
   const { open, setOpen, messages, clear, mascot, engineLabel, voiceAllowed, speakerOn, setSpeakerOn } = useAgent();
   const end = useRef<HTMLDivElement>(null);
@@ -146,6 +161,10 @@ export function AgentDrawer() {
             e.preventDefault();
             document.getElementById("vyz-input")?.focus();
           }}
+          // um modal aberto por cima (o <dialog> nativo do Modal, ex.: o painel de Rastreamento):
+          // o Esc e os cliques nele são dele; o assistente continua aberto atrás
+          onEscapeKeyDown={escapeToModal}
+          onInteractOutside={(e) => modalOnTop() && e.preventDefault()}
           className="vyz-drawer fixed inset-0 z-[110] flex flex-col bg-card text-fg outline-none sm:inset-y-3 sm:right-3 sm:left-auto sm:w-[420px] sm:rounded-[20px] sm:border sm:border-line"
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">

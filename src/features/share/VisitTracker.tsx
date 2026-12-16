@@ -1,7 +1,8 @@
 "use client";
 
-// Conta a visita ao link público (/r/<token>) para a aba Acessos do workspace: um sinal ao abrir,
-// ao trocar de tela, a cada 30 s com a aba visível e ao sair (sendBeacon, que sobrevive ao fechar
+// Conta a visita ao link público (/r/<token>) para a aba Acessos do workspace: um sinal quando o
+// dashboard aparece na tela (ele avisa a primeira tela por useWatchPage; página que quebra ou erro
+// não conta), ao trocar de tela, a cada 30 s com a aba visível e ao sair (sendBeacon, que sobrevive ao fechar
 // a aba). O tempo só corre com a aba visível. Uma visita por aba: recarregar ou voltar em até
 // 30 min continua a mesma; depois disso, é outra. Sem cookie: o id fica no sessionStorage.
 
@@ -71,20 +72,21 @@ export function VisitTracker({ token, children }: { token: string; children: Rea
       const st = s.current;
       if (st.page === page) return;
       st.page = page;
-      // a primeira tela chega antes de a visita começar (efeito do filho roda primeiro)
+      // a primeira tela é o sinal de que o dashboard renderizou: só aí a visita começa
       if (st.visit) flush();
+      else start();
     },
-    [flush],
+    [flush, start],
   );
 
   useEffect(() => {
-    start();
     const beat = window.setInterval(() => {
       if (document.visibilityState === "visible") flush();
     }, BEAT_MS);
     const onVisibility = () => {
       const st = s.current;
       if (document.visibilityState === "hidden") return flush();
+      if (!st.visit) return;
       // voltou depois de muito tempo: é outra visita
       if (Date.now() - st.lastAt > IDLE_MS) return start();
       st.since = Date.now();
