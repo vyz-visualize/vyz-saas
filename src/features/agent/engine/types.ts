@@ -5,6 +5,7 @@ import type { Totals } from "@/features/metrics/compute";
 import type { Entitlements, Tier } from "@/features/pricing/entitlements";
 import type { MetricId } from "@/features/metrics/definitions";
 import type { Profile } from "@/features/metrics/definitions";
+import type { TrackingStatus } from "@/features/tracking/types";
 
 /** Um dashboard da conta, com os totais do mês até hoje e do período anterior de mesmo tamanho. */
 export type ClientData = {
@@ -29,6 +30,11 @@ export type AgentContext = {
   /** Pergunta feita num dashboard com filtros ativos: a resposta é só sobre esse recorte, e diz isso. */
   focus?: { label: string; period: string };
   counts: { dashboards: number; landingPublished: number; accounts: number; projects: number; contractedProjects: number };
+  /**
+   * Rastreamento (alertas de pixel e coleta) das contas Meta que a pessoa vê, no mesmo escopo do
+   * selo: o dashboard aberto ou o workspace atual. null: nenhuma conta Meta ligada nesse escopo.
+   */
+  tracking?: { status: TrackingStatus; panelHref: string } | null;
 };
 
 export type AgentAction =
@@ -48,6 +54,8 @@ export type AgentAnswer = {
   action?: AgentAction;
   target?: AgentTarget;
   suggestions?: string[];
+  /** Botão de link no card (ex.: "Abrir Rastreamento"); diferente de action, não navega sozinho. */
+  link?: { href: string; label: string };
   /** Pergunta entendida? (falso = resposta honesta de "não sei") */
   understood: boolean;
 };

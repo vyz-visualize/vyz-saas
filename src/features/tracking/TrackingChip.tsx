@@ -5,7 +5,7 @@
 // que fazer. Interno do gestor: o dashboard só mostra no modo Apresentar e no link do cliente
 // com a opção ligada (show_tracking_alerts).
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Modal } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
@@ -14,6 +14,7 @@ import { DATASET_ACCESS_STEPS, describeAlert, SEVERITY_LABEL, sinceLabel } from 
 import { trackingLevel, type TrackingAlertDTO, type TrackingLevel, type TrackingStatus } from "./types";
 
 const LEVEL: Record<TrackingLevel, { label: string; dot: string; text: string }> = {
+  unchecked: { label: "Rastreamento: não verificado", dot: "bg-fg-2/40", text: "text-fg-2" },
   ok: { label: "Rastreamento OK", dot: "bg-[#1f9d55]", text: "text-fg-2" },
   attention: { label: "Rastreamento: atenção", dot: "bg-warning", text: "text-fg" },
   problem: { label: "Rastreamento: problema", dot: "bg-error", text: "text-error" },
@@ -32,9 +33,24 @@ type Props = {
   dashboard?: { id: string; showToClient: boolean };
 };
 
+/** Endereço com ?rastreamento=1 (o botão "Abrir Rastreamento" do assistente VYZ): o painel abre sozinho. */
+export const TRACKING_PARAM = "rastreamento";
+
 export function TrackingChip({ status, canEdit = false, dashboard }: Props) {
-  const [open, setOpen] = useState(false);
-  const level = trackingLevel(status.alerts);
+  const [manual, setManual] = useState(false);
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const wanted = params.get(TRACKING_PARAM) === "1";
+  const open = manual || wanted;
+  const close = () => {
+    setManual(false);
+    if (!wanted) return;
+    const rest = new URLSearchParams(params);
+    rest.delete(TRACKING_PARAM);
+    router.replace(rest.size ? `${pathname}?${rest}` : pathname, { scroll: false });
+  };
+  const level = trackingLevel(status);
   const l = LEVEL[level];
   const count = status.alerts.length;
   const notices = status.notices.length;
@@ -42,16 +58,16 @@ export function TrackingChip({ status, canEdit = false, dashboard }: Props) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setManual(true)}
         data-tracking={level}
         className={`inline-flex items-center gap-1.5 rounded-chip border border-line px-2 py-0.5 text-[11.5px] whitespace-nowrap hover:border-fg-2/50 ${l.text}`}
         title="Erros possíveis no pixel e na coleta de eventos"
       >
         <span aria-hidden className={`size-2 rounded-full ${l.dot}`} />
-        {level === "ok" ? "Rastreamento OK" : `Rastreamento · ${count} ${count === 1 ? "alerta" : "alertas"}`}
+        {level === "ok" || level === "unchecked" ? l.label : `Rastreamento · ${count} ${count === 1 ? "alerta" : "alertas"}`}
         {notices > 0 && <span className="text-fg-2">· {notices === 1 ? "1 aviso" : `${notices} avisos`}</span>}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Rastreamento" wide>
+      <Modal open={open} onClose={close} title="Rastreamento" wide>
         <TrackingPanel status={status} canEdit={canEdit} dashboard={dashboard} />
       </Modal>
     </>
@@ -94,7 +110,12 @@ export function TrackingPanel({ status, canEdit, dashboard }: Props) {
         {status.lastRunAt ? ` Última verificação: ${whenLabel(status.lastRunAt)}.` : " Ainda não verificado."}
       </p>
 
-      {status.alerts.length === 0 ? (
+      {status.alerts.length === 0 && !status.lastRunAt ? (
+        <p className="rounded-card border border-line bg-surface-2 px-4 py-3" data-tracking-empty="unchecked">
+          <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-fg-2/40" />
+          {status.accounts === 1 ? "A conta do Meta ainda não foi verificada" : `As ${status.accounts} contas do Meta ainda não foram verificadas`}. A verificação roda depois da próxima sincronização de anúncios{canEdit ? ", ou agora, em Verificar agora" : ""}.
+        </p>
+      ) : status.alerts.length === 0 ? (
         <p className="rounded-card border border-line bg-surface-2 px-4 py-3">
           <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-[#1f9d55]" />
           Nada estranho nos números e nos pixels {status.accounts === 1 ? "da conta" : `das ${status.accounts} contas`} do Meta.

@@ -90,3 +90,37 @@ export async function loadDashboardTracking(workspaceId: string, dashboardId: st
     return null;
   }
 }
+
+/**
+ * O rastreamento para o assistente VYZ, no mesmo escopo do selo e com o cliente de quem pergunta
+ * (RLS: só as contas que a pessoa vê): o dashboard aberto ou, fora dele, as contas Meta do
+ * workspace atual. panelHref abre o painel de Rastreamento (?rastreamento=1). Erro: null.
+ */
+export async function agentTracking(
+  workspaceId: string,
+  opts: { db: DB; dashboardId?: string | null; projectId?: string | null },
+): Promise<{ status: TrackingStatus; panelHref: string } | null> {
+  try {
+    if (opts.dashboardId) {
+      const ids = await dashboardMetaAccounts(opts.dashboardId, opts.db);
+      const status = await getTrackingStatus(workspaceId, ids, opts.db);
+      return status ? { status, panelHref: `/painel/dashboards/${opts.dashboardId}?rastreamento=1` } : null;
+    }
+    let q = opts.db.from("ad_accounts").select("id, project_id").eq("workspace_id", workspaceId).eq("platform_id", "meta").eq("is_enabled", true).order("name");
+    if (opts.projectId) q = q.eq("project_id", opts.projectId);
+    const { data, error } = await q;
+    if (error) throw fromPostgrest(error);
+    const accounts = data ?? [];
+    const status = await getTrackingStatus(
+      workspaceId,
+      accounts.map((a) => a.id),
+      opts.db,
+    );
+    if (!status) return null;
+    const project = opts.projectId ?? accounts.find((a) => a.project_id)?.project_id;
+    return { status, panelHref: project ? `/painel/workspaces/${project}/contas?rastreamento=1` : "/painel/contas" };
+  } catch (err) {
+    console.warn("[vyz] rastreamento: assistente sem alertas", err instanceof Error ? err.message : err);
+    return null;
+  }
+}

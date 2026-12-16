@@ -30,6 +30,7 @@ import { unwrap } from "@/server/supabase/errors";
 import { createServerSupabase, type DB } from "@/server/supabase/server";
 import type { WorkspaceSession } from "@/features/workspace/session";
 import { landingPagesEnabledFor } from "@/lib/flags";
+import { agentTracking } from "@/server/tracking/queries";
 
 const PAGE_SIZE = 1000;
 
@@ -64,7 +65,8 @@ function engineTotals(t: ViewTotals): Totals {
 /** Sessão e cliente já resolvidos (o app manda o Bearer); sem isso, os cookies do site. */
 export type AgentDeps = { session: WorkspaceSession; db: DB };
 
-export async function loadAgentContext(now = new Date(), focus?: AgentFocus, deps?: AgentDeps): Promise<AgentContext> {
+/** `openDashboardId`: o dashboard aberto na tela (com ou sem filtro), escopo do rastreamento. */
+export async function loadAgentContext(now = new Date(), focus?: AgentFocus, deps?: AgentDeps, openDashboardId?: string | null): Promise<AgentContext> {
   const session = deps?.session ?? (await authorize("viewer", { access: false }));
   const ws = session.workspace.id;
   const tier = session.access.tier ?? "base";
@@ -177,8 +179,12 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
     }
   }
 
+  // alertas de rastreamento no escopo do selo (dashboard aberto ou workspace atual), com o RLS de quem pergunta
+  const tracking = await agentTracking(ws, { db: supabase, dashboardId: openDashboardId ?? focus?.dashboardId, projectId: session.currentProjectId });
+
   return {
     now,
+    tracking,
     focus: scoped?.focus,
     tier,
     tierLabel: TIER_LABEL[tier],

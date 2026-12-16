@@ -46,8 +46,15 @@ export function reconcile(open: OpenAlert[], fired: FiredAlert[], checkedAccount
 }
 
 /** "Verificar agora": pode de novo? Devolve os minutos que faltam (0 = pode). */
-export function cooldownLeft(lastManualAt: string | null, now: Date, minutes: number): number {
-  if (!lastManualAt) return 0;
+/**
+ * O texto do bloqueio do "Verificar agora" com o tempo que falta: "em 12 min" (arredondado para
+ * cima, nunca promete antes da hora) ou, abaixo de 1 min, "em instantes". null: pode verificar.
+ */
+export function cooldownMessage(lastManualAt: string | null, now: Date, minutes: number): string | null {
+  if (!lastManualAt) return null;
   const left = Date.parse(lastManualAt) + minutes * 60_000 - now.getTime();
-  return left > 0 ? Math.ceil(left / 60_000) : 0;
+  if (!(left > 0)) return null;
+  const when = left < 60_000 ? "em instantes" : `em ${Math.ceil(left / 60_000)} min`;
+  return `A última verificação foi há pouco. Tente de novo ${when}.`;
 }
+

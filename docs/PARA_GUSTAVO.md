@@ -23,6 +23,28 @@ Alertas de erro no pixel e na coleta de eventos (`features/tracking/`). Nada do 
   - o desenho da lista e a coluna de status não mudaram.
 - **Se quiser outro lugar para o selo nos visuais:** basta mover o `{trackingChip}`. O componente é `features/tracking/TrackingChip.tsx`.
 
+## Aviso: assistente VYZ responde sobre rastreamento (mesma branch)
+
+Uma intenção nova no motor local. Não mexi nas outras intenções, na voz, no mascote nem no desenho do drawer. O que mudou:
+
+- `features/agent/engine/types.ts`:
+  - `AgentContext.tracking` (os alertas abertos no escopo do selo e o endereço do painel);
+  - `AgentAnswer.link` (botão de link no card; diferente de `action`, não navega sozinho).
+- `features/agent/engine/local.ts`:
+  - `isTrackingQuestion` reconhece pixel, evento, coleta, rastreamento, API de Conversões, CAPI, "vendas sumiram" e "conversão não aparece";
+  - `tracking(ctx)` cobre os três estados: nunca verificado, tudo certo e com alertas (até 3, os mais graves primeiro);
+  - `respond` virou `isTrackingQuestion ? tracking : route` (o corpo antigo, sem mudança, agora em `route`);
+  - com alerta aberto, duas perguntas de `TRACKING_SUGGESTIONS` entram nas sugestões das outras respostas;
+  - o texto do "Ainda não sei responder" agora cita os alertas de rastreamento.
+- `features/agent/AnswerCard.tsx`: desenha `link` (ícone `ArrowUpRight`) abaixo do "Mostrar no painel". O card aparece também quando só há `link`.
+- `features/agent/AgentProvider.tsx`: `getAgentContext(dashboardFocus(), openDashboardId())`. O dashboard aberto vai sempre, com ou sem filtro, para o escopo do rastreamento. O recorte por filtro continua igual.
+- `server/agent/context.ts` e `server/agent/actions.ts`:
+  - `loadAgentContext` ganhou o 4º parâmetro `openDashboardId`;
+  - o contexto lê `agentTracking` (`server/tracking/queries.ts`) com o cliente de quem pergunta: o dashboard aberto ou, fora dele, as contas Meta do workspace atual.
+- `app/api/v1/agent/route.ts`: passa o `dashboardId` do app como escopo do rastreamento. O app não recebe o `link`.
+- Testes em `features/agent/engine/tracking.test.ts` (arquivo novo; `local.test.ts` não mudou).
+- **Ficou de fora:** as sugestões iniciais do drawer vazio (`SUGGESTIONS` em `AgentDrawer.tsx`) continuam fixas, porque o drawer ainda não tem o contexto antes da primeira pergunta. Para mostrar as de rastreamento ali quando houver alerta, o drawer precisaria buscar o contexto ao abrir.
+
 ## Aviso: período do dashboard no `DashboardBody`
 
 Para corrigir o período personalizado (o calendário mandava só "N dias" e a consulta usava "hoje − N dias"), mexi em `features/dashboards/DashboardBody.tsx` só no trecho do período, nada do modo edição:

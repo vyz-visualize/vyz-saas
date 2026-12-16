@@ -32,12 +32,16 @@ export type TrackingStatus = {
   lastDay: string;
 };
 
-export type TrackingLevel = "ok" | "attention" | "problem";
+export type TrackingLevel = "unchecked" | "ok" | "attention" | "problem";
 
-/** Verde sem alerta, amarelo com atenção, vermelho com algum de severidade alta. */
-export function trackingLevel(alerts: Pick<TrackingAlertDTO, "severity">[]): TrackingLevel {
-  if (alerts.some((a) => a.severity === "high")) return "problem";
-  return alerts.length ? "attention" : "ok";
+/**
+ * Vermelho com algum alerta de severidade alta, amarelo com outros alertas, verde só depois de
+ * uma verificação sem alertas, e neutro (cinza) antes da primeira verificação.
+ */
+export function trackingLevel(status: Pick<TrackingStatus, "lastRunAt"> & { alerts: Pick<TrackingAlertDTO, "severity">[] }): TrackingLevel {
+  if (status.alerts.some((a) => a.severity === "high")) return "problem";
+  if (status.alerts.length) return "attention";
+  return status.lastRunAt ? "ok" : "unchecked";
 }
 
 const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };

@@ -45,9 +45,12 @@ export function useAgent() {
   return v;
 }
 
+/** O dashboard aberto na tela (escopo dos alertas de rastreamento), com ou sem filtro. */
+const openDashboardId = () => /^\/painel\/dashboards\/([0-9a-f-]{36})\/?$/.exec(window.location.pathname)?.[1];
+
 /** Pergunta feita num dashboard com filtros: lido na hora, da URL (é ela que guarda os filtros). */
 function dashboardFocus() {
-  const dashboardId = /^\/painel\/dashboards\/([0-9a-f-]{36})\/?$/.exec(window.location.pathname)?.[1];
+  const dashboardId = openDashboardId();
   const { search } = window.location;
   return dashboardId && hasFilters(parseFilters(new URLSearchParams(search))) ? { dashboardId, search } : undefined;
 }
@@ -56,7 +59,7 @@ function dashboardFocus() {
 async function answerFor(engine: VyzEngine, question: string): Promise<AgentAnswer> {
   let result: Awaited<ReturnType<typeof getAgentContext>>;
   try {
-    result = await getAgentContext(dashboardFocus());
+    result = await getAgentContext(dashboardFocus(), openDashboardId());
   } catch {
     result = { ok: false, error: { code: "unknown", message: "Não consegui falar com o servidor. Confira a conexão e tente de novo." } };
   }

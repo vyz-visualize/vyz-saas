@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { TRACKING_LIMITS } from "./config";
 import { describeAlert } from "./describe";
-import { cooldownLeft, reconcile } from "./reconcile";
+import { cooldownMessage, reconcile } from "./reconcile";
+import { trackingLevel } from "./types";
 import { alertKey, evaluateAccount, funnelInversion, landingDrop, noResults, shiftDate, ticketOutlier, zeroValue, type DayMetrics, type Scope } from "./rules";
 
 const LAST = "2026-12-15";
@@ -157,11 +158,28 @@ describe("reconciliação: resolve sozinho e não duplica", () => {
   });
 });
 
-describe("Verificar agora: 1 vez a cada 15 min", () => {
+describe("Verificar agora: 1 vez a cada 15 min, com o tempo que falta", () => {
   const now = new Date("2026-12-16T12:00:00Z");
-  it("sem verificação manual antes, pode", () => expect(cooldownLeft(null, now, TRACKING_LIMITS.manualCooldownMinutes)).toBe(0));
-  it("há 5 min, faltam 10", () => expect(cooldownLeft("2026-12-16T11:55:00Z", now, 15)).toBe(10));
-  it("há 15 min, pode", () => expect(cooldownLeft("2026-12-16T11:45:00Z", now, 15)).toBe(0));
+  const msg = (last: string | null) => cooldownMessage(last, now, TRACKING_LIMITS.manualCooldownMinutes);
+  it("sem verificação manual antes, pode", () => expect(msg(null)).toBeNull());
+  it("há 3 min: faltam 12", () => expect(msg("2026-12-16T11:57:00Z")).toBe("A última verificação foi há pouco. Tente de novo em 12 min."));
+  it("acabou de verificar: 15", () => expect(msg("2026-12-16T12:00:00Z")).toBe("A última verificação foi há pouco. Tente de novo em 15 min."));
+  it("faltam 12 min e meio: arredonda para cima (13)", () => expect(msg("2026-12-16T11:57:30Z")).toContain("em 13 min"));
+  it("faltam 61 s: 2 min; faltam 59 s: em instantes", () => {
+    expect(msg("2026-12-16T11:46:01Z")).toContain("em 2 min");
+    expect(msg("2026-12-16T11:45:59Z")).toBe("A última verificação foi há pouco. Tente de novo em instantes.");
+  });
+  it("há 15 min, pode", () => expect(msg("2026-12-16T11:45:00Z")).toBeNull());
+});
+
+describe("nível do selo", () => {
+  const at = "2026-12-16T12:00:00Z";
+  it("antes da primeira verificação: neutro (não verde)", () => expect(trackingLevel({ lastRunAt: null, alerts: [] })).toBe("unchecked"));
+  it("verificado sem alertas: verde", () => expect(trackingLevel({ lastRunAt: at, alerts: [] })).toBe("ok"));
+  it("com alertas, mesmo sem registro de verificação: a cor dos alertas", () => {
+    expect(trackingLevel({ lastRunAt: null, alerts: [{ severity: "medium" }] })).toBe("attention");
+    expect(trackingLevel({ lastRunAt: at, alerts: [{ severity: "low" }, { severity: "high" }] })).toBe("problem");
+  });
 });
 
 describe("textos", () => {

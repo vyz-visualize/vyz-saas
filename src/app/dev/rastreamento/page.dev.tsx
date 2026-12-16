@@ -95,6 +95,7 @@ export default function Page() {
   const status = (list: TrackingAlertDTO[], accounts: number, info: TrackingAlertDTO[] = []): TrackingStatus => ({ alerts: list, notices: info, accounts, lastRunAt: at, lastManualAt: null, lastDay: LAST });
   return (
     <Harness
+      unchecked={{ ...status([], 3), lastRunAt: null }}
       ok={status([], 3, notices)}
       attention={status(
         alerts.filter((a) => a.severity !== "high"),
