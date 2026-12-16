@@ -86,6 +86,6 @@ describe("painel: convites de verba, alvo e margem viram link", () => {
       expect(all).toMatch(/href="\/painel\/dashboards\/00000000-0000-0000-0000-000000000001\/editar\?aba=metas&amp;campo=(verba|meta|margem)"/);
       const viewer = pages.map((p) => html(p, false)).join("\n");
       expect(viewer).not.toMatch(/data-invite=|\/editar\?aba=metas/);
-    });
+    }, 60_000); // desenha todas as páginas duas vezes: com a suíte inteira em paralelo, passa dos 15 s padrão
   }
 });
