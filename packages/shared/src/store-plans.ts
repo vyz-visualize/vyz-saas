@@ -58,7 +58,7 @@ export const STORE_PLAN_HIGHLIGHTS: Record<StorePlanTier, string[]> = {
     "1 conta de cada plataforma por cliente",
     "Até 3 dashboards",
     "1 usuário",
-    "Todas as plataformas: Meta Ads, Instagram, Facebook, Google Ads e GA4",
+    "Todas as plataformas: Meta Ads, Google Ads, TikTok Ads, LinkedIn Ads, GA4, CRMs e mais",
     "Visão geral com tudo junto",
     "Assistente VYZ por chat",
   ],

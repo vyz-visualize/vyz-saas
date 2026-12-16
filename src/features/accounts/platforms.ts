@@ -258,7 +258,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
  * As que funcionam de ponta a ponta hoje (login, sincronização e dashboards), na ordem do site.
  * As outras estão em desenvolvimento e entram em todos os planos quando ficarem prontas.
  */
-export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "ga4"] as const satisfies readonly PlatformId[];
+export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const satisfies readonly PlatformId[];
 
 /** Nome curto para listas e selos ("Facebook" em vez de "Página do Facebook"). */
 export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[number], string> = {
@@ -266,10 +266,18 @@ export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[numbe
   instagram: "Instagram",
   facebook: "Facebook",
   google: "Google Ads",
+  youtube: "YouTube",
+  tiktok: "TikTok Ads",
+  linkedin: "LinkedIn Ads",
   ga4: "GA4",
+  rdstation: "RD Station",
+  hubspot: "HubSpot",
+  pipedrive: "Pipedrive",
+  kommo: "Kommo",
+  salesforce: "Salesforce",
 };
 
-/** "Meta Ads, Instagram, Facebook, Google Ads e GA4". */
+/** "Meta Ads, Instagram, Facebook, Google Ads, YouTube, …, Kommo e Salesforce". */
 export const availablePlatformsText = () => joinPt(AVAILABLE_PLATFORMS.map((id) => AVAILABLE_PLATFORM_LABEL[id]));
 
 

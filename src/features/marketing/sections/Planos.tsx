@@ -48,7 +48,7 @@ const TIERS: PlanId[] = ["base", "pro", "avancado"];
 const COMMON: ReactNode[] = ["Dashboards responsivos", "App para iOS e Android"];
 
 // As que ainda não estão 100% (login, sincronização e dashboards): só no texto, sem ícone.
-const IN_DEVELOPMENT = "TikTok Ads, LinkedIn Ads, YouTube, CRMs e outras";
+const IN_DEVELOPMENT = "Mercado Ads e outras";
 
 /** O ícone de cada quantidade, o mesmo nos três cartões. */
 const QUANTITY_ICON: Partial<Record<PlanTipId, LucideIcon>> = { workspaces: Building2, accounts: Plug, dashboards: LayoutDashboard, members: Users };

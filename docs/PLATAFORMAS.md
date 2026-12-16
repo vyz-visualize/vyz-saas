@@ -16,7 +16,7 @@ Em todas as plataformas, use:
 
 **Plano:** todas as plataformas valem em todos os planos, sem restrição (`tier: "base"` em todas, em `src/features/accounts/platforms.ts`). As que ainda não funcionam entram em todos os planos quando ficarem prontas.
 
-**Funcionam de ponta a ponta hoje** (login, sincronização e dashboards): Meta Ads, Instagram, Facebook, Google Ads e GA4. É a lista `AVAILABLE_PLATFORMS` (`src/features/accounts/platforms.ts`), a mesma que o site e o app citam. As outras estão **em desenvolvimento**: algumas têm o login pronto no código, mas falta a aprovação da plataforma ou a credencial.
+**Funcionam de ponta a ponta hoje** (login, sincronização e dashboards; desde 16/12/2026): Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4 e os CRMs (RD Station, HubSpot, Pipedrive, Kommo e Salesforce). É a lista `AVAILABLE_PLATFORMS` (`src/features/accounts/platforms.ts`), a mesma que o site e o app citam. As outras estão **em desenvolvimento** (Mercado Ads) ou dependem de aprovação difícil da plataforma (X, Shopee).
 
 | Plataforma | Como entra | Otimiza pela API | No VYZ hoje | Na plataforma |
 |---|---|---|---|---|

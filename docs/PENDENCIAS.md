@@ -6,7 +6,7 @@ O que é do lançamento da cobrança está em `docs/LANCAMENTO.md`; o que é do 
 
 ## Plataformas
 
-Situação de cada uma em `docs/PLATAFORMAS.md`. Funcionam de ponta a ponta hoje: Meta Ads, Instagram, Facebook, Google Ads e GA4 (`AVAILABLE_PLATFORMS` em `src/features/accounts/platforms.ts`).
+Situação de cada uma em `docs/PLATAFORMAS.md`. Funcionam de ponta a ponta hoje: Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4 e os CRMs (RD Station, HubSpot, Pipedrive, Kommo e Salesforce) (`AVAILABLE_PLATFORMS` em `src/features/accounts/platforms.ts`).
 
 | Item | O que falta |
 |---|---|
