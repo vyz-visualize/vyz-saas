@@ -8,6 +8,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useId, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useElementSize } from "@/components/charts/useSize";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
 import type { Campaign } from "@/features/metrics/source";
 import { brl, brlCompact, decimal, int, pct } from "@/lib/format";
@@ -372,8 +373,12 @@ export type Kpi = {
   featured?: boolean;
 };
 
-/** Cartão de número: rótulo e variação em cima, o valor grande, o "vs anterior" e a minilinha embaixo. */
-export function KpiCard({ k }: { k: Kpi }) {
+/**
+ * Cartão de número: rótulo e variação em cima, o valor grande, o "vs anterior" e a minilinha
+ * embaixo. Compacto (cartão baixo, quando a fileira quebra em várias linhas no espaço de uma):
+ * sai a linha de baixo e o valor fica sempre à vista.
+ */
+export function KpiCard({ k, compact = false }: { k: Kpi; compact?: boolean }) {
   const Icon = k.icon;
   return (
     <div
@@ -392,7 +397,7 @@ export function KpiCard({ k }: { k: Kpi }) {
         </span>
       </div>
       <p className="mt-1.5 truncate text-[clamp(1.05rem,1.3vw,1.6rem)] leading-none font-semibold tracking-tight tnum">{k.value}</p>
-      <div className="mt-1.5 flex items-end justify-between gap-2">
+      <div className={`mt-1.5 items-end justify-between gap-2 ${compact ? "hidden" : "flex"}`}>
         <p className="truncate pb-0.5 text-[10.5px] text-fg-2 tnum">{k.footer || " "}</p>
         <span className="hidden @max-[150px]:inline-flex">
           <DeltaBadge value={k.delta} invert={k.invert} mode={k.mode} />
@@ -407,13 +412,36 @@ export function KpiCard({ k }: { k: Kpi }) {
   );
 }
 
-/** A fileira: todos numa linha só a partir de 1024 px; 3 colunas no médio; 2 no celular (o último ímpar ocupa as duas). */
+/**
+ * A fileira: todos numa linha só a partir de 1024 px; 3 colunas no médio; 2 no celular (o último
+ * ímpar ocupa as duas). No encaixe da tela o bloco tem a altura de uma linha: quando a fileira
+ * quebra em várias, cada cartão fica baixo e vira compacto (sem isso o valor era cortado).
+ */
 export function KpiRow({ kpis }: { kpis: Kpi[] }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  const n = kpis.length;
+  // as mesmas colunas do CSS abaixo (a fileira é o próprio container das consultas)
+  const cssCols = !size ? n : size.width >= 1024 ? n : size.width >= 640 ? 3 : 2;
+  const cell = (rows: number) => (size ? (size.height - 10 * (rows - 1)) / rows : Infinity);
+  let cols = cssCols;
+  let compact = false;
+  // apertado (altura fixa do encaixe): quantas linhas de cartão compacto (62 px) cabem, e o resto em colunas
+  if (size && cell(Math.ceil(n / cssCols)) < 88) {
+    const fit = Math.max(1, Math.floor((size.height + 10) / 72));
+    cols = Math.max(cssCols, Math.ceil(n / fit));
+    compact = cell(Math.ceil(n / cols)) < 88;
+  }
   return (
-    <div data-kpi-row className="grid h-full min-h-0 grid-cols-2 gap-2.5 @[640px]:grid-cols-3 @[1024px]:auto-cols-fr @[1024px]:grid-flow-col @[1024px]:grid-cols-none @max-[640px]:[&>:last-child:nth-child(odd)]:col-span-2">
-      {kpis.map((k) => (
-        <KpiCard key={k.id} k={k} />
-      ))}
+    <div ref={ref} className="@container h-full min-h-0">
+      <div
+        data-kpi-row
+        className="grid h-full min-h-0 grid-cols-2 gap-2.5 @[640px]:grid-cols-3 @[1024px]:auto-cols-fr @[1024px]:grid-flow-col @[1024px]:grid-cols-none @max-[640px]:[&>:last-child:nth-child(odd)]:col-span-2"
+        style={cols !== cssCols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoFlow: "row" } : undefined}
+      >
+        {kpis.map((k) => (
+          <KpiCard key={k.id} k={k} compact={compact} />
+        ))}
+      </div>
     </div>
   );
 }
