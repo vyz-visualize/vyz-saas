@@ -124,6 +124,7 @@ export function PulsoSkin({
   screen,
   bar,
   syncHours,
+  trackingAlerts,
   pageCtx,
   cards,
 }: SkinProps) {
@@ -304,7 +305,7 @@ export function PulsoSkin({
                 nas outras ela empurraria os blocos para baixo toda vez (a aba Ações de hoje a mostra inteira) */}
             {!ownPage && (active === "visao-geral" || active === pages[0]) && (
               <div className="mt-4 rounded-[22px] border p-4 @[1000px]:hidden" style={{ borderColor: C.line, background: "#0d0a18" }}>
-                <AttentionPanel ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} closed={closed} />
+                <AttentionPanel ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} closed={closed} />
               </div>
             )}
 
@@ -328,7 +329,7 @@ export function PulsoSkin({
                   )}
                 </>
               ) : ownPage ? (
-                <ActionsPage ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} />
+                <ActionsPage ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} />
               ) : (
               <SkinGrid
                 skin="pulso"
@@ -567,7 +568,7 @@ export function PulsoSkin({
             className={`hidden min-w-0 @[1000px]:block @[1000px]:border-l ${closed ? "@[1000px]:p-0" : "@[1000px]:p-5"} ${screen ? "@[1000px]:overflow-y-auto @[1000px]:[contain:size] @[1000px]:[scrollbar-width:thin]" : ""}`}
             style={{ borderColor: C.line, background: "#0d0a18" }}
           >
-            <AttentionPanel ctx={ctx} syncHours={syncHours} pages={pages} onPage={onPage} closed={closed} />
+            <AttentionPanel ctx={ctx} syncHours={syncHours} tracking={trackingAlerts} pages={pages} onPage={onPage} closed={closed} />
           </aside>
         )}
       </div>

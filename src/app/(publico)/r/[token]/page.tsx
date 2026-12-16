@@ -18,6 +18,8 @@ import { appPathOf } from "@/features/share/message";
 import { PublicShell, ShareMessage } from "@/features/share/SharedDashboard";
 import { VisitTracker } from "@/features/share/VisitTracker";
 import { openSharedDashboard } from "@/server/share/public";
+import { TrackingChip } from "@/features/tracking/TrackingChip";
+import { loadDashboardTracking } from "@/server/tracking/queries";
 
 // Sem título com o nome do dashboard: o link pode circular.
 export const metadata: Metadata = { title: "Dashboard compartilhado", referrer: "no-referrer" };
@@ -76,6 +78,9 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   const template = anyDashboardTemplate(d.templateId);
   const { realData, linkedPlatforms, sourceExtras, mmm, coverage } = showsSampleData(d) ? {} : await loadDashboardData(d, template, { period, customDays, range, db: shared.db });
   if (!realData) return <ShareMessage kind="sample" />;
+  // selo "Rastreamento": interno do gestor; no link do cliente só com a opção do dashboard ligada
+  const tracking = await loadDashboardTracking(shared.workspaceId, d.id, shared.db);
+  const showTracking = tracking?.show ? tracking : null;
   return (
     <VisitTracker token={token}>
       {/* o dashboard ocupa a tela toda, como no painel; a logo e o rodapé (aviso de só leitura e o crédito) vão dentro dele */}
@@ -102,6 +107,10 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
           linkedPlatforms={linkedPlatforms}
           sourceExtras={sourceExtras}
           mmmReadiness={mmm}
+          // o cliente vê os alertas; o "peça acesso ao dono do BM" é recado para a equipe
+          trackingChip={showTracking ? <TrackingChip status={{ ...showTracking.status, notices: [] }} /> : undefined}
+          trackingInPresent={!!showTracking}
+          trackingAlerts={showTracking?.status.alerts}
         />
       </PublicShell>
     </VisitTracker>

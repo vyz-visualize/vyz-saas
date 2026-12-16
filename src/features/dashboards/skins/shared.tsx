@@ -1,6 +1,7 @@
 // Peças comuns dos visuais próprios (skins): números da amostra já prontos para
 // desenhar e gráficos SVG simples, sem eixo, no estilo das referências.
 
+import type { TrackingAlertDTO } from "@/features/tracking/types";
 import { PLATFORMS, type PlatformId } from "@/features/accounts/platforms";
 import { delta, series, valuedDays } from "@/features/metrics/compute";
 import {
@@ -53,6 +54,8 @@ export type SkinProps = {
   month?: MonthReport;
   /** Horas desde a última sincronização (dados reais). Sem isso, não há aviso de atraso. */
   syncHours?: number;
+  /** Alertas de rastreamento abertos (selo "Rastreamento"): os graves entram em "Atenção agora". */
+  trackingAlerts?: TrackingAlertDTO[];
   /** Hora da última sincronização (ISO) e o fuso da conta: "atualizado às HH:MM". Sem isso (amostra), nada. */
   syncedAt?: string;
   timeZone?: string;

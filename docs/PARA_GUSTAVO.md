@@ -12,6 +12,17 @@ Os caminhos são relativos a `src/`. As linhas são as da `main` em `d1ab3d3`.
 - **O que não mudou:** a edição e tudo o que acontece depois de medir seguem como estavam.
 - **Se preferir outro caminho:** a mudança está concentrada no ramo `!wide && size == null && !editing`.
 
+## Aviso: selo "Rastreamento" no `DashboardBody` e no Pulso (branch `feat/alertas-rastreamento`)
+
+Alertas de erro no pixel e na coleta de eventos (`features/tracking/`). Nada do editor, do Vyz, do Astro, do tour nem do seletor de workspace mudou. Só acréscimos:
+
+- `features/dashboards/DashboardBody.tsx`: props novas `trackingChip`, `trackingInPresent` e `trackingAlerts`. O selo é desenhado ao lado do `syncStamp`, nos dois lugares em que ele já aparece, e some no modo Apresentar (`!presenting`), a não ser com a opção do dashboard ligada. `trackingAlerts` segue para o `SkinView` pelo mesmo caminho de `syncHours`.
+- `features/dashboards/SampleDashboard.tsx`: só repassa as três props.
+- `features/dashboards/skins/shared.tsx` (`SkinProps.trackingAlerts`), `skins/Pulso.tsx` (repassa `tracking` para `AttentionPanel` e `ActionsPage`) e `skins/PulsoParts.tsx`:
+  - `attentionOf(ctx, syncHours, tracking)` acrescenta os alertas de severidade alta, com `kind: "rastreamento"` e o ícone `Activity`;
+  - o desenho da lista e a coluna de status não mudaram.
+- **Se quiser outro lugar para o selo nos visuais:** basta mover o `{trackingChip}`. O componente é `features/tracking/TrackingChip.tsx`.
+
 ## Aviso: período do dashboard no `DashboardBody`
 
 Para corrigir o período personalizado (o calendário mandava só "N dias" e a consulta usava "hoje − N dias"), mexi em `features/dashboards/DashboardBody.tsx` só no trecho do período, nada do modo edição:

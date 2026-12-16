@@ -10,6 +10,7 @@ import { refreshLaunchSheets, type LaunchRefreshSummary } from "@/server/import/
 import { CRON_HEADERS, rejectCron } from "@/server/sync/cron";
 import { parseSyncGroup } from "@/features/sync/round";
 import { syncDueAccounts } from "@/server/sync/scheduled";
+import { checkTrackingAfterSync } from "@/server/tracking/check";
 
 export const maxDuration = 300;
 
@@ -36,6 +37,15 @@ async function handle(request: Request) {
       console.error("[vyz] cron das planilhas", err instanceof Error ? err.message : err);
       sheets = { error: "unknown" };
     }
+    // alertas de rastreamento das contas Meta que acabaram de sincronizar (até 30 s antes do limite)
+    let tracking: Awaited<ReturnType<typeof checkTrackingAfterSync>> | { error: string } | null = null;
+    try {
+      const synced = summary.results.filter((r) => r.ok).map((r) => r.adAccountId);
+      tracking = await checkTrackingAfterSync(synced, { deadline: startedAt + total - 30_000 });
+    } catch (err) {
+      console.error("[vyz] cron do rastreamento", err instanceof Error ? err.message : err);
+      tracking = { error: "unknown" };
+    }
     // planilhas do lançamento ligadas aos dashboards (visuais com capa)
     let launch: LaunchRefreshSummary | { error: string } | null = null;
     if (total - (Date.now() - startedAt) > 15_000) {
@@ -46,7 +56,7 @@ async function handle(request: Request) {
         launch = { error: "unknown" };
       }
     }
-    return Response.json({ ...summary, sheets, launch }, { headers: CRON_HEADERS });
+    return Response.json({ ...summary, sheets, launch, tracking }, { headers: CRON_HEADERS });
   } catch (err) {
     console.error("[vyz] cron de sincronização", err instanceof Error ? err.message : err);
     return Response.json({ ok: false, error: "unknown" }, { status: 500, headers: CRON_HEADERS });

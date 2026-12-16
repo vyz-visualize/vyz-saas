@@ -3,6 +3,7 @@
 import { ArrowLeft, Info, LayoutGrid, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import type { TrackingAlertDTO } from "@/features/tracking/types";
 import { PresenterBar, presentingClass, usePresentation } from "./present";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { PendingChip } from "@/components/ui/kit";
@@ -142,6 +143,12 @@ type BodyProps = {
   linkedPlatforms?: PlatformId[];
   /** Selo de sincronização ("atualizado em" / "Atualizando…"), ao lado de "Dados reais". */
   syncStamp?: ReactNode;
+  /** Selo "Rastreamento" (interno do gestor): fica ao lado do selo de sincronização. */
+  trackingChip?: ReactNode;
+  /** O selo continua no modo Apresentar (opção do dashboard). */
+  trackingInPresent?: boolean;
+  /** Os alertas abertos, para "Atenção agora" do Pulso. */
+  trackingAlerts?: TrackingAlertDTO[];
   /** Horas desde a última sincronização (dados reais): o Pulso avisa quando atrasa. */
   syncHours?: number;
   /** O que falta para o MMM de cada cliente (dados reais). Sem isso, com dados reais, a aba diz que não deu para ler. */
@@ -185,7 +192,7 @@ const PRESENT_BAR_RESERVE = 72;
 /** Nomes de aba que aparecem em links feitos à mão ou antigos → o slug de verdade. */
 const PAGE_ALIASES: Record<string, string> = { "pagina-do-facebook": "pagina-facebook", facebook: "pagina-facebook", "pagina-facebook-ads": "pagina-facebook", meta: "meta-ads", google: "google-ads", ga4: "site", "visao": "visao-geral" };
 
-export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, embedded, coverHost }: BodyProps) {
+export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatforms, syncStamp, trackingChip, trackingInPresent = false, trackingAlerts, syncHours, syncedAt, timeZone, mmmReadiness, spec, hideSpend, assemble, actions, printing, customizeId, saveMetrics, saveCards, saveLayout, hidePage, askLayout, canArrange: arrangePlan = false, creatives, creativesAccess, extraMetrics = [], initialPage, onPeriodChange, initialFilters = NO_FILTERS, onFilterNavigate, backHref, fullScreen, footnote, embedded, coverHost }: BodyProps) {
   const t = dashboardTemplate(spec.templateId);
   // Página personalizada ainda sem bloco só aparece para quem monta o dashboard (com o convite
   // para adicionar o primeiro gráfico): no link público e para quem só vê, ela fica fora das abas.
@@ -523,6 +530,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
         month={month}
         cards={{ source: cardSource, level: creatives?.level ?? null, data: creatives, kpis: p === "criativos" ? creativesKpis : undefined, nav: nav && p === "criativos" ? creativesNav : undefined, other: nav && p === "criativos" ? creativesOther : undefined, fit: nav && fit && !printing }}
         syncHours={syncHours}
+        trackingAlerts={!presenting || trackingInPresent ? trackingAlerts : undefined}
         syncedAt={syncedAt}
         timeZone={timeZone}
         pageCtx={ctxFor(p)}
@@ -626,6 +634,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
       {screen && periodHint}
       <span className="mb-2 shrink-0 rounded-chip bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-fg">{realLabel}</span>
       {isReal && syncStamp && <span className="mb-2 shrink-0">{syncStamp}</span>}
+      {isReal && trackingChip && (!presenting || trackingInPresent) && <span className="mb-2 shrink-0">{trackingChip}</span>}
       {/* fora do painel (link público) não há barra: as ações, se houver, ficam aqui. Elas medem a largura desta linha. */}
       {!screen && actions && (
         <>
@@ -802,6 +811,7 @@ export function DashboardBody({ dataset, sourceExtras: realExtras, linkedPlatfor
               )}
               <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] font-medium text-fg">{realLabel}</span>
               {isReal && syncStamp}
+              {isReal && trackingChip && (!presenting || trackingInPresent) && trackingChip}
               {actions && !isReal && <PendingChip label="Modelo com dados de exemplo" detail="Os números são fictícios. Para os números das suas contas, crie um dashboard Meta Ads ou Google Ads · E-commerce." />}
             </>
           }

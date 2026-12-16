@@ -6,12 +6,14 @@
 // do dia a dia de cada campanha (as plataformas não mandam o liga/desliga) e o ritmo da verba só
 // aparece com a verba do mês definida.
 
-import { AlertTriangle, Bell, ChevronRight, Clock, Flame, ImageOff, PanelRightClose, PanelRightOpen, TrendingUp, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, Bell, ChevronRight, Clock, Flame, ImageOff, PanelRightClose, PanelRightOpen, TrendingUp, Wallet } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { PlatformId } from "@/features/accounts/platforms";
 import { filterAria, filterTone, useDashFilters } from "@/features/analytics/filter-context";
 import type { Campaign, Creative } from "@/features/metrics/source";
 import { BUDGET_INVITE } from "@/features/metrics/targets";
+import { describeAlert } from "@/features/tracking/describe";
+import type { TrackingAlertDTO } from "@/features/tracking/types";
 import type { PageId } from "@/features/templates/types";
 import { CreativeImage, isVideoFormat } from "../widgets/CreativeImage";
 import { MiniSpark } from "./extras";
@@ -162,7 +164,7 @@ export function StatusTable({ ctx, platform, limit, className = "" }: { ctx: Ctx
 
 export type Attention = {
   id: string;
-  kind: "campanha" | "verba" | "criativo" | "sync" | "convite";
+  kind: "campanha" | "verba" | "criativo" | "sync" | "convite" | "rastreamento";
   tone: "bad" | "warn" | "info";
   title: string;
   detail: string;
@@ -182,10 +184,16 @@ export function timingOf(ctx: Ctx): { past: boolean; maturing: boolean; now: str
 }
 
 /** Tudo o que pede atenção agora, o mais grave primeiro. */
-export function attentionOf(ctx: Ctx, syncHours?: number): { items: Attention[]; pace: Pacing | null } {
+export function attentionOf(ctx: Ctx, syncHours?: number, tracking?: TrackingAlertDTO[]): { items: Attention[]; pace: Pacing | null } {
   const items: Attention[] = [];
   if (syncHours != null && syncHours > STALE_HOURS)
     items.push({ id: "sync", kind: "sync", tone: "bad", title: "Dados sem atualizar", detail: `A última sincronização foi há ${syncHours >= 48 ? `${Math.floor(syncHours / 24)} dias` : `${Math.floor(syncHours)} horas`}: os números podem estar atrasados.` });
+  // rastreamento: só os graves (o selo "Rastreamento" mostra todos)
+  for (const a of tracking ?? []) {
+    if (a.severity !== "high") continue;
+    const t = describeAlert(a);
+    items.push({ id: `t-${a.id}`, kind: "rastreamento", tone: "bad", title: t.title, detail: `${a.campaignName ?? a.accountName}: ${t.todo}` });
+  }
   for (const a of actionToday(ctx.ds.campaigns, avgCostOf(ctx), 8))
     items.push({ id: `c-${a.campaign.id}`, kind: "campanha", tone: a.reason === "sem resultado" ? "bad" : "warn", title: a.campaign.name, detail: a.detail, campaign: a.campaign });
   const pace = ctx.hideSpend ? null : pacing(ctx.ds);
@@ -204,7 +212,7 @@ export function attentionOf(ctx: Ctx, syncHours?: number): { items: Attention[];
 }
 
 const TONE_COLOR = { bad: C.red, warn: C.pinkFlat, info: C.fg2 };
-const KIND_ICON = { campanha: AlertTriangle, verba: Wallet, criativo: Flame, sync: Clock, convite: Wallet };
+const KIND_ICON = { campanha: AlertTriangle, verba: Wallet, criativo: Flame, sync: Clock, convite: Wallet, rastreamento: Activity };
 
 // recolher a lateral: a escolha fica guardada neste navegador
 const KEY = "vyz:pulso:atencao";
@@ -264,8 +272,8 @@ function AttentionRow({ a, onPage, pages, compact }: { a: Attention; onPage?: (p
  * Lateral "Atenção agora": aparece em todas as abas (menos em Ações de hoje, que é ela por
  * inteiro). Recolhida, vira uma faixa com o sino e a contagem.
  */
-export function AttentionPanel({ ctx, syncHours, pages, onPage, closed }: { ctx: Ctx; syncHours?: number; pages: PageId[]; onPage?: (p: PageId) => void; closed: boolean }) {
-  const { items } = attentionOf(ctx, syncHours);
+export function AttentionPanel({ ctx, syncHours, tracking, pages, onPage, closed }: { ctx: Ctx; syncHours?: number; tracking?: TrackingAlertDTO[]; pages: PageId[]; onPage?: (p: PageId) => void; closed: boolean }) {
+  const { items } = attentionOf(ctx, syncHours, tracking);
   const count = items.filter((a) => a.tone !== "info").length;
   const { past, maturing } = timingOf(ctx);
   const heading = past ? "Atenção no fim do período" : "Atenção agora";
@@ -343,9 +351,9 @@ function Section({ icon: Icon, title, note, children }: { icon: typeof Bell; tit
 }
 
 /** A aba inteira: cada item com o porquê, os números que mostram e o que dá para fazer. */
-export function ActionsPage({ ctx, syncHours, pages, onPage }: { ctx: Ctx; syncHours?: number; pages: PageId[]; onPage?: (p: PageId) => void }) {
+export function ActionsPage({ ctx, syncHours, tracking, pages, onPage }: { ctx: Ctx; syncHours?: number; tracking?: TrackingAlertDTO[]; pages: PageId[]; onPage?: (p: PageId) => void }) {
   const filters = useDashFilters();
-  const { items, pace } = attentionOf(ctx, syncHours);
+  const { items, pace } = attentionOf(ctx, syncHours, tracking);
   const avg = avgCostOf(ctx);
   const camps = actionToday(ctx.ds.campaigns, avg, 50);
   const tired = tiredCreatives(ctx.ds.creatives, 12);

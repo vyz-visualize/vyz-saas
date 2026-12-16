@@ -23,7 +23,7 @@ import { hashShareToken } from "./token";
 export type PublicBrand = { color: string | null; logoUrl: string | null; hideVyz: boolean };
 
 export type SharedDashboard =
-  | { kind: "ok"; db: DB; linkId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null }
+  | { kind: "ok"; db: DB; linkId: string; workspaceId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null }
   | { kind: "invalid" | "expired" | "revoked" | "unavailable" | "rate_limited" };
 
 export async function openSharedDashboard(token: string): Promise<SharedDashboard> {
@@ -49,7 +49,7 @@ export async function openSharedDashboard(token: string): Promise<SharedDashboar
   if (read.kind !== "ok") return read;
   const { dashboard, brand, tier } = read;
 
-  const base = { kind: "ok" as const, db: admin, linkId: link.id, hideSpend: link.hide_spend, dashboard, brand, tier };
+  const base = { kind: "ok" as const, db: admin, linkId: link.id, workspaceId: link.workspace_id, hideSpend: link.hide_spend, dashboard, brand, tier };
   // clicar para filtrar não é uma visita nova; o limite por IP lá em cima continua valendo
   if (await isInPageNavigation()) return base;
 
