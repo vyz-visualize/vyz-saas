@@ -16,7 +16,7 @@ Em todas as plataformas, use:
 
 **Plano:** todas as plataformas valem em todos os planos, sem restrição (`tier: "base"` em todas, em `src/features/accounts/platforms.ts`). As que ainda não funcionam entram em todos os planos quando ficarem prontas.
 
-**Funcionam de ponta a ponta hoje** (login, sincronização e dashboards; desde 16/12/2026): Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4 e os CRMs (RD Station, HubSpot, Pipedrive, Kommo e Salesforce). É a lista `AVAILABLE_PLATFORMS` (`src/features/accounts/platforms.ts`), a mesma que o site e o app citam. As outras estão **em desenvolvimento** (Mercado Ads) ou dependem de aprovação difícil da plataforma (X, Shopee).
+**Funcionam de ponta a ponta hoje** (login, sincronização e dashboards; desde 16/12/2026): Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4 e os CRMs (RD Station, HubSpot, Pipedrive, Kommo e Salesforce). É a lista `AVAILABLE_PLATFORMS` (`src/features/accounts/platforms.ts`), a mesma que o site e o app citam. O site e o app não citam mais "em desenvolvimento". Das outras, o Mercado Ads ainda não sincroniza e o X e a Shopee dependem de aprovação difícil da plataforma (X, Shopee).
 
 | Plataforma | Como entra | Otimiza pela API | No VYZ hoje | Na plataforma |
 |---|---|---|---|---|
@@ -25,9 +25,9 @@ Em todas as plataformas, use:
 | Google Ads | Login (OAuth) | Sim: pausar e orçamento | Funciona | Em produção desde 10/11/2026 (nível Exploração da API); falta a verificação do app no Google |
 | YouTube | Pelo login do Google Ads | Sim (é Google Ads) | As campanhas de vídeo vêm no Google Ads | Igual ao Google Ads |
 | GA4 | Login do Google, só leitura | Não | Funciona | Mesmo cliente OAuth do Google; Admin API e Data API ativadas |
-| TikTok Ads | Login (OAuth) | Sim: pausar e orçamento | Em desenvolvimento: login e sincronização no código | Falta o app aprovado e as credenciais |
-| LinkedIn Ads | Login (OAuth) | Não (só leitura) | Em desenvolvimento: login e sincronização no código | Falta o app aprovado e as credenciais |
-| RD Station CRM, HubSpot, Pipedrive, Kommo | Login (OAuth) | Não | Em desenvolvimento: login e leitura do CRM no código | Falta o app e as credenciais |
+| TikTok Ads | Login (OAuth) | Sim: pausar e orçamento | Funciona | Login ativo desde 16/12/2026 |
+| LinkedIn Ads | Login (OAuth) | Não (só leitura) | Funciona | Login ativo desde 16/12/2026 |
+| RD Station CRM, HubSpot, Pipedrive, Kommo | Login (OAuth) | Não | Funciona (leitura do CRM) | Login ativo desde 16/12/2026 |
 | Mercado Ads | Login (OAuth) | Não | Em desenvolvimento: login no código, sem sincronização | App ainda não criado (decisão de 10/11/2026) |
 | X Ads | Login (OAuth 1.0a), quando liberado | Não | Não conecta ainda (sem login no código e fora de `IMPORT_PLATFORMS`) | Depende de o X liberar a Ads API |
 | Shopee Ads | Planilha | Não | Importação por planilha | API só para parceiros aprovados |

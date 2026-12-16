@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Building2, Check, LayoutDashboard, LayoutTemplate, Plug, Users, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Check, LayoutDashboard, LayoutTemplate, Plug, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type PointerEvent, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
@@ -46,9 +46,6 @@ const TIERS: PlanId[] = ["base", "pro", "avancado"];
 
 // O que vale para qualquer plano: sai dos cartões e vai para o quadro abaixo deles.
 const COMMON: ReactNode[] = ["Dashboards responsivos", "App para iOS e Android"];
-
-// As que ainda não estão 100% (login, sincronização e dashboards): só no texto, sem ícone.
-const IN_DEVELOPMENT = "Mercado Ads e outras";
 
 /** O ícone de cada quantidade, o mesmo nos três cartões. */
 const QUANTITY_ICON: Partial<Record<PlanTipId, LucideIcon>> = { workspaces: Building2, accounts: Plug, dashboards: LayoutDashboard, members: Users };
@@ -135,13 +132,7 @@ function AllPlans() {
             ))}
           </ul>
         </div>
-        <p className="dotted mt-5 flex gap-2.5 pt-4 text-[14px] leading-relaxed text-fg-2">
-          <Wrench size={16} aria-hidden className="mt-0.5 shrink-0 text-accent" />
-          <span>
-            <span className="font-semibold text-fg">Em desenvolvimento:</span> {IN_DEVELOPMENT}. Cada uma entra em todos os planos assim que estiver 100%.
-          </span>
-        </p>
-        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px] text-fg">
+        <p className="dotted mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-4 text-[14px] text-fg">
           <span className="font-semibold">Também em todos os planos:</span>
           {COMMON.map((c, i) => (
             <span key={i} className="inline-flex items-center gap-1.5 text-fg-2">
