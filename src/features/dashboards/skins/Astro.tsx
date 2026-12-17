@@ -183,8 +183,10 @@ export function AstroSkin({ ctx, name, client, pages, active, onPage, periodLabe
       <style>{ASTRO_CSS}</style>
       <SkinBar palette={t} bar={bar} className="px-3 pt-3 @[1024px]:pl-[88px]" />
       <div className={`relative flex min-w-0 gap-3 p-3 ${screen ? "pb-[var(--screen-pb,7rem)]" : ""}`}>
-        {/* menu flutuante: 64 px com os ícones; abre para 256 px por cima do conteúdo (não empurra) */}
-        <div className={`relative hidden w-16 shrink-0 @[1024px]:block ${screen ? "sticky top-3 h-[calc(100dvh-1.5rem)] self-start" : ""}`}>
+        {/* menu flutuante: 64 px com os ícones; abre para 256 px por cima do conteúdo (não empurra).
+            O z-30 fica aqui e não só no menu: em tela cheia este bloco é sticky, e sticky cria uma
+            camada própria; sem o z, os cartões que vêm depois passavam por cima do menu aberto. */}
+        <div className={`relative z-30 hidden w-16 shrink-0 @[1024px]:block ${screen ? "sticky top-3 h-[calc(100dvh-1.5rem)] self-start" : ""}`}>
           <aside
             aria-label="Páginas do dashboard"
             data-open={open}

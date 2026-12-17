@@ -18,11 +18,11 @@ import type { MonthReport, SkinProps } from "./shared";
 
 type Tone = { fg: string; fg2: string; line: string; accent: string; accentSoft: string; dark: string; card: string };
 
-type Chapter = { id: string; title: string; question: string; blocks: string[]; layout: "stack" | "four" | "two" | "one" };
+type Chapter = { id: string; title: string; question: string; blocks: string[]; layout: "overview" | "four" | "two" | "one" };
 
 function chaptersOf(monthOn: boolean, monthName: string): Chapter[] {
   return [
-    { id: "resumo", title: "Resumo", question: "O que aconteceu, numa frase, e o que se destacou.", blocks: ["s-resumo", "s-destaques"], layout: "stack" },
+    { id: "resumo", title: "Resumo", question: "Os números do período, o que aconteceu numa frase e o que se destacou.", blocks: ["s-kpis", "s-resumo", "s-destaques"], layout: "overview" },
     { id: "numeros", title: "Os números", question: "Quanto custou cada resultado, quanto voltou e onde foi o investimento.", blocks: ["s-cpa", "s-receita", "s-roas", "s-plataformas"], layout: "four" },
     { id: "mudou", title: "O que mudou", question: monthOn ? `O mês contra ${monthName}, e o que explica a diferença.` : "Este período contra o anterior, e quais campanhas explicam a diferença.", blocks: ["s-comparativo", "s-cascata"], layout: "two" },
     { id: "campanhas", title: "Campanhas", question: "Cada campanha com o investimento e o resultado; escolha uma para o detalhe.", blocks: ["s-campanhas"], layout: "one" },
@@ -31,7 +31,7 @@ function chaptersOf(monthOn: boolean, monthName: string): Chapter[] {
 
 /** Altura de cada bloco no capítulo (rolagem) e na apresentação (uma tela). */
 const HEIGHT: Record<Chapter["layout"], { flow: string; present: string; cols: string }> = {
-  stack: { flow: "", present: "", cols: "grid gap-4" },
+  overview: { flow: "", present: "", cols: "grid gap-4 @[1180px]:grid-cols-12" },
   four: { flow: "h-[300px]", present: "h-[min(46vh,420px)]", cols: "grid grid-cols-1 gap-4 @[560px]:grid-cols-2 @[1000px]:grid-cols-4" },
   two: { flow: "h-[400px]", present: "h-[min(62vh,560px)]", cols: "grid gap-4 @[900px]:grid-cols-2" },
   one: { flow: "@[900px]:h-[600px]", present: "@[900px]:h-[min(70vh,680px)]", cols: "grid" },
@@ -78,11 +78,14 @@ export function LavandaReport({
   const body = (c: Chapter, presenting: boolean) => {
     const h = HEIGHT[c.layout];
     const blocks = c.blocks.filter((b) => present.has(b));
+    // no resumo, os números de ponta a ponta e, embaixo, o texto ao lado dos destaques (os dois juntos só quando há os dois)
+    const pair = blocks.includes("s-resumo") && blocks.includes("s-destaques");
+    const span = (b: string) => (c.layout !== "overview" ? "" : !pair || b === "s-kpis" ? "@[1180px]:col-span-12" : b === "s-resumo" ? "@[1180px]:col-span-5" : "@[1180px]:col-span-7");
     return (
       <div className={h.cols}>
         {blocks.map((b) => (
           // numa coluna só (celular), o bloco de plataformas não tem gráfico que preencha a altura fixa: fica com a dele
-          <div key={b} className={`min-h-0 min-w-0 [&>*]:h-full [&>*]:min-w-0 ${presenting ? h.present : b === "s-plataformas" && c.layout === "four" ? "@[560px]:h-[300px]" : h.flow}`} data-bloco={b}>
+          <div key={b} className={`min-h-0 min-w-0 [&>*]:h-full [&>*]:min-w-0 ${span(b)} ${presenting ? h.present : b === "s-plataformas" && c.layout === "four" ? "@[560px]:h-[300px]" : h.flow}`} data-bloco={b}>
             {nodes[b]}
           </div>
         ))}
@@ -96,29 +99,58 @@ export function LavandaReport({
     );
   };
 
-  const heading = (c: Chapter, i: number, big = false) => (
-    <header className={big ? "mb-5" : "mb-3"}>
-      <p className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: T.accent }}>
-        Capítulo {i + 1}
-      </p>
-      <h3 className={`font-bold tracking-tight ${big ? "text-[30px]" : "text-[20px]"}`}>{c.title}</h3>
-      <p className={big ? "text-[14px]" : "text-[12.5px]"} style={{ color: T.fg2 }}>
-        {c.question}
-      </p>
-    </header>
-  );
+  const heading = (c: Chapter, i: number, big = false) =>
+    big ? (
+      <header className="mb-5">
+        <p className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: T.accent }}>
+          Capítulo {i + 1}
+        </p>
+        <h3 className="text-[30px] font-bold tracking-tight">{c.title}</h3>
+        <p className="text-[14px]" style={{ color: T.fg2 }}>
+          {c.question}
+        </p>
+      </header>
+    ) : (
+      // na rolagem, o capítulo numa linha só: o número, o nome e a pergunta que ele responde
+      <header className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h3 className="flex items-baseline gap-2 text-[18px] font-bold tracking-tight">
+          <span className="text-[12px] font-bold tnum" style={{ color: T.accent }} aria-label={`Capítulo ${i + 1}`}>
+            {String(i + 1).padStart(2, "0")}
+          </span>
+          {c.title}
+        </h3>
+        <p className="text-[12.5px]" style={{ color: T.fg2 }}>
+          {c.question}
+        </p>
+      </header>
+    );
 
   return (
     <div style={themeVars(palette)} data-relatorio>
       {/* índice: os capítulos, os anexos (as outras abas), o mês fechado e o apresentar */}
       <nav aria-label="Índice do relatório" className="rounded-[20px] border p-4" style={{ borderColor: T.line, background: T.card }}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="min-w-0 basis-full text-[12px] @[640px]:flex-1 @[640px]:basis-auto" style={{ color: T.fg2 }}>
+          <p className="min-w-0 basis-full text-[12px] @[640px]:basis-auto" style={{ color: T.fg2 }}>
             <strong className="text-[14px] font-bold" style={{ color: T.fg }}>
               Relatório do período
             </strong>{" "}
             · {when}
           </p>
+          {/* os capítulos na mesma linha do título (no estreito, descem) */}
+          <ol className="flex min-w-0 flex-1 basis-full flex-wrap gap-1.5 @[640px]:basis-0">
+            {chapters.map((c, i) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => document.getElementById(`capitulo-${c.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium"
+                  style={{ background: "#f2f3f8", color: T.fg }}
+                >
+                  <span className="font-bold tnum" style={{ color: T.accent }}>{i + 1}</span> {c.title}
+                </button>
+              </li>
+            ))}
+          </ol>
           {month && (monthOn ? (
             <span className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold" style={{ background: "#eeedfd", color: T.accent }} data-mes-fechado="on">
               <CalendarCheck size={15} aria-hidden /> Mês anterior fechado
@@ -134,22 +166,8 @@ export function LavandaReport({
             </button>
           )}
         </div>
-        <ol className="mt-3 flex flex-wrap gap-1.5">
-          {chapters.map((c, i) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => document.getElementById(`capitulo-${c.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium"
-                style={{ background: "#f2f3f8", color: T.fg }}
-              >
-                <span className="font-bold tnum" style={{ color: T.accent }}>{i + 1}</span> {c.title}
-              </button>
-            </li>
-          ))}
-        </ol>
         {annexes.length > 0 && onPage && (
-          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[11.5px]" style={{ color: T.fg2 }}>
+          <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px]" style={{ color: T.fg2 }}>
             <Paperclip size={13} aria-hidden /> Anexos:
             {annexes.map((p) => (
               <button key={p} type="button" onClick={() => onPage(p)} className="rounded-full border px-2.5 py-1 text-[11.5px]" style={{ borderColor: T.line, color: T.fg }}>
@@ -161,7 +179,7 @@ export function LavandaReport({
       </nav>
 
       {chapters.map((c, i) => (
-        <section key={c.id} id={`capitulo-${c.id}`} className="mt-8 scroll-mt-4" data-capitulo={c.id}>
+        <section key={c.id} id={`capitulo-${c.id}`} className="mt-6 scroll-mt-4" data-capitulo={c.id}>
           {heading(c, i)}
           {body(c, false)}
         </section>

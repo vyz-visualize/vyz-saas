@@ -44,6 +44,7 @@ import { BulletBar, MoveTag, PacingChart } from "./extras";
 import { FullName } from "./FullName";
 import { campaignMovers, dayNotes, lastFullDay, maturingTail, pacing, yesterdayVsWeek } from "./insights";
 import { SkinGrid } from "./SkinGrid";
+import { KpiStrip, type KpiTone } from "./KpiStrip";
 import { SkinCreatives } from "./CreativeViews";
 import { PulsoFunnel } from "./TabViews";
 import { ActionsPage, AttentionPanel, C, PlatformStatus, StatusTable, TiredStrip, TONE, useAttentionClosed } from "./PulsoParts";
@@ -60,6 +61,7 @@ import {
   int,
   label,
   money,
+  platformName,
   value,
   type SkinProps,
 } from "./shared";
@@ -69,6 +71,19 @@ import {
 const CHART: SkinPalette = { scheme: "dark", bg: "#2e1f78", card: "#5434d4", fg: "#ffffff", fg2: "rgb(255 255 255 / 0.75)", line: "rgb(255 255 255 / 0.25)", accent: "#ff7ab8", accentSoft: "#4a1f45", onAccent: "#ffffff", muted: "rgb(255 255 255 / 0.3)", error: "#ffd0c8", errorSoft: "#5a2a3a", good: "#8ff0b0" };
 
 // controles e outras abas: os componentes padrão no escuro do visual, com o roxo de destaque
+/** A fileira de números no escuro do Pulso; o primeiro número no rosa do visual. */
+const KPI_TONE: KpiTone = {
+  card: C.card,
+  line: C.line,
+  fg: C.fg,
+  fg2: C.fg2,
+  good: C.green,
+  bad: C.red,
+  spark: "#8b6cff",
+  radius: 20,
+  lead: { bg: C.pink, fg: "#ffffff", fg2: "rgb(255 255 255 / 0.82)", spark: "#ffffff", shadow: "0 14px 36px rgba(222,47,126,.28)" },
+};
+
 const PAGE: SkinPalette = { scheme: "dark", bg: C.frame, card: C.card, fg: C.fg, fg2: C.fg2, line: C.line, accent: "#8b6cff", accentSoft: "#2a2152", onAccent: "#ffffff", muted: "#3b3268", error: "#ff6b8b", errorSoft: "#3a1626", good: C.green };
 
 /** Ícone de cada aba na barra lateral (o nome vai embaixo). */
@@ -197,6 +212,17 @@ export function PulsoSkin({
   const costNow = ctx.cur[cost];
   const costTrend = change(ctx, cost);
   const goalOk = withGoal ? costNow <= ctx.ds.goal : null;
+  // o custo por resultado em cada plataforma (com duas ou mais com resultado; sem investimento oculto)
+  const costByPlatform = ctx.ds.adPlatforms
+    .map((p) => {
+      const own = ctx.ds.campaigns.filter((c) => c.platform === p);
+      const conversions = own.reduce((a, c) => a + c.conversions, 0);
+      return { id: p, cost: conversions > 0 ? own.reduce((a, c) => a + c.spend, 0) / conversions : 0 };
+    })
+    .filter((p) => p.cost > 0)
+    .sort((a, b) => a.cost - b.cost)
+    .slice(0, 3);
+  const costMax = Math.max(1, ...costByPlatform.map((p) => p.cost));
   const convWord = label(ctx, "conversions").toLowerCase();
   const costWord = label(ctx, cost).replace(/^Custo por /i, "por ");
 
@@ -340,8 +366,9 @@ export function PulsoSkin({
                 // nada em branco: sem campanhas no período (só GA4 ou orgânico), a tabela sai
                 hide={campaigns.length ? [] : ["s-tabela"]}
                 nodes={{
+                  "s-kpis": <KpiStrip ctx={ctx} tone={KPI_TONE} />,
                   "s-visao": (
-                    <section className="relative min-w-0 overflow-hidden rounded-[24px] text-white shadow-[0_18px_50px_rgba(84,52,212,.35)]" style={{ background: C.purple }}>
+                    <section className="relative flex min-w-0 flex-col overflow-hidden rounded-[24px] text-white shadow-[0_18px_50px_rgba(84,52,212,.35)]" style={{ background: C.purple }}>
                       <div className="flex items-center justify-between px-5 pt-5">
                         <h3 className="text-[17px] font-bold tracking-tight">Visão geral</h3>
                         <button
@@ -352,7 +379,8 @@ export function PulsoSkin({
                           {mode === "dia" ? "Diário" : "Semanal"} <ChevronDown size={13} />
                         </button>
                       </div>
-                      <ChartTheme palette={CHART} className="mt-2 flex h-[150px] min-h-0 flex-col">
+                      {/* no encaixe, o gráfico fica com a altura que sobra (a fileira de números ocupa o topo) */}
+                      <ChartTheme palette={CHART} className="mt-2 flex h-[150px] min-h-0 flex-col [[data-fit-on]_&]:h-auto [[data-fit-on]_&]:min-h-[96px] [[data-fit-on]_&]:flex-1">
                         <FlowLines
                           className="flex-1"
                           wavy
@@ -450,7 +478,7 @@ export function PulsoSkin({
                     </section>
                   ),
                   "s-custo": (
-                    <section className="relative min-w-0 overflow-hidden rounded-[22px] text-white shadow-[0_18px_50px_rgba(222,47,126,.3)]" style={{ background: C.pink }}>
+                    <section className="relative flex min-w-0 flex-col overflow-hidden rounded-[22px] text-white shadow-[0_18px_50px_rgba(222,47,126,.3)]" style={{ background: C.pink }}>
                       <div className="flex items-center gap-4 rounded-[22px] p-4" style={{ background: "rgba(255,255,255,.12)" }}>
                         <span className="grid size-[56px] shrink-0 place-items-center rounded-[16px] border border-white/30 bg-white/15">
                           <TrendingUp size={26} />
@@ -464,10 +492,27 @@ export function PulsoSkin({
                           )}
                         </div>
                       </div>
+                      {/* onde o resultado sai mais barato: o custo em cada plataforma, do menor para o maior */}
+                      {costByPlatform.length > 1 && !ctx.hideSpend && (
+                        <ul className="relative mx-4 mt-3 space-y-2" data-custo-plataforma aria-label={`${label(ctx, cost)} em cada plataforma, pelas conversões que ela informa`}>
+                          <li className="text-[10.5px] text-white/70">Em cada plataforma, pelo que ela informa</li>
+                          {costByPlatform.map((p) => (
+                            <li key={p.id} className="text-[11px]">
+                              <p className="flex items-baseline justify-between gap-2">
+                                <span className="truncate text-white/85">{platformName(p.id)}</span>
+                                <strong className="font-semibold tnum">{money(ctx, p.cost)}</strong>
+                              </p>
+                              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden>
+                                <div className="h-full rounded-full bg-white" style={{ width: `${Math.max(6, (p.cost / costMax) * 100)}%` }} />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] opacity-40" aria-hidden>
                         <Spark values={costSeries} color="#ffffff" variant="solid" strokeWidth={0} endDot={false} className="h-full" />
                       </div>
-                      <div className="relative flex items-end justify-between gap-3 p-4 pt-2">
+                      <div className="relative mt-auto flex items-end justify-between gap-3 p-4 pt-2">
                         <div className="min-w-0">
                           <p className="text-[26px] leading-tight font-bold tnum">{value(ctx, cost)}</p>
                           <p className="text-[11px] text-white/85">
