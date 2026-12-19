@@ -23,3 +23,9 @@ export const BILLING_LIVE = false;
  * abri-la, mas não indexar) e só as páginas legais são indexáveis. true = indexa o site público (o painel continua fora).
  */
 export const SITE_INDEXABLE = false;
+
+/**
+ * Motor com IA (Claude + ferramentas de leitura) para o Assistente VYZ nos planos elegíveis.
+ * false = desliga a IA para todos e volta ao motor local (LocalEngine).
+ */
+export const AGENT_LLM = true;

@@ -32,7 +32,9 @@ export const PLAN_TIPS = {
   creativesCompare: "Coloca dois ou mais anúncios lado a lado para você ver qual trouxe mais resultado e quanto cada um custou.",
   share: "Você envia o dashboard para o cliente por um link, que abre no navegador, ou baixa em PDF para mandar como arquivo.",
   assistant:
-    "O Assistente VYZ é a inteligência artificial do painel: você pergunta sobre os números com as suas palavras e ele responde. No chat, por escrito. Na voz, você fala no microfone e ele responde em voz alta.",
+    "O Assistente VYZ responde perguntas sobre os seus números direto no painel e no app. No Básico, responde perguntas rápidas por chat. A partir do Padrão, analisa campanhas com inteligência artificial. No Avançado, também funciona por voz.",
+  agentAi:
+    "O VYZ com inteligência artificial analisa campanhas, criativos, metas e alertas de rastreamento em tempo real, respondendo em linguagem natural com os números reais da sua conta.",
   voice: "Você pergunta falando, pelo microfone, e o Assistente VYZ responde em voz alta com a leitura dos números do dashboard.",
   mmm: "MMM (modelagem de mix de marketing) é uma análise estatística que estima quanto cada canal de anúncio gerou de resultado de verdade, além do último clique. A análise preditiva projeta como o mês deve fechar. As correlações mostram quais números sobem e descem juntos.",
   mcp: "MCP é um padrão para ligar o VYZ à inteligência artificial que você já usa, para ela consultar os seus números direto na fonte. Ainda não está disponível: chega em breve nos planos Padrão e Avançado.",
@@ -40,7 +42,7 @@ export const PLAN_TIPS = {
 
   // ---- "tudo do plano de baixo" ----
   allOfBase: "O que o Básico tem também vem neste plano: todas as plataformas, a visão geral, o link para o cliente, o PDF e o Assistente VYZ por chat.",
-  allOfPro: "O que o Padrão tem também vem neste plano, incluindo a galeria de criativos e os usuários ilimitados.",
+  allOfPro: "O que o Padrão tem também vem neste plano, incluindo o VYZ com IA, a galeria de criativos e os usuários ilimitados.",
 } as const;
 
 export type PlanTipId = keyof typeof PLAN_TIPS;

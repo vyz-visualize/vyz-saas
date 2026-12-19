@@ -96,6 +96,7 @@ function dashCard(tier: PlanId, period: Period): Card {
       pitch: "Tudo do Básico, com mais layouts, mais páginas e mais contas por cliente.",
       features: [
         { text: "Tudo do Básico", tip: "allOfBase" },
+        { text: "VYZ com IA: analise suas campanhas conversando", tip: "agentAi" },
         { text: "Criativos em galeria, com previews", tip: "creativesGallery" },
       ],
     };

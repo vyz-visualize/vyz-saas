@@ -72,6 +72,7 @@ function toEntitlements(row: Tables<"workspace_access"> | null): Entitlements | 
     audio: row.audio === "soon" ? "soon" : "none",
     customDashboards: !!row.custom_dashboards,
     agentChat: !!row.agent_chat,
+    agentAi: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].agentAi,
     maxAccountsPerPlatform: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].maxAccountsPerPlatform,
     agentVoice: !!row.agent_voice,
     // como os criativos: vêm do plano do código (o banco não guarda)

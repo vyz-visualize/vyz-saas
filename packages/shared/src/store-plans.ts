@@ -68,6 +68,7 @@ export const STORE_PLAN_HIGHLIGHTS: Record<StorePlanTier, string[]> = {
     "Até 10 dashboards",
     "Usuários ilimitados",
     "Tudo do Básico",
+    "VYZ com IA: analise campanhas conversando",
     "Galeria de criativos",
   ],
   avancado: [
