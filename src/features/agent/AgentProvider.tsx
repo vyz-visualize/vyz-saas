@@ -6,12 +6,12 @@
 // no painel".
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { setTheme } from "@/components/ui/ThemeToggle";
 import { hasFilters, parseFilters } from "@/features/analytics/filters";
 import { useWorkspace } from "@/features/workspace/workspace";
-import { getAgentContext } from "@/server/agent/actions";
-import { createEngine, type AgentAnswer, type AgentContext, type AgentTarget, type VyzEngine } from "./engine";
+import { askAgent } from "@/server/agent/actions";
+import type { AgentAnswer, AgentTarget } from "./engine";
 import type { MascotState } from "./Mascot";
 import { listen, speak, stripWakeWord } from "./voice";
 
@@ -55,17 +55,18 @@ function dashboardFocus() {
   return dashboardId && hasFilters(parseFilters(new URLSearchParams(search))) ? { dashboardId, search } : undefined;
 }
 
-/** Contexto do servidor (plano, uso e números dos dashboards) e a resposta do motor. */
-async function answerFor(engine: VyzEngine, question: string): Promise<AgentAnswer> {
-  let result: Awaited<ReturnType<typeof getAgentContext>>;
+/** Envia a pergunta para o servidor (VYZ com IA nos planos elegíveis ou motor local) e guarda o histórico. */
+async function answerFor(question: string, conversationId: string | null): Promise<{ answer: AgentAnswer; conversationId: string | null; engine: "llm" | "local" }> {
+  let result: Awaited<ReturnType<typeof askAgent>>;
   try {
-    result = await getAgentContext(dashboardFocus(), openDashboardId());
+    result = await askAgent({ question, focus: dashboardFocus(), openDashboardId: openDashboardId(), conversationId });
   } catch {
     result = { ok: false, error: { code: "unknown", message: "Não consegui falar com o servidor. Confira a conexão e tente de novo." } };
   }
-  if (!result.ok) return { text: result.error.message, spoken: result.error.message, understood: false };
-  const ctx: AgentContext = result.data;
-  return engine.ask(question, ctx);
+  if (!result.ok) {
+    return { answer: { text: result.error.message, spoken: result.error.message, understood: false }, conversationId, engine: "local" };
+  }
+  return result.data;
 }
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -90,8 +91,9 @@ function highlightWhenReady(metric: string, timeout = 4000) {
 
 export function AgentProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { ent } = useWorkspace();
-  const engine = useMemo(() => createEngine(), []);
+  const { ent, session } = useWorkspace();
+  const conversationId = useRef<string | null>(null);
+  const [engineLabel, setEngineLabel] = useState(ent.agentAi || Boolean(session?.access.trial) ? "VYZ IA" : "local");
   const [open, setOpenState] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -192,7 +194,10 @@ export function AgentProvider({ children }: { children: ReactNode }) {
       setMessages((ms) => [...ms, { id: userId, role: "user", text: q, shown: q.length }]);
       setBusy(true);
       const t0 = performance.now();
-      const answer = await answerFor(engine, q);
+      const res = await answerFor(q, conversationId.current);
+      conversationId.current = res.conversationId;
+      setEngineLabel(res.engine === "llm" ? "VYZ IA" : "local");
+      const answer = res.answer;
       // um respiro mínimo de "pensando" (o motor local responde na hora)
       const wait = reduced() ? 0 : Math.max(0, 350 - (performance.now() - t0));
       if (wait) await new Promise((r) => window.setTimeout(r, wait));
@@ -213,7 +218,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
       }
       reveal(id, answer.text.length, () => setBusy(false));
     },
-    [busy, engine, reveal, runAction, silence, speakerOn, voiceAllowed],
+    [busy, reveal, runAction, silence, speakerOn, voiceAllowed],
   );
 
   const toggleMic = useCallback(() => {
@@ -246,6 +251,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => {
     window.clearInterval(typing.current);
     silence();
+    conversationId.current = null;
     setBusy(false);
     setMessages([]);
     setMicError(null);
@@ -272,7 +278,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
     clear,
     busy,
     mascot,
-    engineLabel: engine.label,
+    engineLabel,
     voiceAllowed,
     speakerOn,
     setSpeakerOn: (v) => {

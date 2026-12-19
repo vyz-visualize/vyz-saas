@@ -25,6 +25,13 @@ export const RATE_RULES = {
   whatsapp_test_user: { windowSeconds: 60 * 60, max: 3 },
   /** "Pedir ao Vyz" com o Claude: cada pedido custa uma chamada à API. */
   ask_layout_user: { windowSeconds: 60 * 60, max: 40 },
+  /** Assistente VYZ com IA: cotas por hora e por dia por plano (Pro e teste grátis, Avançado, Personalizado). */
+  agent_ai_pro_hour: { windowSeconds: 60 * 60, max: 20 },
+  agent_ai_pro_day: { windowSeconds: 24 * 60 * 60, max: 100 },
+  agent_ai_avancado_hour: { windowSeconds: 60 * 60, max: 40 },
+  agent_ai_avancado_day: { windowSeconds: 24 * 60 * 60, max: 300 },
+  agent_ai_personalizado_hour: { windowSeconds: 60 * 60, max: 60 },
+  agent_ai_personalizado_day: { windowSeconds: 24 * 60 * 60, max: 600 },
   /** Acessos de cliente gerados pelo app (cada um pode criar um login). */
   client_access_user: { windowSeconds: 60 * 60, max: 40 },
   /** Sinais de visita do cliente no app (ao abrir e a cada 30 s com a tela aberta). */

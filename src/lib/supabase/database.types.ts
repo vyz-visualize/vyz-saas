@@ -47,6 +47,120 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_conversations: {
+        Row: {
+          id: string
+          workspace_id: string
+          project_id: string | null
+          user_id: string
+          title: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          project_id?: string | null
+          user_id: string
+          title?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          project_id?: string | null
+          user_id?: string
+          title?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_conversations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_conversations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_messages: {
+        Row: {
+          id: string
+          conversation_id: string
+          workspace_id: string
+          user_id: string
+          role: string
+          content: string
+          reply: Json | null
+          tools_used: Json | null
+          engine: string | null
+          model: string | null
+          input_tokens: number | null
+          output_tokens: number | null
+          cache_read_tokens: number | null
+          latency_ms: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          conversation_id: string
+          workspace_id: string
+          user_id: string
+          role: string
+          content: string
+          reply?: Json | null
+          tools_used?: Json | null
+          engine?: string | null
+          model?: string | null
+          input_tokens?: number | null
+          output_tokens?: number | null
+          cache_read_tokens?: number | null
+          latency_ms?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          conversation_id?: string
+          workspace_id?: string
+          user_id?: string
+          role?: string
+          content?: string
+          reply?: Json | null
+          tools_used?: Json | null
+          engine?: string | null
+          model?: string | null
+          input_tokens?: number | null
+          output_tokens?: number | null
+          cache_read_tokens?: number | null
+          latency_ms?: number | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_messages_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ad_accounts: {
         Row: {
           id: string

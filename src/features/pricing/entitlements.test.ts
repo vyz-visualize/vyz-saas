@@ -159,3 +159,12 @@ describe("páginas personalizadas por plano", () => {
     expect(row.tip).not.toContain("—");
   });
 });
+
+describe("Assistente VYZ com IA por plano", () => {
+  it("libera IA a partir do Padrão (pro), mantendo Básico no chat local", () => {
+    expect(TIERS.map((t) => ENTITLEMENTS[t].agentAi)).toEqual([false, true, true, true]);
+    const row = LIMIT_ROWS.find((r) => r.label === "Assistente VYZ")!;
+    expect(LIMIT_TIERS.map((t) => row.value(t))).toEqual(["chat", "chat com IA", "IA + voz"]);
+    expect(STORE_PLAN_HIGHLIGHTS.pro.some((h) => /IA/i.test(h))).toBe(true);
+  });
+});
