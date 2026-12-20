@@ -6,12 +6,14 @@ import { creativesLanding } from "@/features/analytics/creatives/tabs";
 import { parseFilters } from "@/features/analytics/filters";
 import { LiveDashboard, LiveDashboardSkeleton } from "@/features/analytics/LiveDashboard";
 import { CoverageNotice } from "@/features/dashboards/CoverageNotice";
+import { hasCoverSkin } from "@/features/dashboards/skins/blocks";
 import { periodFromQuery } from "@/features/dashboards/model";
 import { PeriodNav } from "@/features/dashboards/PeriodNav";
 import { SampleDashboard } from "@/features/dashboards/SampleDashboard";
 import { showsSampleData } from "@/features/dashboards/sample-gate";
 import { PublicShell, ShareMessage } from "@/features/share/SharedDashboard";
 import { anyDashboardTemplate } from "@/features/templates/live";
+import { loadCoverData } from "@/server/dashboards/cover";
 import { loadDashboardData } from "@/server/dashboards/real-data";
 import { openAppView } from "@/server/share/app-view";
 
@@ -80,12 +82,16 @@ export default async function Page({ params, searchParams }: PageProps<"/app/d/[
   const template = anyDashboardTemplate(d.templateId);
   const { realData, linkedPlatforms, sourceExtras, mmm, coverage } = showsSampleData(d) ? {} : await loadDashboardData(d, template, { period, customDays, range, db: view.db });
   if (!realData) return <ShareMessage kind="sample" />;
+  // mesmas metas e mesma capa do painel: a capa dos visuais com capa (Fachada) e a planilha do lançamento (capa e MMM)
+  const cover = hasCoverSkin(template?.skin) || d.pages.includes("mmm") ? await loadCoverData(view.db, d.id, view.workspaceId) : undefined;
+  // só leitura: o código e o e-mail de serviço da planilha servem para conectar a planilha no painel, e não vão para quem só vê
+  const coverData = cover ? { ...cover, code: "", serviceEmail: null } : undefined;
   return (
     <div data-app-view>
       <PublicShell brand={view.brand} bleed>
         <CoverageNotice coverage={coverage} />
         <SampleDashboard
-          dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout }}
+          dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout, metricGoals: d.metricGoals }}
           brand={{ color: view.brand.color ?? "", logo: view.brand.logoUrl ?? undefined, hideVyz: view.brand.hideVyz }}
           fullScreen
           embedded
@@ -97,6 +103,7 @@ export default async function Page({ params, searchParams }: PageProps<"/app/d/[
           linkedPlatforms={linkedPlatforms}
           sourceExtras={sourceExtras}
           mmmReadiness={mmm}
+          coverData={coverData}
         />
       </PublicShell>
     </div>
