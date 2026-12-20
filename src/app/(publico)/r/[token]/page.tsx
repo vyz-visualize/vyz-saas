@@ -8,9 +8,11 @@ import { creativesLanding } from "@/features/analytics/creatives/tabs";
 import { parseFilters } from "@/features/analytics/filters";
 import { LiveDashboard, LiveDashboardSkeleton } from "@/features/analytics/LiveDashboard";
 import { periodFromQuery } from "@/features/dashboards/model";
+import { hasCoverSkin } from "@/features/dashboards/skins/blocks";
 import { PeriodNav } from "@/features/dashboards/PeriodNav";
 import { showsSampleData } from "@/features/dashboards/sample-gate";
 import { anyDashboardTemplate } from "@/features/templates/live";
+import { loadCoverData } from "@/server/dashboards/cover";
 import { loadDashboardData } from "@/server/dashboards/real-data";
 import { appPathOf } from "@/features/share/message";
 import { appPublished } from "@/lib/store-links";
@@ -78,6 +80,10 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   const template = anyDashboardTemplate(d.templateId);
   const { realData, linkedPlatforms, sourceExtras, mmm, coverage } = showsSampleData(d) ? {} : await loadDashboardData(d, template, { period, customDays, range, db: shared.db });
   if (!realData) return <ShareMessage kind="sample" />;
+  // mesmas metas e mesma capa do painel (a capa dos visuais com capa e a planilha do lançamento), como em /app/d
+  const cover = hasCoverSkin(template?.skin) || d.pages.includes("mmm") ? await loadCoverData(shared.db, d.id, shared.workspaceId) : undefined;
+  // só leitura: o código e o e-mail de serviço da planilha servem para conectar a planilha no painel, e não vão para o cliente
+  const coverData = cover ? { ...cover, code: "", serviceEmail: null } : undefined;
   // selo "Rastreamento": interno do gestor; no link do cliente só com a opção do dashboard ligada
   const tracking = await loadDashboardTracking(shared.workspaceId, d.id, shared.db);
   const showTracking = tracking?.show ? tracking : null;
@@ -86,7 +92,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
       token={token}
       shell={{ brand: shared.brand, note }}
       coverage={coverage}
-      dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout }}
+      dashboard={{ id: d.id, templateId: d.templateId, name: d.name, client: d.client, pages: d.pages, pageTitles: d.pageTitles, settings: { ...d.settings, period, customDays, range }, metricPrefs: d.metricPrefs, layout: d.layout, metricGoals: d.metricGoals }}
       brand={{ color: shared.brand.color ?? "", logo: shared.brand.logoUrl ?? undefined, hideVyz: shared.brand.hideVyz }}
       footnote={
         // "Ver no app" só com o app numa loja: antes disso o cliente não teria onde baixar
@@ -110,6 +116,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
       linkedPlatforms={linkedPlatforms}
       sourceExtras={sourceExtras}
       mmmReadiness={mmm}
+      coverData={coverData}
       // o cliente vê os alertas; o "peça acesso ao dono do BM" é recado para a equipe
       trackingChip={showTracking ? <TrackingChip status={{ ...showTracking.status, notices: [] }} /> : undefined}
       trackingInPresent={!!showTracking}

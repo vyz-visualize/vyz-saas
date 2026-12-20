@@ -1860,3 +1860,16 @@ button:hover > * > .vyz3d .vyz3d-mouth { transform: scale(1.2, 1.12); }
 [data-visual="pulso"] [data-block] h3::before {
   background: linear-gradient(#ff7ab8, #8b6cff);
 }
+
+/* ---- Dashboard no celular: a página nunca rola para o lado ---------------- */
+/* Vale para o painel, o link do cliente e o dashboard dentro do app (/app/d). Tabelas e abas
+   largas continuam rolando dentro do próprio bloco (overflow-x: auto); aqui só se impede que um
+   bloco mais largo que a tela arraste a página inteira. clip não cria rolagem vertical nova. */
+@media (max-width: 767.98px) {
+  [data-ui="app"] .shell-content,
+  [data-public-screen],
+  [data-app-view] {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+}

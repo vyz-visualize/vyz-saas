@@ -21,7 +21,7 @@ const key = () => createHmac("sha256", serverEnv().SUPABASE_SERVICE_ROLE_KEY).up
 
 export const appViewToken = (userId: string, dashboardId: string) => signAppView(key(), userId, dashboardId);
 
-export type AppView = { kind: "ok"; db: DB; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null };
+export type AppView = { kind: "ok"; db: DB; workspaceId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null };
 
 export async function openAppView(token: string): Promise<AppView | { kind: "invalid" | "expired" | "unavailable" }> {
   const check = verifyAppView(key(), token);
@@ -50,5 +50,5 @@ export async function openAppView(token: string): Promise<AppView | { kind: "inv
 
   const read = await readDashboardWithBrand(admin, dash.workspace_id, dashboardId);
   if (read.kind !== "ok") return read;
-  return { kind: "ok", db: admin, hideSpend, dashboard: read.dashboard, brand: read.brand, tier: read.tier };
+  return { kind: "ok", db: admin, workspaceId: dash.workspace_id, hideSpend, dashboard: read.dashboard, brand: read.brand, tier: read.tier };
 }
