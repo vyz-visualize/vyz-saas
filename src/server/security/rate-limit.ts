@@ -22,7 +22,12 @@ export const RATE_RULES = {
   lp_submit_ip: { windowSeconds: 10 * 60, max: 20 },
   whatsapp_code_user: { windowSeconds: 60 * 60, max: 5 },
   whatsapp_code_phone: { windowSeconds: 60 * 60, max: 3 },
+  whatsapp_verify_user: { windowSeconds: 15 * 60, max: 10 },
   whatsapp_test_user: { windowSeconds: 60 * 60, max: 3 },
+  /** Notificação push de teste enviada pela tela Conta do app. */
+  push_test_user: { windowSeconds: 60 * 60, max: 5 },
+  /** Troca da senha provisória no primeiro acesso do cliente pelo app. */
+  temp_password_user: { windowSeconds: 60 * 60, max: 10 },
   /** "Pedir ao Vyz" com o Claude: cada pedido custa uma chamada à API. */
   ask_layout_user: { windowSeconds: 60 * 60, max: 40 },
   /** Assistente VYZ com IA: cotas por hora e por dia por plano (Pro e teste grátis, Avançado, Personalizado). */

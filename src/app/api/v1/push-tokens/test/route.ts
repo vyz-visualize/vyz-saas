@@ -6,12 +6,14 @@ import { z } from "zod";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
 import { loadWorkspaceInsights } from "@/server/insights/load";
 import { pushConfigured, sendPushToUser } from "@/server/push/send";
+import { hitRateLimit } from "@/server/security/rate-limit";
 
 const Input = z.object({ workspaceId: z.uuid().nullish() });
 
 export async function POST(request: Request) {
   const session = await bearerSession(request);
   if (!session) return unauthorized();
+  if (!(await hitRateLimit("push_test_user", session.userId))) return apiError("rate_limited", "Muitas tentativas. Espere um pouco.", 429);
   const { workspaceId } = Input.catch({}).parse(await request.json().catch(() => ({})));
   const cfg = pushConfigured();
   if (!cfg.ios && !cfg.android) return apiError("push:not_configured", "O envio de notificações ainda não foi configurado no servidor.", 503);
