@@ -76,6 +76,7 @@ export async function startWhatsappVerification(input: { phone: string; consent:
 export async function confirmWhatsappCode(input: { code: string }): Promise<ActionResult> {
   try {
     const s = await session();
+    if (!(await hitRateLimit("whatsapp_verify_user", s.user.id))) throw appError("rate_limited");
     const code = (input.code ?? "").replace(/\D/g, "");
     if (code.length !== 6) throw appError("validation", undefined, { code: "O código tem 6 dígitos." });
     const db = createAdminSupabase();
@@ -93,12 +94,19 @@ export async function confirmWhatsappCode(input: { code: string }): Promise<Acti
       throw appError("validation", undefined, { code: "Código expirado. Peça um novo." });
     }
     const ok = timingSafeEqual(Buffer.from(hashCode(sub.id, code)), Buffer.from(row.code_hash));
+    const { data: outcome, error: consumeError } = await db.rpc("whatsapp_code_consume", {
+      p_code_id: row.id,
+      p_matched: ok,
+      p_max_attempts: MAX_ATTEMPTS,
+    });
+    if (consumeError) throw fromPostgrest(consumeError);
+    if (outcome === -1) {
+      throw appError("validation", undefined, { code: "Código expirado. Peça um novo." });
+    }
     if (!ok) {
-      await db.from("whatsapp_verification_codes").update({ attempts: row.attempts + 1 }).eq("id", row.id);
-      throw appError("validation", undefined, { code: row.attempts + 1 >= MAX_ATTEMPTS ? "Muitas tentativas. Peça um novo código." : "Código incorreto." });
+      throw appError("validation", undefined, { code: outcome >= MAX_ATTEMPTS ? "Muitas tentativas. Peça um novo código." : "Código incorreto." });
     }
     const now = new Date().toISOString();
-    await db.from("whatsapp_verification_codes").update({ consumed_at: now }).eq("id", row.id);
     const { data: verified } = await db
       .from("whatsapp_subscriptions")
       .update({ verified_at: now, opted_in_at: now, opt_in_source: "painel", opted_out_at: null })

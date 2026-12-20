@@ -4791,6 +4791,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      whatsapp_code_consume: {
+        Args: {
+          p_code_id: string
+          p_matched: boolean
+          p_max_attempts?: number
+        }
+        Returns: number
+      }
       record_share_visit: {
         Args: {
           p_link_id: string
