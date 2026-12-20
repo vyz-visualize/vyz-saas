@@ -22,7 +22,7 @@
         "NSHumanReadableCopyright": "© 2026 VYZ Intelligence",
         "CFBundleDevelopmentRegion": "pt-BR"
       },
-      "buildNumber": "17"
+      "buildNumber": "18"
     },
     "locales": {
       "pt-BR": "./locales/pt-BR.json"
@@ -36,7 +36,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.vyz.painel",
-      "versionCode": 17,
+      "versionCode": 18,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE"
@@ -77,6 +77,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "lemosgustas-team",
+    "extra": {
+      "eas": {
+        "projectId": "4a8e0d0d-3e0b-4350-8215-12682ca4d9ea"
+      }
     }
   }
 }
