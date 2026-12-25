@@ -6,21 +6,19 @@
 // A página é dividida em abas (Conta, Workspace, Equipe, Atividade) para a pessoa não
 // rolar por tudo: a aba aberta fica no # do endereço, então dá para mandar o link dela.
 
-import { AlertTriangle, ArrowRight, ImageOff, LogIn } from "lucide-react";
+import { AlertTriangle, ArrowRight, LogIn } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { ColorField } from "@/components/ui/ColorField";
-import { Switch } from "@/components/ui/controls";
-import { FileInput } from "@/components/ui/FileInput";
+
 import { LockBadge, PageHeader, Tabs, TextField } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/Toast";
 import { ChangePasswordForm, SignOutEverywhereButton } from "@/features/auth/AccountSecurity";
 import { formatPhone } from "@/features/checkout/phone";
 import { relativeTime } from "@/features/integrations/sync-label";
-import { removeBrandLogo, updateProfile, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
+import { updateProfile, updateWorkspace } from "@/server/workspace/actions";
 import type { AccessEvent, ActivityItem, SettingsData } from "./dto";
-import { LOGO_ACCEPT, LOGO_HINT, logoProblem } from "./logo";
+import { WhiteLabelStudio } from "./WhiteLabelStudio";
 import { hasRole, ROLE_LABEL } from "./session";
 import { TeamSection } from "./TeamSection";
 import { useWorkspaceSession } from "./WorkspaceProvider";
@@ -147,87 +145,6 @@ function WorkspaceForm({ canEdit, notify }: { canEdit: boolean; notify: Notify }
         </button>
       )}
     </form>
-  );
-}
-
-// ---- marca: logo e cor (todos os planos); esconder a VYZ (Personalizado) -----------------
-
-function BrandForm({ canEdit, canHideVyz, notify }: { canEdit: boolean; canHideVyz: boolean; notify: Notify }) {
-  const { workspace } = useWorkspaceSession();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const run = (task: () => Promise<{ ok: boolean; error?: { message: string } }>, done: string) =>
-    start(async () => {
-      setError(null);
-      try {
-        const res = await task();
-        if (!res.ok) return setError(res.error?.message ?? "Não deu certo. Tente de novo.");
-        notify(done);
-      } catch {
-        // passou do limite de envio do servidor ou caiu a conexão
-        setError("Não foi possível enviar o arquivo. Tente uma imagem menor.");
-      }
-    });
-
-  const upload = (file: File) => {
-    const problem = logoProblem(file);
-    if (problem) return setError(problem);
-    const form = new FormData();
-    form.set("logo", file);
-    run(() => uploadBrandLogo(form), "Logo enviado.");
-  };
-
-  return (
-    <div className="space-y-5" aria-busy={pending}>
-      <div className="grid gap-4 md:grid-cols-[180px_1fr] md:items-start">
-        <div className="flex h-[112px] items-center justify-center rounded-[calc(var(--r-card)-4px)] border border-line bg-surface-2/60 p-3">
-          {workspace.brandLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- logo do Storage, tamanho livre
-            <img src={workspace.brandLogoUrl} alt={`Logo de ${workspace.name}`} className="max-h-full max-w-full object-contain" />
-          ) : (
-            <span className="flex flex-col items-center gap-1 text-[12px] text-fg-2">
-              <ImageOff size={20} aria-hidden /> Sem logo
-            </span>
-          )}
-        </div>
-        {canEdit ? (
-          <div className="space-y-2">
-            <FileInput label="Logo" hint={LOGO_HINT} accept={LOGO_ACCEPT} onFile={upload} compact />
-            {workspace.brandLogoUrl && (
-              <button type="button" className={`${btn.quiet} h-8 px-2 text-[13px]`} disabled={pending} onClick={() => run(removeBrandLogo, "Logo removido.")}>
-                Remover logo
-              </button>
-            )}
-          </div>
-        ) : (
-          <p className="text-[13.5px] text-fg-2">Só admins trocam a marca.</p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-6">
-        {canEdit ? (
-          <ColorField label="Cor da marca" value={workspace.brandColor} onChange={(brandColor) => run(() => updateWorkspace({ brandColor }), "Cor salva.")} />
-        ) : (
-          <p className="text-[13.5px]">
-            Cor: <span className="inline-block size-3 rounded-[3px] align-middle" style={{ background: workspace.brandColor }} /> {workspace.brandColor.toUpperCase()}
-          </p>
-        )}
-        {canHideVyz ? (
-          <Switch
-            label="Esconder a marca VYZ"
-            hint="No dashboard, no link compartilhado e no PDF."
-            checked={workspace.hideVyzBrand}
-            disabled={!canEdit || pending}
-            onChange={(hideVyzBrand) => run(() => updateWorkspace({ hideVyzBrand }), hideVyzBrand ? "Marca VYZ escondida." : "Marca VYZ de volta.")}
-          />
-        ) : (
-          <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
-            Esconder a marca VYZ <LockBadge label="Personalizado" />
-          </p>
-        )}
-      </div>
-      {pending && <p className="text-[13px] text-fg-2">Salvando…</p>}
-      {error && <ErrorLine>{error}</ErrorLine>}
-    </div>
   );
 }
 
@@ -381,12 +298,12 @@ export function SettingsPage({ data }: { data: SettingsData }) {
             <WorkspaceForm canEdit={admin} notify={toast.show} />
           </Section>
 
-          <Section id="h-marca" title="Marca" text="Sua logo e sua cor no dashboard, no link do cliente e no PDF.">
+          <Section id="h-marca" title="White-label e Marca" text="Configure o nome, o logo e a cor da sua agência. Incluso em todos os planos pagos desde o Básico.">
             {access.hasAccess ? (
-              <BrandForm canEdit={admin} canHideVyz={white} notify={toast.show} />
+              <WhiteLabelStudio canEdit={admin} canHideVyz={white} notify={toast.show} />
             ) : (
-              <Paywall current={null} required="base" feature="Logo e cor" text="Com um plano ativo, a sua marca entra em todos os dashboards.">
-                <BrandForm canEdit={false} canHideVyz={false} notify={toast.show} />
+              <Paywall current={null} required="base" feature="White-label (sua marca)" text="Com qualquer plano pago ativo, você personaliza nome, logo, cor e pode ocultar a marca Vyzualize.">
+                <WhiteLabelStudio canEdit={false} canHideVyz={false} notify={toast.show} />
               </Paywall>
             )}
           </Section>

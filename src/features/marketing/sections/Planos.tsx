@@ -45,7 +45,7 @@ import { SnapCarousel } from "./SnapCarousel";
 const TIERS: PlanId[] = ["base", "pro", "avancado"];
 
 // O que vale para qualquer plano: sai dos cartões e vai para o quadro abaixo deles.
-const COMMON: ReactNode[] = ["Dashboards responsivos", "App para iOS e Android"];
+const COMMON: ReactNode[] = ["White-label incluso (sua logo, cor e sem marca VYZ)", "Dashboards responsivos", "App para iOS e Android"];
 
 /** O ícone de cada quantidade, o mesmo nos três cartões. */
 const QUANTITY_ICON: Partial<Record<PlanTipId, LucideIcon>> = { workspaces: Building2, accounts: Plug, dashboards: LayoutDashboard, members: Users };
@@ -73,7 +73,7 @@ function dashCard(tier: PlanId, period: Period): Card {
   const base = {
     price: startingPrice(tier, period),
     // o limite de workspaces saiu daqui: é a primeira linha do quadro de quantidades, logo abaixo
-    caption: period === "anual" ? `no anual · ${brl(annualTotal(tier))} por ano` : "no mensal",
+    caption: period === "anual" ? `no anual · ${brl(annualTotal(tier))}/ano · economize ${maxAnnualSavingPct()}%` : "no mensal",
     // o Avançado sem número exato: "+5"
     templates: tier === "avancado" ? "+5 visuais de dashboard" : `${e.dashboardTemplates} visuais de dashboard`,
     templatesTip: "visuals" as const,
@@ -86,6 +86,7 @@ function dashCard(tier: PlanId, period: Period): Card {
       features: [
         { text: "Todas as plataformas, com visão geral", tip: "platforms" },
         { text: "Criativos em lista", tip: "creativesList" },
+        { text: "White-label: sua logo, cor e sem marca VYZ", tip: "whiteLabel" },
         { text: "Link para o cliente e PDF", tip: "share" },
       ],
     };

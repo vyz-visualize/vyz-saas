@@ -45,8 +45,9 @@ describe("limites por plano", () => {
     expect(canUse("avancado", PAGES["leads-crm"].tier)).toBe(true);
   });
 
-  it("marca própria só no Personalizado", () => {
-    expect(TIERS.filter((t) => ENTITLEMENTS[t].whiteLabel)).toEqual(["personalizado"]);
+  it("marca própria (white-label) inclusa em todos os planos pagos desde o Básico", () => {
+    expect(TIERS.filter((t) => ENTITLEMENTS[t].whiteLabel)).toEqual(["base", "pro", "avancado", "personalizado"]);
+    expect(LIMIT_TIERS.map((t) => LIMIT_ROWS.find((r) => r.label === "Marca própria (white-label)")?.value(t))).toEqual(["incluso", "incluso", "incluso"]);
   });
 
   it("todo template usa só plataformas do próprio plano", () => {

@@ -68,7 +68,7 @@ export function AudioWave() {
         {shown ? `“${shown}${shown.length === CAPTION.length ? "”" : ""}` : "Toque ou passe o mouse para ouvir uma leitura"}
       </p>
       <p className="mt-1 text-[11px] text-fg-2">
-        Amostra · dados fictícios
+        Prévia demonstrativa
       </p>
     </div>
   );

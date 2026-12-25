@@ -6,6 +6,7 @@
 import { CircleAlert, LoaderCircle, Unplug } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { Badge, Modal, PendingChip, type BadgeTone } from "@/components/ui/kit";
+import { describeReconnectReason } from "@/features/sync/reauth";
 import { disconnect } from "@/server/integrations/actions";
 import { ConnectButton } from "./ConnectButton";
 import { TokenConnectButton } from "./TokenConnect";
@@ -60,6 +61,7 @@ export function ConnectionCard({ connection: c, canManage, next, timeZone, showT
   const info = PROVIDERS[c.provider];
   const status = STATUS[c.status];
   const login = [c.userName, c.userEmail].filter(Boolean).join(" · ") || "Login sem nome";
+  const guidance = describeReconnectReason({ status: c.status, lastError: c.lastError });
 
   function confirmDisconnect() {
     setError(null);
@@ -87,12 +89,15 @@ export function ConnectionCard({ connection: c, canManage, next, timeZone, showT
               {c.accountsCount === 1 ? "1 conta encontrada" : `${c.accountsCount} contas encontradas`} · conectado em {shortDate(c.connectedAt, timeZone)}
               {c.connectedByName ? ` por ${c.connectedByName}` : ""}
             </p>
-            {(status.hint || (c.status !== "active" && c.lastError)) && (
-              <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-error-fg">
-                <CircleAlert size={14} aria-hidden className="mt-px shrink-0" />
-                {c.lastError ?? status.hint}
-              </p>
-            )}
+            {guidance ? (
+              <div className="mt-1.5 rounded-control border border-error-fg/20 bg-error-soft/60 px-3 py-2 text-[12.5px] leading-snug text-error-fg">
+                <p className="flex items-start gap-1.5 font-medium">
+                  <CircleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />
+                  <span>{guidance.reason}</span>
+                </p>
+                <p className="mt-1 pl-[20px] text-fg-2">{guidance.probableCause}</p>
+              </div>
+            ) : null}
           </div>
         </div>
         {canManage && (
@@ -100,7 +105,14 @@ export function ConnectionCard({ connection: c, canManage, next, timeZone, showT
             {c.viaToken ? (
               <TokenConnectButton provider={c.provider} label="Trocar token" />
             ) : (
-              <ConnectButton provider={c.provider} next={next} connected variant={c.status === "active" ? "secondary" : "primary"} available={loginReady} />
+              <ConnectButton
+                provider={c.provider}
+                next={next}
+                connected
+                label={guidance ? guidance.actionLabel : undefined}
+                variant={c.status === "active" ? "secondary" : "primary"}
+                available={loginReady}
+              />
             )}
             <button type="button" onClick={() => setConfirming(true)} disabled={busy} className={btnSmallOutline}>
               <Unplug size={15} aria-hidden /> {busy ? "Desconectando…" : "Desconectar"}

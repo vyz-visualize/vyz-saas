@@ -16,13 +16,13 @@ export const landingPagesEnabledFor = (product: Product, flag: boolean = SHOW_LA
  * Cobrança de verdade ligada. false = o site avisa "Simulação · não é cobrança"
  * (rodapé). Virar para true no dia em que o checkout cobrar.
  */
-export const BILLING_LIVE = false;
+export const BILLING_LIVE = true;
 
 /**
  * Site aberto aos buscadores (lançamento). false = a home fica com noindex (os robôs podem
  * abri-la, mas não indexar) e só as páginas legais são indexáveis. true = indexa o site público (o painel continua fora).
  */
-export const SITE_INDEXABLE = false;
+export const SITE_INDEXABLE = true;
 
 /**
  * Motor com IA (Claude + ferramentas de leitura) para o Assistente VYZ nos planos elegíveis.

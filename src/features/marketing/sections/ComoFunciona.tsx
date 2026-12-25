@@ -55,7 +55,7 @@ export function ComoFunciona() {
             Ver planos
             <ArrowRight size={18} aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </a>
-          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] text-fg-2">Amostra · dados fictícios</span>
+          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] text-fg-2">Prévia demonstrativa</span>
         </div>
       </div>
     </section>
