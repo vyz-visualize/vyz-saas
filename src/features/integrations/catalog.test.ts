@@ -26,13 +26,17 @@ describe("catálogo unificado de conectores", () => {
 
   it("resolve corretamente os selos Conectado, OAuth 1 clique, Via Token/API e Em breve", () => {
     const meta = CONNECTOR_CATALOG.find((c) => c.id === "meta")!;
-    const pipedrive = CONNECTOR_CATALOG.find((c) => c.id === "pipedrive")!;
+    const gsc = CONNECTOR_CATALOG.find((c) => c.id === "google_search_console")!;
     const hotmart = CONNECTOR_CATALOG.find((c) => c.id === "hotmart")!;
+    const kiwify = CONNECTOR_CATALOG.find((c) => c.id === "kiwify")!;
+    const nuvemshop = CONNECTOR_CATALOG.find((c) => c.id === "nuvemshop")!;
 
     expect(resolveConnectorStatus({ connector: meta, connected: true, loginReady: ["meta"] })).toBe("connected");
     expect(resolveConnectorStatus({ connector: meta, connected: false, loginReady: ["meta"] })).toBe("oauth_ready");
-    expect(resolveConnectorStatus({ connector: pipedrive, connected: false, loginReady: ["meta"] })).toBe("token_ready");
-    expect(resolveConnectorStatus({ connector: hotmart, connected: false, loginReady: ["meta"] })).toBe("coming_soon");
+    expect(resolveConnectorStatus({ connector: gsc, connected: false, loginReady: ["search_console"] })).toBe("oauth_ready");
+    expect(resolveConnectorStatus({ connector: hotmart, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: kiwify, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: nuvemshop, connected: false, loginReady: ["meta"] })).toBe("coming_soon");
   });
 
   it("lista provedores elegíveis para convite de conexão do cliente", () => {

@@ -15,9 +15,7 @@ import { generateCrmData } from "@/features/sync/mock/crm";
 import { addDays, localDate, type SyncRange } from "@/features/sync/dates";
 import { generateAccountData } from "@/features/sync/mock-generator";
 import { appError } from "@/server/supabase/errors";
-import { fetchCrmDataset } from "./live/crm";
-import { fetchGa4Dataset } from "./live/ga4";
-import { getAdSyncHandler } from "@/server/integrations/registry";
+import { getAdSyncHandler, getAnalyticsSyncHandler, getCrmSyncHandler } from "@/server/integrations/registry";
 import { fetchMetaBreakdowns } from "./live/meta";
 import { fetchOrganicDataset } from "./live/organic";
 
@@ -75,7 +73,7 @@ export const mockSource: SyncSource = {
     return generateOrganicData({ platform: account.platform, accountExternalId: account.externalId, accountName: account.name, endDate: range.to, days: range.days, anchorDate: storyAnchor(account) });
   },
   async fetchAnalytics(account, range) {
-    return generateAnalyticsData({ accountExternalId: account.externalId, endDate: range.to, days: range.days });
+    return generateAnalyticsData({ platform: account.platform, accountExternalId: account.externalId, endDate: range.to, days: range.days });
   },
   async fetchCrm(account, range) {
     return generateCrmData({ platform: account.platform, accountExternalId: account.externalId, endDate: range.to, days: range.days });
@@ -101,10 +99,14 @@ export const liveSource: SyncSource = {
     return fetchOrganicDataset(account, range, opts);
   },
   async fetchAnalytics(account, range) {
-    return fetchGa4Dataset(account, range);
+    const handler = getAnalyticsSyncHandler(account.platform);
+    if (handler) return handler(account, range);
+    throw appError("sync:not_configured", `A importação de dados reais do ${PLATFORMS[account.platform as keyof typeof PLATFORMS]?.name ?? account.platform} ainda não está configurada.`);
   },
   async fetchCrm(account, range) {
-    return fetchCrmDataset(account, range);
+    const handler = getCrmSyncHandler(account.platform);
+    if (handler) return handler(account, range);
+    throw appError("sync:not_configured", `A importação de dados reais do ${PLATFORMS[account.platform as keyof typeof PLATFORMS]?.name ?? account.platform} ainda não está configurada.`);
   },
 };
 

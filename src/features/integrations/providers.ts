@@ -4,7 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 
-export const PROVIDER_IDS = ["meta", "google", "ga4", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const;
+export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** Os dois logins principais: aparecem sempre (onboarding, início, tela de contas). */
@@ -19,6 +19,7 @@ export const PROVIDER_CATEGORIES = [
   { id: "midia", label: "Mídia paga", text: "Campanhas, investimento e resultados das plataformas de anúncio." },
   { id: "analytics", label: "Analytics", text: "Sessões, conversões e receita do site." },
   { id: "crm", label: "CRM", text: "Leads, negócios e vendas para cruzar com a mídia." },
+  { id: "ecommerce", label: "E-commerce", text: "Vendas, receita líquida, reembolsos e ticket médio de checkouts e infoprodutos." },
 ] as const;
 export type ProviderCategory = (typeof PROVIDER_CATEGORIES)[number]["id"];
 
@@ -194,6 +195,22 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     groupLabel: "Conta",
     permissions: [{ scope: "crm", label: "Ler leads e contatos", detail: "Leads, etapas do funil e valores ganhos para cruzar com a mídia. Só leitura." }],
   },
+  search_console: {
+    id: "search_console",
+    platformId: "search_console",
+    name: "Google Search Console",
+    category: "analytics",
+    loginName: "conta do Google",
+    loginGender: "f",
+    accountNoun: "propriedade do Search Console",
+    accountGender: "f",
+    planRule: "Cada site verificado no Search Console conta como 1 conta do plano.",
+    groupLabel: "Propriedade",
+    permissions: [
+      { scope: "openid email profile", label: "Saber qual conta está conectada", detail: "Nome e e-mail, só para mostrar na sua tela de contas." },
+      { scope: "https://www.googleapis.com/auth/webmasters.readonly", label: "Ler os relatórios de busca orgânica", detail: "Cliques, impressões, CTR e posição média dos sites verificados que você escolher. Só leitura." },
+    ],
+  },
   salesforce: {
     id: "salesforce",
     platformId: "salesforce",
@@ -206,6 +223,32 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada organização do Salesforce conta como 1 conta do plano.",
     groupLabel: "Organização",
     permissions: [{ scope: "api", label: "Ler oportunidades e leads", detail: "Oportunidades, etapas do funil e valores ganhos para cruzar com a mídia. Só leitura." }],
+  },
+  hotmart: {
+    id: "hotmart",
+    platformId: "hotmart",
+    name: "Hotmart",
+    category: "ecommerce",
+    loginName: "API da Hotmart",
+    loginGender: "f",
+    accountNoun: "conta da Hotmart",
+    accountGender: "f",
+    planRule: "Cada conta da Hotmart conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "sales.read", label: "Ler histórico e resumo de vendas", detail: "Vendas aprovadas, receita líquida, reembolsos e ticket médio por dia. Só leitura." }],
+  },
+  kiwify: {
+    id: "kiwify",
+    platformId: "kiwify",
+    name: "Kiwify",
+    category: "ecommerce",
+    loginName: "API da Kiwify",
+    loginGender: "f",
+    accountNoun: "conta da Kiwify",
+    accountGender: "f",
+    planRule: "Cada conta da Kiwify conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "sales.read", label: "Ler vendas e reembolsos", detail: "Vendas pagas, receita, reembolsos, chargebacks e ticket médio por dia. Só leitura." }],
   },
 };
 

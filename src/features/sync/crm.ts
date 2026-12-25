@@ -8,7 +8,7 @@
 
 import { localDate } from "./dates";
 
-export const CRM_PLATFORMS = ["rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const;
+export const CRM_PLATFORMS = ["rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify"] as const;
 export type CrmPlatform = (typeof CRM_PLATFORMS)[number];
 export const isCrmSyncPlatform = (value: unknown): value is CrmPlatform => (CRM_PLATFORMS as readonly unknown[]).includes(value);
 

@@ -32,7 +32,7 @@ describe("limites por plano", () => {
   });
 
   it("as que funcionam hoje: anúncios, orgânico, GA4 e os CRMs", () => {
-    expect(availablePlatformsText()).toBe("Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4, RD Station, HubSpot, Pipedrive, Kommo e Salesforce");
+    expect(availablePlatformsText()).toBe("Meta Ads, Instagram, Facebook, Google Ads, YouTube, TikTok Ads, LinkedIn Ads, GA4, Search Console, RD Station, HubSpot, Pipedrive, Kommo, Salesforce, Hotmart e Kiwify");
     for (const id of AVAILABLE_PLATFORMS) expect(CONNECTIONS[id].status).toBe("live");
   });
 

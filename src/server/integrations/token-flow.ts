@@ -20,6 +20,8 @@ import { graph, metaProvider } from "./providers/meta";
 import { account, bearer } from "./providers/oauth2";
 import { PIPEDRIVE_API_TOKEN, pipedriveProvider } from "./providers/pipedrive";
 import { salesforceInstance, salesforceProvider } from "./providers/salesforce";
+import { exchangeHotmartCredentials, verifyHotmartSalesAccess } from "./providers/hotmart";
+import { exchangeKiwifyCredentials, verifyKiwifySalesAccess } from "./providers/kiwify";
 import { TIKTOK_API, tiktokData, tiktokProvider, type TiktokEnvelope } from "./providers/tiktok";
 import { ProviderError, type DiscoveredAccount, type OAuthTokens, type ProviderProfile } from "./providers/types";
 
@@ -47,6 +49,10 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
       return checkKommo(fields);
     case "salesforce":
       return checkSalesforce(fields);
+    case "hotmart":
+      return checkHotmart(fields);
+    case "kiwify":
+      return checkKiwify(fields);
     default:
       throw appError("validation", "Esta plataforma ainda não aceita conexão por token.");
   }
@@ -354,5 +360,55 @@ async function checkSalesforce(fields: Record<string, string>): Promise<TokenChe
   } catch (err) {
     if (err instanceof ProviderError && err.status === 401) throw fieldError("O Salesforce recusou o token: ele venceu ou a sessão foi encerrada. Rode sf org display de novo e cole o token novo.");
     throw platformError(err, "Salesforce");
+  }
+}
+
+// ---- Hotmart (credenciais de API) ------------------------------------------------------------
+
+async function checkHotmart(fields: Record<string, string>): Promise<TokenCheck> {
+  const clientId = cleanToken(fields.client_id ?? "");
+  required(clientId, "client_id", "Cole o Client ID das credenciais da Hotmart (passo 3).");
+  const clientSecret = cleanToken(fields.client_secret ?? "");
+  required(clientSecret, "client_secret", "Cole o Client Secret das credenciais da Hotmart (passo 3).");
+  try {
+    const tokens = await exchangeHotmartCredentials(clientId, clientSecret);
+    const { currency } = await verifyHotmartSalesAccess(tokens.accessToken);
+    const shortId = clientId.slice(0, 16);
+    return {
+      tokens,
+      profile: asToken({ id: clientId.slice(0, 64), name: `Hotmart (${shortId})` }),
+      accounts: [account("hotmart", clientId.slice(0, 64), `Hotmart · ${shortId}`, { currency, metadata: { client_id_prefix: shortId } })],
+    };
+  } catch (err) {
+    throw platformError(err, "Hotmart", {
+      field: "client_secret",
+      forbidden: "A Hotmart recusou: confira se a credencial tem permissão de leitura na API de Vendas.",
+    });
+  }
+}
+
+// ---- Kiwify (API pública) --------------------------------------------------------------------
+
+async function checkKiwify(fields: Record<string, string>): Promise<TokenCheck> {
+  const accountId = cleanToken(fields.account_id ?? "");
+  required(accountId, "account_id", "Cole o Account ID exibido em Apps > API na Kiwify (passo 2).");
+  const clientId = cleanToken(fields.client_id ?? "");
+  required(clientId, "client_id", "Cole o Client ID gerado na Kiwify (passo 2).");
+  const clientSecret = cleanToken(fields.client_secret ?? "");
+  required(clientSecret, "client_secret", "Cole o Client Secret gerado na Kiwify (passo 2).");
+  try {
+    const tokens = await exchangeKiwifyCredentials({ accountId, clientId, clientSecret });
+    await verifyKiwifySalesAccess(tokens.accessToken);
+    const shortId = accountId.slice(0, 16);
+    return {
+      tokens,
+      profile: asToken({ id: accountId.slice(0, 64), name: `Kiwify (${shortId})` }),
+      accounts: [account("kiwify", accountId.slice(0, 64), `Kiwify · ${shortId}`, { metadata: { account_id: accountId } })],
+    };
+  } catch (err) {
+    throw platformError(err, "Kiwify", {
+      field: "client_secret",
+      forbidden: "A Kiwify recusou: confira se o Account ID está certo e se a chave tem permissão de leitura de vendas.",
+    });
   }
 }

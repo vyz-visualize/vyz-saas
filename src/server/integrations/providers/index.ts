@@ -7,6 +7,9 @@ import "server-only";
 import type { ProviderId } from "@/features/integrations/providers";
 import { isMockIntegrations, serverEnv, type ServerEnv } from "@/server/env";
 import { ga4Provider } from "./ga4";
+import { hotmartProvider } from "./hotmart";
+import { kiwifyProvider } from "./kiwify";
+import { searchConsoleProvider } from "./search-console";
 import { googleProvider } from "./google";
 import { hubspotProvider } from "./hubspot";
 import { kommoProvider } from "./kommo";
@@ -24,6 +27,7 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   meta: metaProvider,
   google: googleProvider,
   ga4: ga4Provider,
+  search_console: searchConsoleProvider,
   tiktok: tiktokProvider,
   linkedin: linkedinProvider,
   mercado: mercadoProvider,
@@ -32,13 +36,16 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   pipedrive: pipedriveProvider,
   kommo: kommoProvider,
   salesforce: salesforceProvider,
+  hotmart: hotmartProvider,
+  kiwify: kiwifyProvider,
 };
 
 /** Variáveis que ligam cada login real (as duas precisam estar preenchidas). */
-const CREDENTIALS: Record<ProviderId, [keyof ServerEnv, keyof ServerEnv]> = {
+const CREDENTIALS: Partial<Record<ProviderId, [keyof ServerEnv, keyof ServerEnv]>> = {
   meta: ["META_APP_ID", "META_APP_SECRET"],
   google: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
   ga4: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
+  search_console: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
   tiktok: ["TIKTOK_APP_ID", "TIKTOK_APP_SECRET"],
   linkedin: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
   mercado: ["MERCADO_CLIENT_ID", "MERCADO_CLIENT_SECRET"],
@@ -53,7 +60,8 @@ const CREDENTIALS: Record<ProviderId, [keyof ServerEnv, keyof ServerEnv]> = {
 export function isProviderConfigured(id: ProviderId): boolean {
   if (isMockIntegrations()) return true;
   const env = serverEnv();
-  return CREDENTIALS[id].every((k) => !!env[k]);
+  const pair = CREDENTIALS[id];
+  return !!pair && pair.every((k) => !!env[k]);
 }
 
 export function getProvider(id: ProviderId): OAuthProvider {

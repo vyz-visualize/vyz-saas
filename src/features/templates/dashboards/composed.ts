@@ -59,7 +59,7 @@ const OBJECTIVE_BY_BUSINESS: Record<string, ObjectiveId> = { ecommerce: "ecommer
 export const objectiveForBusiness = (businessTypeId: string | null | undefined): ObjectiveId => OBJECTIVE_BY_BUSINESS[businessTypeId ?? ""] ?? "ecommerce";
 
 /** Plataformas que um modelo novo aceita (as que têm dados reais no VYZ). */
-export const COMPOSED_SOURCES: PlatformId[] = ["meta", "google", "ga4", "instagram", "facebook"];
+export const COMPOSED_SOURCES: PlatformId[] = ["meta", "google", "ga4", "search_console", "instagram", "facebook"];
 
 /** Também podem ser ligadas: as plataformas que entram por planilha (CSV ou Google Sheets) e os CRMs. Não entram na amostra. */
 export const LINKABLE_SOURCES: PlatformId[] = [...COMPOSED_SOURCES, ...API_AD_PLATFORMS, ...IMPORT_PLATFORMS, ...CRM_PLATFORMS];
@@ -129,8 +129,9 @@ export function composePages(platforms: readonly string[], features: readonly Fe
   // planilha: mídia de outras plataformas (TikTok, LinkedIn...) com os mesmos números de anúncio
   const sheets = platforms.filter((p) => isGenericAdPlatform(p));
   const organic = ["instagram", "facebook"].filter(has);
+  const analytics = has("ga4") || has("search_console");
   const crm = CRM_PLATFORMS.some(has);
-  const sources = ads.length + sheets.length + (has("ga4") ? 1 : 0) + (crm ? 1 : 0) + organic.length;
+  const sources = ads.length + sheets.length + (analytics ? 1 : 0) + (crm ? 1 : 0) + organic.length;
   if (sources === 0) return ["visao-geral", "campanhas", "funil"];
   const many = sources > 1;
   // a Visão geral é de anúncios: sem Meta nem Google, o dashboard começa pelo site ou pelo orgânico
@@ -138,7 +139,7 @@ export function composePages(platforms: readonly string[], features: readonly Fe
   // o Público entra sempre que há Meta Ads (o login da Meta traz Instagram e Página junto: com mais fontes ele também fica)
   if (has("meta")) out.push(...(many ? (["meta-ads", "criativos", "publico"] as PageId[]) : (["criativos", "publico"] as PageId[])));
   if (has("google")) out.push(...(many ? (["google-ads"] as PageId[]) : []), "termos");
-  if (has("ga4")) out.push("site", ...(ads.length ? (["canais-site"] as PageId[]) : []));
+  if (analytics) out.push("site", ...(ads.length ? (["canais-site"] as PageId[]) : []));
   if (crm) out.push("crm");
   if (has("instagram")) out.push("instagram");
   if (has("facebook")) out.push("pagina-facebook");
@@ -146,7 +147,7 @@ export function composePages(platforms: readonly string[], features: readonly Fe
   // recursos escolhidos, na ordem do catálogo, só os que combinam com as plataformas
   for (const f of FEATURES) if (features.includes(f.id) && featureFits(f, platforms)) out.push(f.id);
   if (sheets.length) out.push("campanhas");
-  if (ads.length || sheets.length || has("ga4")) out.push("funil");
+  if (ads.length || sheets.length || analytics) out.push("funil");
   return out;
 }
 
