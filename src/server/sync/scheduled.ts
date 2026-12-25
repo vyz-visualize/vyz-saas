@@ -103,6 +103,7 @@ export async function syncDueAccounts(opts: ScheduledOptions = {}): Promise<Sche
       recent:sync_runs!sync_runs_workspace_id_ad_account_id_fkey(id)`,
     )
     .eq("is_enabled", true)
+    .eq("status", "active")
     .in("platform_id", [...platforms])
     .eq("connection.status", "active")
     .in("workspace.subscriptions.status", ACCESS_STATUSES)

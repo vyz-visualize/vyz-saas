@@ -17,11 +17,9 @@ import { generateAccountData } from "@/features/sync/mock-generator";
 import { appError } from "@/server/supabase/errors";
 import { fetchCrmDataset } from "./live/crm";
 import { fetchGa4Dataset } from "./live/ga4";
-import { fetchGoogleDataset } from "./live/google";
-import { fetchLinkedInDataset } from "./live/linkedin";
-import { fetchMetaBreakdowns, fetchMetaDataset } from "./live/meta";
+import { getAdSyncHandler } from "@/server/integrations/registry";
+import { fetchMetaBreakdowns } from "./live/meta";
 import { fetchOrganicDataset } from "./live/organic";
-import { fetchTikTokDataset } from "./live/tiktok";
 
 export type SyncAccount = {
   id: string;
@@ -91,10 +89,8 @@ export const mockSource: SyncSource = {
 export const liveSource: SyncSource = {
   kind: "live",
   async fetch(account, range, opts) {
-    if (account.platform === "meta") return fetchMetaDataset(account, range, { breakdowns: opts?.breakdowns, adRange: opts?.adRange });
-    if (account.platform === "google") return fetchGoogleDataset(account, range);
-    if (account.platform === "tiktok") return fetchTikTokDataset(account, range);
-    if (account.platform === "linkedin") return fetchLinkedInDataset(account, range);
+    const handler = getAdSyncHandler(account.platform);
+    if (handler) return handler(account, range, opts);
     throw appError("sync:not_configured", `A importação de dados reais do ${PLATFORMS[account.platform as keyof typeof PLATFORMS]?.name ?? account.platform} ainda não está configurada.`);
   },
   async fetchBreakdowns(account, range) {

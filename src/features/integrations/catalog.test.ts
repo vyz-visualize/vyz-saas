@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import {
+  CONNECTOR_CATALOG,
+  CONNECTOR_CATEGORIES,
+  filterConnectors,
+  inviteableProviders,
+  resolveConnectorStatus,
+} from "./catalog";
+
+describe("catálogo unificado de conectores", () => {
+  it("expõe as 6 categorias estratégicas (incluindo Orgânico, Negócio Local e E-commerce)", () => {
+    const ids = CONNECTOR_CATEGORIES.map((c) => c.id);
+    expect(ids).toEqual(["midia", "organico", "analytics_seo", "negocio_local", "crm", "ecommerce"]);
+  });
+
+  it("filtra por busca sem acento e por categoria", () => {
+    const seo = filterConnectors({ query: "search console" });
+    expect(seo.map((c) => c.id)).toContain("google_search_console");
+
+    const ecom = filterConnectors({ category: "ecommerce" });
+    expect(ecom.map((c) => c.id)).toEqual(expect.arrayContaining(["hotmart", "kiwify", "nuvemshop", "shopify", "woocommerce"]));
+
+    const org = filterConnectors({ category: "organico" });
+    expect(org.map((c) => c.id)).toEqual(expect.arrayContaining(["instagram", "facebook"]));
+  });
+
+  it("resolve corretamente os selos Conectado, OAuth 1 clique, Via Token/API e Em breve", () => {
+    const meta = CONNECTOR_CATALOG.find((c) => c.id === "meta")!;
+    const pipedrive = CONNECTOR_CATALOG.find((c) => c.id === "pipedrive")!;
+    const hotmart = CONNECTOR_CATALOG.find((c) => c.id === "hotmart")!;
+
+    expect(resolveConnectorStatus({ connector: meta, connected: true, loginReady: ["meta"] })).toBe("connected");
+    expect(resolveConnectorStatus({ connector: meta, connected: false, loginReady: ["meta"] })).toBe("oauth_ready");
+    expect(resolveConnectorStatus({ connector: pipedrive, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: hotmart, connected: false, loginReady: ["meta"] })).toBe("coming_soon");
+  });
+
+  it("lista provedores elegíveis para convite de conexão do cliente", () => {
+    const list = inviteableProviders(["meta", "google", "ga4", "rdstation"]);
+    expect(list.some((p) => p.id === "meta" && p.hasOAuth)).toBe(true);
+    expect(list.some((p) => p.id === "pipedrive" && !p.hasOAuth && p.hasToken)).toBe(true);
+    expect(list.some((p) => p.id === "mercado")).toBe(false);
+  });
+});
