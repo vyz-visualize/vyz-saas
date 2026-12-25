@@ -12,6 +12,7 @@ import { Navbar } from "@/features/marketing/sections/Navbar";
 import { Perguntas } from "@/features/marketing/sections/Perguntas";
 import { PorDentro } from "@/features/marketing/sections/PorDentro";
 import { Planos } from "@/features/marketing/sections/Planos";
+import { marketingJsonLd } from "@/features/marketing/structured-data";
 import { PlanProvider } from "@/features/marketing/state/PlanProvider";
 import { UrlSync } from "@/features/marketing/state/UrlSync";
 import { WhatsAppFloat } from "@/features/marketing/WhatsAppFloat";
@@ -32,6 +33,7 @@ export default function Home() {
       <Intro />
       <ScrollProgress />
       <Navbar />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(marketingJsonLd()).replace(/</g, "\\u003c") }} />
       <main id="conteudo">
         <Hero />
         {/* cada dobra numa fronteira própria: a hidratação sai fatiada, sem tarefa longa */}

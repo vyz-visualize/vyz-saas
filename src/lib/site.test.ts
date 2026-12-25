@@ -3,9 +3,9 @@ import { BILLING_LIVE, SITE_INDEXABLE } from "./flags";
 import { CRAWLABLE_BEFORE_LAUNCH, PRIVATE_PATHS, REVIEW_CRAWLERS, robotsFor, sitemapFor } from "./site";
 
 describe("indexação do site", () => {
-  it("antes do lançamento: as duas flags seguem desligadas", () => {
-    expect(SITE_INDEXABLE).toBe(false);
-    expect(BILLING_LIVE).toBe(false);
+  it("no ar: as duas flags de lançamento ficam ligadas", () => {
+    expect(SITE_INDEXABLE).toBe(true);
+    expect(BILLING_LIVE).toBe(true);
   });
 
   it("fechado: os robôs só abrem a home e as páginas legais, e o sitemap só tem as legais", () => {

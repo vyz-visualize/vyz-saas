@@ -18,7 +18,7 @@ export function PorQueFecha() {
         </div>
         <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-fg-2 sm:mt-6 sm:text-[17px]">As regras que um gestor de tráfego confere antes de mandar um número para o cliente.</p>
         <div className="mt-6 flex justify-end sm:mt-10">
-          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] text-fg-2">Amostra · dados fictícios</span>
+          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] text-fg-2">Prévia demonstrativa</span>
         </div>
         <div className="mt-3">
           <WhyCards />

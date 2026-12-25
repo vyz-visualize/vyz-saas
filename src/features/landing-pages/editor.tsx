@@ -230,5 +230,5 @@ export function LandingPreview({ t, content, hideBadge }: { t: LandingTemplate; 
 
 export function useHideBadge() {
   const { ws } = useWorkspace();
-  return ws.tier === "personalizado" && ws.brand.hideVyz;
+  return ws.brand.hideVyz;
 }

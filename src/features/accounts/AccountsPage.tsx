@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { syncSummary } from "@/features/integrations/sync-label";
+import { describeReconnectReason, isPermissionDeniedError } from "@/features/sync/reauth";
 import { Badge, EmptyState, Modal, PageHeader, PendingChip, SectionHeader } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { AccountPicker } from "@/features/integrations/AccountPicker";
@@ -290,6 +291,28 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
   const syncErrors = troubled.reduce((n, s) => n + s.errors, 0);
   const brokenLogins = troubled.reduce((n, s) => n + s.brokenLogins, 0);
   const nothingConnected = connectedTools === 0 && statuses.every((s) => s.logins === 0);
+  // Conexões que expiraram, foram revogadas ou têm contas falhando com HTTP 403
+  const reconnectItems = state.providers.flatMap((provider) => {
+    const platform = state.platforms[provider];
+    const allAccounts = [...platform.accounts, ...(platform.extras ?? []).flatMap((e) => e.accounts)];
+    const connWith403 = new Set(
+      allAccounts
+        .filter((a) => a.isEnabled && a.lastSync?.status === "failed" && isPermissionDeniedError(a.lastSync.error))
+        .map((a) => a.connectionId)
+        .filter((id): id is string => !!id),
+    );
+    return platform.connections
+      .map((conn) => {
+        const guidance = describeReconnectReason({
+          status: conn.status,
+          lastError: conn.lastError,
+          hasPermissionError: connWith403.has(conn.id),
+        });
+        if (!guidance) return null;
+        return { provider, conn, guidance };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  });
 
   function confirmRemove() {
     if (!removing) return;
@@ -392,6 +415,67 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
           )}
         </div>
       </section>
+
+      {reconnectItems.length > 0 && (
+        <section
+          aria-label="Conexões que precisam ser reconectadas"
+          className="rounded-card border border-error-fg/25 bg-error-soft/50 p-4 shadow-card sm:p-5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-error-soft text-error-fg">
+              <CircleAlert size={18} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] leading-snug font-semibold text-fg">
+                {reconnectItems.length === 1
+                  ? "1 conexão perdeu o acesso e precisa ser reconectada"
+                  : `${reconnectItems.length} conexões perderam o acesso e precisam ser reconectadas`}
+              </h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
+                Isso normalmente acontece quando a permissão foi revogada, a senha do login foi alterada ou o acesso à conta de anúncios foi removido na plataforma. Reconecte abaixo para voltar a sincronizar automaticamente.
+              </p>
+              <ul className="mt-3.5 space-y-2.5">
+                {reconnectItems.map(({ provider, conn, guidance }) => {
+                  const login = [conn.userName, conn.userEmail].filter(Boolean).join(" · ") || "Login conectado";
+                  const loginReady = state.loginReady.includes(provider);
+                  return (
+                    <li
+                      key={conn.id}
+                      className="flex flex-col gap-3 rounded-control border border-line bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <PlatformIcon id={provider} size={20} className="mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-semibold text-fg">
+                            {PROVIDERS[provider].name} · <span className="font-normal text-fg-2">{login}</span>
+                          </p>
+                          <p className="mt-0.5 text-[12.5px] leading-snug text-error-fg">{guidance.reason}</p>
+                        </div>
+                      </div>
+                      {state.canManage && (
+                        <div className="shrink-0">
+                          {conn.viaToken ? (
+                            <TokenConnectButton provider={provider} label="Trocar token" />
+                          ) : (
+                            <ConnectButton
+                              provider={provider}
+                              next={RETURN_PATH}
+                              connected
+                              label={guidance.actionLabel}
+                              variant="primary"
+                              available={loginReady}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
 
       {PROVIDER_CATEGORIES.map((cat) => {
         // Meta: um cartão por tipo de conta (anúncio, Instagram, Página); o login é o mesmo

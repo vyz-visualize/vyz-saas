@@ -13,6 +13,7 @@ import "server-only";
 // banco, o mesmo de created_at: o fim nunca fica antes do início.
 
 import { failureMessage, fetchBreakdownsNow, needsAdBackfill, needsBreakdownBackfill, rereadAllPosts } from "@/features/sync/round";
+import { CONSECUTIVE_403_PAUSE_THRESHOLD, isPermissionDeniedError, PAUSED_PERMISSION_ERROR, shouldPauseAfterConsecutive403 } from "@/features/sync/reauth";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { PLATFORMS } from "@/features/accounts/platforms";
@@ -321,6 +322,25 @@ export async function syncAdAccount(adAccountId: string, trigger: SyncTrigger, o
     const failure = toFailure(err);
     // a tela mostra sync_runs.error: só a mensagem; o código técnico fica no log e na atividade
     if (run) await finishRun(db, run, { status: "failed", rowsWritten: 0, error: failure.message });
+    if (account && failure.code !== "sync:running" && failure.code !== "sync:rate_limited" && isPermissionDeniedError(failure.technical ?? failure.message)) {
+      // Pausa retentativas automáticas após 3 falhas HTTP 403 seguidas para não martelar a API.
+      // Quando o usuário reconectar em 1 clique (integration_connect), o status volta para "active" e last_error é limpo.
+      const { data: recentRuns } = await db
+        .from("sync_runs")
+        .select("status, error")
+        .eq("ad_account_id", account.id)
+        .order("created_at", { ascending: false })
+        .limit(CONSECUTIVE_403_PAUSE_THRESHOLD);
+      if (shouldPauseAfterConsecutive403(recentRuns ?? [])) {
+        const { error: pauseErr } = await db
+          .from("connections")
+          .update({ status: "revoked", last_error: PAUSED_PERMISSION_ERROR })
+          .eq("id", account.connectionId)
+          .eq("status", "active");
+        if (pauseErr) console.error("[vyz] sincronização: pausar conexão após 403 repetido", pauseErr.code, pauseErr.message);
+        else console.warn("[vyz] sincronização: conexão pausada após 3x HTTP 403 seguidos", account.connectionId);
+      }
+    }
     if (account && failure.code !== "sync:running") {
       await logActivity({
         workspaceId: account.workspaceId,

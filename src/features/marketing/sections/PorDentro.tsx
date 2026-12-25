@@ -20,7 +20,7 @@ export function PorDentro() {
               lines={["Veja por que estão", <span key="vyz" className="text-accent">aderindo ao VYZ.</span>]}
             />
           </div>
-          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] font-medium text-fg-2">Amostra · dados fictícios</span>
+          <span className="rounded-chip border border-line px-2.5 py-0.5 text-[12px] font-medium text-fg-2">Prévia demonstrativa</span>
         </div>
         <div className="mx-auto mt-8 max-w-[1120px]">
           <VideoPlayer sources={DEMO_VIDEO} />

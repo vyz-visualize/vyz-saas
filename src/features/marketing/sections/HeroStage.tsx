@@ -282,7 +282,7 @@ export function HeroStage() {
                 </span>
               ))}
             </p>
-            <span className="hero-glass shrink-0 rounded-chip border border-line px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-fg-2">Amostra · dados fictícios</span>
+            <span className="hero-glass shrink-0 rounded-chip border border-line px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-fg-2">Prévia demonstrativa do painel</span>
           </div>
 
           {/* embaixo: a pílula. O ativo abre com o nome e se preenche durante os 3 s */}

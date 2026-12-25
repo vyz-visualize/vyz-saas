@@ -18,7 +18,7 @@ import { createAdminSupabase } from "@/server/supabase/admin";
 import type { DB } from "@/server/supabase/server";
 import { hashShareToken } from "./token";
 
-export type PublicBrand = { color: string | null; logoUrl: string | null; hideVyz: boolean };
+export type PublicBrand = { name?: string | null; color: string | null; logoUrl: string | null; hideVyz: boolean };
 
 export type SharedDashboard =
   | { kind: "ok"; db: DB; linkId: string; workspaceId: string; hideSpend: boolean; dashboard: DashboardDetail; brand: PublicBrand; tier: Tier | null }
@@ -65,7 +65,7 @@ export async function readDashboardWithBrand(admin: DB, workspaceId: string, das
   const [dash, access, ws] = await Promise.all([
     admin.from("dashboards").select(DASHBOARD_SELECT).eq("id", dashboardId).eq("workspace_id", workspaceId).maybeSingle(),
     admin.from("workspace_access").select("has_access, plan_id, white_label, hide_vyz_brand_effective").eq("workspace_id", workspaceId).maybeSingle(),
-    admin.from("workspaces").select("brand_color, brand_logo_path").eq("id", workspaceId).maybeSingle(),
+    admin.from("workspaces").select("name, brand_color, brand_logo_path").eq("id", workspaceId).maybeSingle(),
   ]);
   if (dash.error || access.error || ws.error) {
     console.error("[vyz] link público", dash.error?.message ?? access.error?.message ?? ws.error?.message);
@@ -83,6 +83,7 @@ export async function readDashboardWithBrand(admin: DB, workspaceId: string, das
   const project = dashboard.projectId ? await admin.from("projects").select("logo_path").eq("id", dashboard.projectId).eq("workspace_id", workspaceId).maybeSingle() : null;
   if (project?.error) console.error("[vyz] logo do workspace no link", project.error.message);
   const brand: PublicBrand = {
+    name: ws.data?.name ?? null,
     color: (whiteLabel && dashboard.brand?.color) || ws.data?.brand_color || null,
     logoUrl: dashboard.logoUrl ?? publicAssetUrl(project?.data?.logo_path || ws.data?.brand_logo_path),
     hideVyz: !!access.data.hide_vyz_brand_effective || (whiteLabel && !!dashboard.brand?.hideVyz),

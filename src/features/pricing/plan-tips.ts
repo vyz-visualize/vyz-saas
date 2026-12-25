@@ -31,6 +31,8 @@ export const PLAN_TIPS = {
   creativesGallery: `${CREATIVES} Neste plano eles aparecem em galeria: você vê a imagem ou o vídeo de cada anúncio junto dos números dele.`,
   creativesCompare: "Coloca dois ou mais anúncios lado a lado para você ver qual trouxe mais resultado e quanto cada um custou.",
   share: "Você envia o dashboard para o cliente por um link, que abre no navegador, ou baixa em PDF para mandar como arquivo.",
+  whiteLabel:
+    "Marca própria (white-label) inclusa em todos os planos pagos: coloque o nome, o logo e a cor da sua agência e escolha se quer ocultar a marca VYZ nos links compartilhados, no app e nos PDFs.",
   assistant:
     "O Assistente VYZ responde perguntas sobre os seus números direto no painel e no app. No Básico, responde perguntas rápidas por chat. A partir do Padrão, analisa campanhas com inteligência artificial. No Avançado, também funciona por voz.",
   agentAi:
@@ -41,7 +43,7 @@ export const PLAN_TIPS = {
   landingPages: "Landing page é uma página única na internet, feita para apresentar uma oferta e receber os contatos de quem se interessou. Este é o número de páginas que podem ficar no ar ao mesmo tempo.",
 
   // ---- "tudo do plano de baixo" ----
-  allOfBase: "O que o Básico tem também vem neste plano: todas as plataformas, a visão geral, o link para o cliente, o PDF e o Assistente VYZ por chat.",
+  allOfBase: "O que o Básico tem também vem neste plano: todas as plataformas, a visão geral, white-label com sua marca, o link para o cliente, o PDF e o Assistente VYZ por chat.",
   allOfPro: "O que o Padrão tem também vem neste plano, incluindo o VYZ com IA, a galeria de criativos e os usuários ilimitados.",
 } as const;
 

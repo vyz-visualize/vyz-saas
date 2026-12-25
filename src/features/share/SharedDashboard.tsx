@@ -4,9 +4,10 @@
 
 import type { ReactNode } from "react";
 import { brandVars } from "@/features/dashboards/brand";
+import { brandInitials } from "@/features/workspace/whitelabel";
 import { DASHBOARD_CREDIT } from "@/features/dashboards/logo";
 
-export type ShareBrand = { color: string | null; logoUrl: string | null; hideVyz: boolean };
+export type ShareBrand = { name?: string | null; color: string | null; logoUrl: string | null; hideVyz: boolean };
 
 /**
  * Moldura do link. `bleed`: o dashboard ocupa a tela toda, de ponta a ponta, e traz a logo e o
@@ -24,12 +25,23 @@ export function PublicShell({ brand, note, bleed, children }: { brand?: ShareBra
   return (
     <div style={brandVars(brand?.color)} className="min-h-dvh bg-bg text-fg">
       <div className="px-4 py-6 sm:px-6">
-        {brand?.logoUrl && (
+        {brand?.logoUrl ? (
           <div className="mb-5">
             {/* eslint-disable-next-line @next/next/no-img-element -- logo do cliente (Storage público), tamanho livre */}
-            <img src={brand.logoUrl} alt="Logo" className="h-8 w-auto max-w-[160px] object-contain" />
+            <img src={brand.logoUrl} alt={brand.name ? `Logo de ${brand.name}` : "Logo"} className="h-8 w-auto max-w-[160px] object-contain" />
           </div>
-        )}
+        ) : brand?.name ? (
+          <div className="mb-5 flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-[12px] font-bold text-white"
+              style={{ background: brand.color || "#4B5320" }}
+            >
+              {brandInitials(brand.name)}
+            </span>
+            <span className="text-[15px] font-bold tracking-[-0.015em] text-fg">{brand.name}</span>
+          </div>
+        ) : null}
         <main>{children}</main>
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[12px] text-fg-2">
           <span>{note ?? "Somente leitura"}</span>
