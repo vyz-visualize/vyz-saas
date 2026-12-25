@@ -26,6 +26,9 @@ import { normalizeWooCommerceUrl, packWooCommerceAccess, verifyWooCommerceAccess
 import { normalizeShopifyDomain, packShopifyAccess, verifyShopifyAccess } from "./providers/shopify";
 import { normalizeNuvemshopStoreId, packNuvemshopAccess, verifyNuvemshopAccess } from "./providers/nuvemshop";
 import { verifyEduzzSalesAccess } from "./providers/eduzz";
+import { normalizeActiveCampaignUrl, packActiveCampaignAccess, verifyActiveCampaignAccess } from "./providers/activecampaign";
+import { parseMailchimpApiKey, verifyMailchimpAccess } from "./providers/mailchimp";
+import { validateKlaviyoApiKey, verifyKlaviyoAccess } from "./providers/klaviyo";
 import { TIKTOK_API, tiktokData, tiktokProvider, type TiktokEnvelope } from "./providers/tiktok";
 import { ProviderError, type DiscoveredAccount, type OAuthTokens, type ProviderProfile } from "./providers/types";
 
@@ -65,6 +68,12 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
       return checkNuvemshop(fields);
     case "eduzz":
       return checkEduzz(fields);
+    case "activecampaign":
+      return checkActiveCampaign(fields);
+    case "mailchimp":
+      return checkMailchimp(fields);
+    case "klaviyo":
+      return checkKlaviyo(fields);
     default:
       throw appError("validation", "Esta plataforma ainda não aceita conexão por token.");
   }
@@ -534,6 +543,88 @@ async function checkEduzz(fields: Record<string, string>): Promise<TokenCheck> {
   } catch (err) {
     throw platformError(err, "Eduzz", {
       forbidden: "A Eduzz recusou: confira se o token possui o escopo myeduzz_sales_read.",
+    });
+  }
+}
+
+// ---- ActiveCampaign (API v3) ----------------------------------------------------------------
+
+async function checkActiveCampaign(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawUrl = required((fields.api_url ?? "").trim(), "api_url", "Informe a URL da API do ActiveCampaign (ex.: https://suaconta.api-us1.com).");
+  let apiUrl: string;
+  try {
+    apiUrl = normalizeActiveCampaignUrl(rawUrl);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "URL da API do ActiveCampaign inválida.", "api_url");
+  }
+  const apiKey = cleanToken(fields.api_key ?? "");
+  required(apiKey, "api_key", "Cole a Chave da API (Key) copiada em Configurações > Desenvolvedor.");
+  const packed = packActiveCampaignAccess(apiUrl, apiKey);
+  try {
+    const { host } = await verifyActiveCampaignAccess(packed);
+    return {
+      tokens: { accessToken: packed, scopes: ["api.read", TOKEN_SCOPE] },
+      profile: asToken({ id: host, name: `ActiveCampaign (${host})` }),
+      accounts: [account("activecampaign", host, `ActiveCampaign · ${host}`, { metadata: { api_host: host } })],
+    };
+  } catch (err) {
+    throw platformError(err, "ActiveCampaign", {
+      forbidden: "O ActiveCampaign recusou: confira se a URL da API e a Chave (Key) foram copiadas completas em Configurações > Desenvolvedor.",
+      field: "api_key",
+    });
+  }
+}
+
+// ---- Mailchimp (Marketing API 3.0) ----------------------------------------------------------
+
+async function checkMailchimp(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawKey = cleanToken(fields.api_key ?? "");
+  required(rawKey, "api_key", "Cole a API Key do Mailchimp (ela termina com o servidor, ex.: -us21).");
+  try {
+    parseMailchimpApiKey(rawKey);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "API Key do Mailchimp inválida.", "api_key");
+  }
+  try {
+    const info = await verifyMailchimpAccess(rawKey);
+    return {
+      tokens: { accessToken: rawKey, scopes: ["api.read", TOKEN_SCOPE] },
+      profile: asToken({ id: info.accountId, name: info.accountName }),
+      accounts: [
+        account("mailchimp", info.accountId, `Mailchimp · ${info.accountName}`, {
+          metadata: { dc: info.dc, total_subscribers: info.totalSubscribers },
+        }),
+      ],
+    };
+  } catch (err) {
+    throw platformError(err, "Mailchimp", {
+      forbidden: "O Mailchimp recusou a chave: confira se a API Key está ativa em Extras > API keys.",
+      field: "api_key",
+    });
+  }
+}
+
+// ---- Klaviyo (API 2024-10-15) ---------------------------------------------------------------
+
+async function checkKlaviyo(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawKey = cleanToken(fields.api_key ?? "");
+  required(rawKey, "api_key", "Cole a Private API Key do Klaviyo (começa com pk_).");
+  try {
+    validateKlaviyoApiKey(rawKey);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "Private API Key do Klaviyo inválida.", "api_key");
+  }
+  try {
+    const { accountId, orgName } = await verifyKlaviyoAccess(rawKey);
+    return {
+      tokens: { accessToken: rawKey, scopes: ["read_only", TOKEN_SCOPE] },
+      profile: asToken({ id: accountId, name: orgName }),
+      accounts: [account("klaviyo", accountId, `Klaviyo · ${orgName}`, { metadata: { org_name: orgName } })],
+    };
+  } catch (err) {
+    throw platformError(err, "Klaviyo", {
+      forbidden: "O Klaviyo recusou a chave: confira se a Private API Key (pk_...) está ativa e com permissão Read-Only.",
+      field: "api_key",
     });
   }
 }

@@ -13,6 +13,9 @@ import { kiwifyProvider } from "./kiwify";
 import { nuvemshopProvider } from "./nuvemshop";
 import { shopifyProvider } from "./shopify";
 import { woocommerceProvider } from "./woocommerce";
+import { activeCampaignProvider } from "./activecampaign";
+import { mailchimpProvider } from "./mailchimp";
+import { klaviyoProvider } from "./klaviyo";
 import { searchConsoleProvider } from "./search-console";
 import { googleProvider } from "./google";
 import { hubspotProvider } from "./hubspot";
@@ -46,6 +49,9 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   shopify: shopifyProvider,
   nuvemshop: nuvemshopProvider,
   eduzz: eduzzProvider,
+  activecampaign: activeCampaignProvider,
+  mailchimp: mailchimpProvider,
+  klaviyo: klaviyoProvider,
 };
 
 /** Variáveis que ligam cada login real (as duas precisam estar preenchidas). */

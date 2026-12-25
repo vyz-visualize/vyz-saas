@@ -157,6 +157,21 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     api: "Eduzz MyEduzz API v1 (/myeduzz/v1/sales)",
     metrics: [m("conversions", "paid_sales"), m("revenue", "netGain.value"), m("ticket", "netGain.value ÷ paid_sales")],
   },
+  activecampaign: {
+    status: "sync",
+    api: "ActiveCampaign API v3 (/api/3/campaigns)",
+    metrics: [m("sessions", "send_amt (e-mails enviados)"), m("clicks", "uniquelinkclicks"), m("conversions", "uniqueopens"), m("convRate", "taxa de abertura")],
+  },
+  mailchimp: {
+    status: "sync",
+    api: "Mailchimp Marketing API 3.0 (/3.0/campaigns)",
+    metrics: [m("sessions", "emails_sent"), m("clicks", "subscriber_clicks"), m("conversions", "unique_opens"), m("revenue", "ecommerce.total_revenue"), m("convRate", "open_rate")],
+  },
+  klaviyo: {
+    status: "sync",
+    api: "Klaviyo API (2024-10-15)",
+    metrics: [m("sessions", "campanhas de e-mail"), m("conversions", "campanhas enviadas")],
+  },
   salesforce: {
     status: "soon",
     api: "Salesforce REST API (token)",

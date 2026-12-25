@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VYZ_SA_EMAIL } from "./vyz-service-account";
 import { PROVIDER_IDS } from "./providers";
-import { cleanToken, isTokenConnection, jwtExpiry, META_TOKEN_PERMISSIONS, metaTokenProblem, tiktokAuthCode, TOKEN_GUIDES, TOKEN_SCOPE, tokenGuide } from "./token-connect";
+import { cleanToken, formatTokenGuideForWhatsApp, isTokenConnection, jwtExpiry, META_TOKEN_PERMISSIONS, metaTokenProblem, tiktokAuthCode, TOKEN_GUIDES, TOKEN_SCOPE, tokenGuide } from "./token-connect";
 
 describe("conexão por token", () => {
   it("limpa o que vem colado junto com o token", () => {
@@ -43,7 +43,7 @@ describe("conexão por token", () => {
   });
 
   it("token em todas as plataformas com API e conferência pronta; Google Ads pelo e-mail de leitura do VYZ; RD Station só pelo login", () => {
-    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["eduzz", "ga4", "google", "hotmart", "hubspot", "kiwify", "kommo", "linkedin", "meta", "nuvemshop", "pipedrive", "salesforce", "shopify", "tiktok", "woocommerce"]);
+    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["activecampaign", "eduzz", "ga4", "google", "hotmart", "hubspot", "kiwify", "klaviyo", "kommo", "linkedin", "mailchimp", "meta", "nuvemshop", "pipedrive", "salesforce", "shopify", "tiktok", "woocommerce"]);
     expect(tokenGuide("google")?.steps[0]?.copy).toBe(VYZ_SA_EMAIL);
     expect(tokenGuide("rdstation")).toBeNull();
     for (const g of Object.values(TOKEN_GUIDES)) {
@@ -63,5 +63,23 @@ describe("conexão por token", () => {
     expect(jwtExpiry(jwt)).toBe(new Date(exp * 1000).toISOString());
     expect(jwtExpiry("sem-pontos")).toBeUndefined();
     expect(jwtExpiry("a.b.c")).toBeUndefined();
+  });
+
+  it("formata o passo a passo pronto para copiar e enviar no WhatsApp", () => {
+    const shopify = tokenGuide("shopify")!;
+    const msg = formatTokenGuideForWhatsApp(shopify);
+    expect(msg).toContain("*Conectar o Shopify pela Admin API*");
+    expect(msg).toContain("Não precisa saber programar");
+    expect(msg).toContain("1. *");
+    expect(msg).toContain("https://admin.shopify.com");
+    expect(msg).toContain("somente leitura");
+  });
+
+  it("tutoriais de e-commerce e e-mail marketing abrem com orientação amigável para leigos", () => {
+    for (const id of ["hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const) {
+      const g = tokenGuide(id);
+      expect(g).not.toBeNull();
+      expect(g!.intro).toMatch(/Não precisa saber programar/i);
+    }
   });
 });

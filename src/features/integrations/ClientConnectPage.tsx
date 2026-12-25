@@ -3,20 +3,12 @@
 // Página pública didática (/conectar/[token]) para o cliente conectar suas contas
 // sem login no Vyzualize, com white-label da agência (logo, nome, cor primária).
 
-import {
-  CheckCircle2,
-  CircleAlert,
-  Eye,
-  KeyRound,
-  Lock,
-  PlugZap,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, CheckCircle2, CircleAlert, Copy, ExternalLink, Eye, KeyRound, Lock, PlugZap, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import type { PublicBrand } from "@/server/share/public";
 import { PROVIDERS, type ProviderId } from "./providers";
-import { PLAIN_FIELDS, tokenGuide } from "./token-connect";
+import { formatTokenGuideForWhatsApp, PLAIN_FIELDS, tokenGuide } from "./token-connect";
 
 type Props = {
   token: string;
@@ -73,6 +65,7 @@ function PublicTokenForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [copiedGuide, setCopiedGuide] = useState(false);
 
   if (!guide) return null;
 
@@ -101,16 +94,41 @@ function PublicTokenForm({
 
   return (
     <form onSubmit={submit} className="mt-4 space-y-4 rounded-control border border-line bg-bg p-4">
-      <div>
+      <div className="space-y-2">
         <p className="text-[14px] font-semibold text-fg">{guide.title}</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-fg-2">{guide.intro}</p>
+        <p className="text-[13px] leading-relaxed text-fg-2">{guide.intro}</p>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(formatTokenGuideForWhatsApp(guide)).then(() => {
+              setCopiedGuide(true);
+              setTimeout(() => setCopiedGuide(false), 2000);
+            });
+          }}
+          className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-card px-2.5 text-[12px] font-medium text-fg-2 hover:border-accent hover:text-fg"
+        >
+          {copiedGuide ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+          {copiedGuide ? "Copiado para o WhatsApp!" : "Copiar passo a passo (WhatsApp)"}
+        </button>
       </div>
       <ol className="space-y-2 text-[12.5px] leading-relaxed text-fg-2">
         {guide.steps.map((s, idx) => (
           <li key={s.title} className="flex gap-2">
             <span className="font-semibold text-fg">{idx + 1}.</span>
-            <span>
-              <strong className="font-medium text-fg">{s.title}:</strong> {s.text}
+            <span className="space-y-1">
+              <span>
+                <strong className="font-medium text-fg">{s.title}:</strong> {s.text}
+              </span>
+              {s.link && (
+                <a
+                  href={s.link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:underline"
+                >
+                  {s.link.label} <ExternalLink size={12} aria-hidden />
+                </a>
+              )}
             </span>
           </li>
         ))}

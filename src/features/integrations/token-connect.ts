@@ -277,20 +277,20 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "hotmart",
     title: "Conectar a Hotmart pela API",
     intro:
-      "Use as credenciais oficiais da Hotmart Developers para importar vendas aprovadas, receita líquida, reembolsos e ticket médio automaticamente. O VYZ renova o token de acesso sozinho quando vence.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Use as credenciais oficiais da Hotmart para importar vendas aprovadas, receita líquida, reembolsos e ticket médio automaticamente. O VYZ renova o acesso sozinho.",
     steps: [
       {
         title: "Abra as credenciais da Hotmart",
-        text: "No painel da Hotmart, acesse Ferramentas > Credenciais da Hotmart (ou Developers) e clique em Criar credencial para a API de Vendas.",
+        text: "No painel da Hotmart, clique em Ferramentas > Credenciais da Hotmart e depois em Criar credencial para a API de Vendas.",
         link: { href: "https://app.hotmart.com/tools/credentials", label: "Abrir Credenciais na Hotmart" },
       },
       {
         title: "Escolha a API da Hotmart (Vendas)",
-        text: "Selecione a opção API da Hotmart com permissão de leitura de histórico e resumo de vendas. Dê um nome como VYZ.",
+        text: "Selecione a opção API da Hotmart com permissão somente de leitura de histórico e resumo de vendas. Dê um nome como VYZ.",
       },
       {
         title: "Copie o Client ID e o Client Secret",
-        text: "Cole os dois códigos nos campos abaixo. O VYZ valida na hora gerando um token de leitura e renova automaticamente nas próximas sincronizações.",
+        text: "Cole os dois códigos nos campos abaixo. O VYZ valida na hora e mantém a atualização automática ativa.",
       },
     ],
     fields: [
@@ -307,20 +307,20 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "kiwify",
     title: "Conectar a Kiwify pela API",
     intro:
-      "Use as credenciais da API pública da Kiwify para importar vendas pagas, receita, reembolsos, chargebacks e ticket médio todos os dias. O VYZ renova o token automaticamente.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Use as credenciais da Kiwify para importar vendas pagas, receita, reembolsos, chargebacks e ticket médio todos os dias. O VYZ renova o acesso automaticamente.",
     steps: [
       {
         title: "Abra a área de API na Kiwify",
-        text: "No painel da Kiwify, acesse Apps > API e clique em Criar API Key (com permissão de leitura de vendas).",
+        text: "No painel da Kiwify, clique em Apps > API e depois em Criar API Key (com permissão somente de leitura de vendas).",
         link: { href: "https://dashboard.kiwify.com.br/apps/api", label: "Abrir API na Kiwify" },
       },
       {
         title: "Copie Client ID, Client Secret e Account ID",
-        text: "Ao criar a chave, a Kiwify exibe o Client ID, o Client Secret e o Account ID da sua conta. Copie os três.",
+        text: "Ao criar a chave, a Kiwify mostra o Client ID, o Client Secret e o Account ID da sua conta. Copie os três.",
       },
       {
         title: "Cole aqui",
-        text: "Preencha os campos abaixo. O VYZ gera o token de leitura na hora, testa a consulta de vendas e mantém a renovação automática ativa.",
+        text: "Preencha os campos abaixo. O VYZ testa a leitura na hora e mantém a renovação automática ativa.",
       },
     ],
     fields: [
@@ -338,7 +338,7 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "woocommerce",
     title: "Conectar o WooCommerce pela API REST",
     intro:
-      "Gere uma chave somente leitura no painel do WordPress para importar pedidos concluídos, faturamento, reembolsos e ticket médio todos os dias.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Gere uma chave somente leitura no painel do WordPress para importar pedidos concluídos, faturamento, reembolsos e ticket médio todos os dias.",
     steps: [
       {
         title: "Abra as chaves da API REST no WordPress",
@@ -369,20 +369,20 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "shopify",
     title: "Conectar o Shopify pela Admin API",
     intro:
-      "Use um token da Admin API da sua loja Shopify para importar pedidos pagos, receita líquida, reembolsos e ticket médio automaticamente.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Crie uma chave de leitura na sua loja Shopify para importar pedidos pagos, receita líquida, reembolsos e ticket médio automaticamente.",
     steps: [
       {
-        title: "Crie um app personalizado no Shopify",
-        text: "No admin do Shopify, vá em Configurações > Apps e canais de vendas > Desenvolver apps e clique em Criar um app (por exemplo, VYZ).",
+        title: "Crie uma chave privada na sua loja",
+        text: "No admin do Shopify, clique em Configurações > Apps e canais de vendas > Desenvolver apps (é só a área onde você cria uma chave privada da própria loja, sem programação) e clique em Criar um app com o nome VYZ.",
         link: { href: "https://admin.shopify.com", label: "Abrir Admin do Shopify" },
       },
       {
-        title: "Marque a permissão read_orders",
-        text: "Em Configurar escopos da Admin API, marque read_orders (somente leitura de pedidos) e salve.",
+        title: "Libere apenas a leitura de pedidos",
+        text: "Clique em Configurar escopos da Admin API, marque somente read_orders (permissão apenas para ler pedidos) e salve.",
       },
       {
-        title: "Instale o app e copie o token",
-        text: "Clique em Instalar app e revele o Token de acesso da Admin API (começa com shpat_). Cole abaixo junto com o domínio .myshopify.com da loja.",
+        title: "Instale e copie a chave",
+        text: "Clique em Instalar app e depois em Revelar token (começa com shpat_). Cole abaixo junto com o domínio .myshopify.com da loja.",
       },
     ],
     fields: [
@@ -400,11 +400,11 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "nuvemshop",
     title: "Conectar a Nuvemshop pela API",
     intro:
-      "Informe o Store ID e o Access Token da sua loja Nuvemshop para sincronizar pedidos pagos, faturamento, cancelamentos e ticket médio.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Informe o número da loja (Store ID) e a chave de leitura (Access Token) para sincronizar pedidos pagos, faturamento, cancelamentos e ticket médio.",
     steps: [
       {
-        title: "Obtenha o Store ID e o Access Token",
-        text: "No painel de parceiros ou aplicativo privado da Nuvemshop, gere um Access Token com permissão read_orders e anote o número do Store ID da loja.",
+        title: "Pegue o Store ID e a chave de leitura",
+        text: "No Portal de Parceiros da Nuvemshop (área oficial para gerar a chave da sua loja), crie ou abra um aplicativo privado marcando somente read_orders (permissão apenas para ler pedidos), copie o Access Token e anote o número do Store ID.",
         link: { href: "https://partners.nuvemshop.com.br", label: "Abrir Portal Nuvemshop" },
       },
       {
@@ -426,15 +426,15 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
     provider: "eduzz",
     title: "Conectar a Eduzz pela API MyEduzz",
     intro:
-      "Cole o Personal Token (ou Access Token) da API MyEduzz com permissão de leitura de vendas para acompanhar vendas pagas, ganho líquido, reembolsos e ticket médio.",
+      "Não precisa saber programar: leva cerca de 2 minutos. Cole sua chave de leitura (Personal Token) da Eduzz para acompanhar vendas pagas, ganho líquido, reembolsos e ticket médio todos os dias.",
     steps: [
       {
-        title: "Acesse o Console de Desenvolvedores da Eduzz",
-        text: "Entre no Console da Eduzz, crie ou abra seu aplicativo pessoal e gere um Personal Token com o escopo myeduzz_sales_read.",
+        title: "Gere sua chave de leitura na Eduzz",
+        text: "Entre no Console de Desenvolvedores da Eduzz (área oficial da sua conta para copiar chaves de acesso), abra seu aplicativo pessoal e gere um Personal Token marcando somente myeduzz_sales_read (permissão apenas para ler vendas).",
         link: { href: "https://console.eduzz.com", label: "Abrir Console Eduzz" },
       },
       {
-        title: "Copie e cole o token aqui",
+        title: "Copie e cole a chave aqui",
         text: "Cole o token no campo abaixo. O VYZ testa a leitura na API MyEduzz v1 e já importa os últimos 90 dias de vendas.",
       },
     ],
@@ -446,10 +446,93 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
       "Para revogar o acesso, desconecte aqui ou revogue o token no Console Eduzz.",
     ],
   },
+
+  activecampaign: {
+    provider: "activecampaign",
+    title: "Conectar o ActiveCampaign pela API",
+    intro:
+      "Não precisa saber programar: leva cerca de 1 minuto. Apesar do nome 'Desenvolvedor', você só copia os dois campos prontos na tela (URL e Chave) para importar envios, aberturas, cliques e contatos ativos.",
+    steps: [
+      {
+        title: "Abra Configurações > Desenvolvedor no ActiveCampaign",
+        text: "No menu lateral do ActiveCampaign, clique em Configurações (engrenagem) e depois em Desenvolvedor. Não precisa criar nada: a URL e a Chave já aparecem prontas no bloco Acesso à API.",
+      },
+      {
+        title: "Copie a URL e a Chave (Key) e cole aqui",
+        text: "Copie a URL (ex.: https://suaconta.api-us1.com) e a Chave (Key) e cole nos campos abaixo. O VYZ valida na hora e começa a leitura das campanhas.",
+      },
+    ],
+    fields: [
+      { name: "api_url", label: "URL da API", placeholder: "https://suaconta.api-us1.com" },
+      { name: "api_key", label: "Chave da API (Key)", hint: "Fica guardada criptografada no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só lê campanhas, listas e contagem de contatos: nunca envia e-mails nem altera automações.",
+      "Para revogar o acesso, desconecte aqui ou gere uma nova chave em Configurações > Desenvolvedor no ActiveCampaign.",
+    ],
+  },
+
+  mailchimp: {
+    provider: "mailchimp",
+    title: "Conectar o Mailchimp pela API Key",
+    intro:
+      "Não precisa saber programar: leva cerca de 2 minutos. Crie uma API Key no Mailchimp para importar campanhas enviadas, aberturas, cliques, inscritos e receita de e-commerce automaticamente.",
+    steps: [
+      {
+        title: "Abra a página de API keys no Mailchimp",
+        text: "Clique na sua foto de perfil (canto superior direito) > Account & billing > Extras > API keys (ou use o link direto abaixo).",
+        link: { href: "https://admin.mailchimp.com/account/api/", label: "Abrir API keys no Mailchimp" },
+      },
+      {
+        title: "Clique em Create A Key",
+        text: "Dê um nome fácil de lembrar (como VYZ) e clique em Generate Key.",
+      },
+      {
+        title: "Copie e cole a chave completa abaixo",
+        text: "Copie a chave inteira (ela termina com um código de servidor, como -us21) e cole aqui. O VYZ identifica o servidor sozinho e inicia a leitura.",
+      },
+    ],
+    fields: [
+      { name: "api_key", label: "API Key do Mailchimp", placeholder: "Ex.: 1a2b3c4d5e6f...-us21", hint: "Fica guardada criptografada no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só lê campanhas enviadas e resumo da audiência: nunca dispara e-mails nem altera contatos.",
+      "Para revogar o acesso, desconecte aqui ou desative a chave em Extras > API keys no Mailchimp.",
+    ],
+  },
+
+  klaviyo: {
+    provider: "klaviyo",
+    title: "Conectar o Klaviyo pela Private API Key",
+    intro:
+      "Não precisa saber programar: leva cerca de 2 minutos. Gere uma chave privada somente leitura (Read-Only Key) no Klaviyo para acompanhar campanhas de e-mail e listas automaticamente.",
+    steps: [
+      {
+        title: "Abra Settings > API Keys no Klaviyo",
+        text: "Clique no nome da sua conta (canto inferior esquerdo) > Settings > API Keys (ou abra pelo link direto abaixo).",
+        link: { href: "https://www.klaviyo.com/settings/account/api-keys", label: "Abrir API Keys no Klaviyo" },
+      },
+      {
+        title: "Crie uma chave somente leitura (Read-Only Key)",
+        text: "Clique em Create Private API Key, dê o nome VYZ e escolha a opção Read-Only Key (somente leitura). Depois clique em Create.",
+      },
+      {
+        title: "Copie a chave e cole aqui",
+        text: "Copie a Private API Key (começa com pk_) e cole no campo abaixo.",
+      },
+    ],
+    fields: [
+      { name: "api_key", label: "Private API Key", placeholder: "pk_...", hint: "Fica guardada criptografada no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "Escolhendo Read-Only Key, o VYZ só lê dados da conta e nunca envia campanhas ou altera perfis.",
+      "Para revogar o acesso, desconecte aqui ou exclua a chave em Settings > API Keys no Klaviyo.",
+    ],
+  },
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */
-export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property", "client_id", "account_id", "store_url", "store_id", "consumer_key"]);
+export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property", "client_id", "account_id", "store_url", "store_id", "consumer_key", "api_url"]);
 
 /** O auth_code do TikTok, colado sozinho ou dentro do endereço do retorno. */
 export function tiktokAuthCode(raw: string): string {
@@ -488,4 +571,16 @@ export function metaTokenProblem(token: string): string | null {
   if (!/^EAA[A-Za-z0-9]+$/.test(token)) return "Esse não parece um token do Meta: ele começa com EAA e só tem letras e números.";
   if (token.length < 60 || token.length > 2048) return "O token parece incompleto. Copie de novo, inteiro.";
   return null;
+}
+
+/** Formata o tutorial de conexão por token pronto para enviar no WhatsApp. */
+export function formatTokenGuideForWhatsApp(guide: TokenGuide): string {
+  const lines: string[] = [`*${guide.title}*`, "", guide.intro, ""];
+  guide.steps.forEach((step, idx) => {
+    const linkLine = step.link ? `\n   Link: ${step.link.href}` : "";
+    lines.push(`${idx + 1}. *${step.title}*: ${step.text}${linkLine}`);
+  });
+  lines.push("");
+  lines.push("Depois de gerar, basta colar no link de conexão do VYZ (o acesso é somente leitura).");
+  return lines.join("\n");
 }

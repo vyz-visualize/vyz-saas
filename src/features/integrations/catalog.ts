@@ -13,7 +13,8 @@ export type ConnectorCategoryId =
   | "analytics_seo"
   | "negocio_local"
   | "crm"
-  | "ecommerce";
+  | "ecommerce"
+  | "email_marketing";
 
 export type ConnectorCategory = {
   id: ConnectorCategoryId;
@@ -28,6 +29,7 @@ export const CONNECTOR_CATEGORIES: readonly ConnectorCategory[] = [
   { id: "negocio_local", label: "Negócio Local", description: "Visualizações, buscas, rotas e ligações no Google." },
   { id: "crm", label: "CRM", description: "Leads, negócios e vendas para cruzar com a mídia." },
   { id: "ecommerce", label: "E-commerce", description: "Vendas, pedidos, ticket médio e produtos de lojas e checkouts." },
+  { id: "email_marketing", label: "E-mail Marketing", description: "Campanhas de e-mail, aberturas, cliques, automações e base de contatos." },
 ] as const;
 
 export type AuthMode = "oauth" | "token" | "service_account" | "spreadsheet";
@@ -295,6 +297,41 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     authModes: ["token"],
     availability: "token_only",
     keywords: ["eduzz", "myeduzz", "infoproduto", "checkout", "vendas", "curso"],
+  },
+
+  // E-mail Marketing & Automação
+  {
+    id: "activecampaign",
+    name: "ActiveCampaign",
+    shortDescription: "Campanhas de e-mail, aberturas, cliques, descadastros e contatos ativos.",
+    category: "email_marketing",
+    providerId: "activecampaign",
+    platformId: "activecampaign",
+    authModes: ["token"],
+    availability: "token_only",
+    keywords: ["activecampaign", "active campaign", "email", "automacao", "newsletter", "disparo"],
+  },
+  {
+    id: "mailchimp",
+    name: "Mailchimp",
+    shortDescription: "Campanhas enviadas, taxa de abertura, cliques, inscritos e receita.",
+    category: "email_marketing",
+    providerId: "mailchimp",
+    platformId: "mailchimp",
+    authModes: ["token"],
+    availability: "token_only",
+    keywords: ["mailchimp", "email", "newsletter", "audiencia", "inscritos", "disparo"],
+  },
+  {
+    id: "klaviyo",
+    name: "Klaviyo",
+    shortDescription: "Campanhas de e-mail e listas para e-commerce e retenção.",
+    category: "email_marketing",
+    providerId: "klaviyo",
+    platformId: "klaviyo",
+    authModes: ["token"],
+    availability: "token_only",
+    keywords: ["klaviyo", "email", "ecommerce", "retencao", "fluxos", "listas"],
   },
 ] as const;
 

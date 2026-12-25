@@ -11,7 +11,7 @@ import { btn } from "@/components/ui/styles";
 import { plural } from "@/lib/format";
 import { connectWithToken } from "@/server/integrations/actions";
 import { PROVIDERS, type ProviderId } from "./providers";
-import { PLAIN_FIELDS, tokenGuide, type TokenGuide } from "./token-connect";
+import { formatTokenGuideForWhatsApp, PLAIN_FIELDS, tokenGuide, type TokenGuide } from "./token-connect";
 import { btnSmallGhost } from "./ui";
 import { trialLocksProvider } from "@/features/workspace/trial";
 import { useOptionalWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
@@ -42,6 +42,7 @@ function TokenModal({ guide, onClose }: { guide: TokenGuide; onClose: () => void
   const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
   const [done, setDone] = useState<Result | null>(null);
   const [pending, start] = useTransition();
+  const [copiedGuide, setCopiedGuide] = useState(false);
 
   const submit = () =>
     start(async () => {
@@ -76,7 +77,22 @@ function TokenModal({ guide, onClose }: { guide: TokenGuide; onClose: () => void
             submit();
           }}
         >
-          <p className="text-[14.5px] leading-relaxed text-fg-2">{guide.intro}</p>
+          <div className="space-y-2.5">
+            <p className="text-[14.5px] leading-relaxed text-fg-2">{guide.intro}</p>
+            <button
+              type="button"
+              className={btnSmallGhost}
+              onClick={() => {
+                void navigator.clipboard?.writeText(formatTokenGuideForWhatsApp(guide)).then(() => {
+                  setCopiedGuide(true);
+                  setTimeout(() => setCopiedGuide(false), 2000);
+                });
+              }}
+            >
+              {copiedGuide ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              {copiedGuide ? "Copiado para o WhatsApp!" : "Copiar passo a passo (WhatsApp)"}
+            </button>
+          </div>
 
           <ol className="space-y-4">
             {guide.steps.map((s, i) => (
