@@ -4880,6 +4880,8 @@ export type Database = {
       checkout_status: "open" | "completed" | "expired" | "canceled"
       connection_status: "active" | "expired" | "revoked" | "error"
       integration_provider: "meta" | "google" | "ga4" | "search_console" | "tiktok" | "linkedin" | "mercado" | "rdstation" | "hubspot" | "pipedrive" | "kommo" | "salesforce" | "hotmart" | "kiwify" | "woocommerce" | "shopify" | "nuvemshop" | "eduzz" | "activecampaign" | "mailchimp" | "klaviyo"
+        | "google_business_profile"
+        | "rd_station_marketing"
       invoice_status: "draft" | "open" | "paid" | "void" | "uncollectible"
       landing_status: "draft" | "published" | "archived"
       member_role: "viewer" | "member" | "admin" | "owner"
@@ -4913,7 +4915,7 @@ export const Constants = {
       billing_provider: ["mock", "stripe", "app_store", "play_store", "trial"],
       checkout_status: ["open", "completed", "expired", "canceled"],
       connection_status: ["active", "expired", "revoked", "error"],
-      integration_provider: ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"],
+      integration_provider: ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo", "google_business_profile", "rd_station_marketing"],
       invoice_status: ["draft", "open", "paid", "void", "uncollectible"],
       landing_status: ["draft", "published", "archived"],
       member_role: ["viewer", "member", "admin", "owner"],

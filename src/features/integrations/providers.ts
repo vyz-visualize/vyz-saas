@@ -4,7 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 
-export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const;
+export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "google_business_profile", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo", "rd_station_marketing"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** Os dois logins principais: aparecem sempre (onboarding, início, tela de contas). */
@@ -341,6 +341,35 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada conta Klaviyo conta como 1 conta do plano.",
     groupLabel: "Conta",
     permissions: [{ scope: "read_only", label: "Ler campanhas e listas", detail: "Campanhas de e-mail e listas via Read-Only Key. Só leitura." }],
+  },
+  google_business_profile: {
+    id: "google_business_profile",
+    platformId: "google_business_profile",
+    name: "Google Meu Negócio",
+    category: "analytics",
+    loginName: "conta do Google",
+    loginGender: "f",
+    accountNoun: "perfil do Google Meu Negócio",
+    accountGender: "m",
+    planRule: "Cada unidade/local do Google Meu Negócio conta como 1 conta do plano.",
+    groupLabel: "Local",
+    permissions: [
+      { scope: "openid email profile", label: "Saber qual conta está conectada", detail: "Nome e e-mail, só para mostrar na sua tela de contas." },
+      { scope: "https://www.googleapis.com/auth/business.manage", label: "Ler métricas do perfil da empresa", detail: "Visualizações na Busca e no Maps, cliques no site, rotas e ligações. Só leitura no VYZ." },
+    ],
+  },
+  rd_station_marketing: {
+    id: "rd_station_marketing",
+    platformId: "rd_station_marketing",
+    name: "RD Station Marketing",
+    category: "email_marketing",
+    loginName: "login do RD Station Marketing",
+    loginGender: "m",
+    accountNoun: "conta do RD Station Marketing",
+    accountGender: "f",
+    planRule: "Cada conta do RD Station Marketing conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "marketing.analytics", label: "Ler analytics de e-mails e conversões", detail: "E-mails entregues, aberturas, cliques, conversões e funil de marketing. Só leitura." }],
   },
 };
 

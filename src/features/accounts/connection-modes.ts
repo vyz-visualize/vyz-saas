@@ -167,6 +167,18 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     writes: [],
     note: "API do Klaviyo (Read-Only Key): leitura de campanhas de e-mail e listas.",
   },
+  google_business_profile: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Login do Google (Business Profile): leitura de visualizações na Busca/Maps, cliques no site, rotas e ligações.",
+  },
+  rd_station_marketing: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Login ou token do RD Station Marketing: leitura de analytics de e-mails, conversões e funil.",
+  },
   crm: {
     mode: "import",
     status: "no_api",
@@ -175,9 +187,9 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
   },
   mercado: {
     mode: "oauth_read",
-    status: "planned",
+    status: "live",
     writes: [],
-    note: "Mercado Ads em breve. Por enquanto, cadastre o ID do vendedor.",
+    note: "Login do Mercado Livre ou Access Token: leitura de campanhas e métricas do Product Ads.",
   },
   x: {
     mode: "oauth_read",
@@ -223,7 +235,7 @@ export const IMPORT_PLATFORMS: PlatformId[] = PLATFORM_ORDER.filter((p) => CONNE
 export const isImportPlatform = (id: string): id is PlatformId => (IMPORT_PLATFORMS as string[]).includes(id);
 
 /** Mídia com API própria que o VYZ sincroniza e lê como as planilhas (mesmas colunas de anúncio). */
-export const API_AD_PLATFORMS: PlatformId[] = ["tiktok", "linkedin"];
+export const API_AD_PLATFORMS: PlatformId[] = ["tiktok", "linkedin", "mercado"];
 
 /** Mídia além de Meta e Google nos dashboards: planilha ou API (TikTok, LinkedIn). */
 export const isGenericAdPlatform = (id: string): id is PlatformId => isImportPlatform(id) || (API_AD_PLATFORMS as string[]).includes(id);

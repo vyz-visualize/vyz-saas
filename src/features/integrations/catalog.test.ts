@@ -24,7 +24,7 @@ describe("catálogo unificado de conectores", () => {
     expect(org.map((c) => c.id)).toEqual(expect.arrayContaining(["instagram", "facebook"]));
 
     const email = filterConnectors({ category: "email_marketing" });
-    expect(email.map((c) => c.id)).toEqual(expect.arrayContaining(["activecampaign", "mailchimp", "klaviyo"]));
+    expect(email.map((c) => c.id)).toEqual(expect.arrayContaining(["activecampaign", "mailchimp", "klaviyo", "rd_station_marketing"]));
   });
 
   it("resolve corretamente os selos Conectado, OAuth 1 clique, Via Token/API e Em breve", () => {
@@ -53,13 +53,20 @@ describe("catálogo unificado de conectores", () => {
     expect(resolveConnectorStatus({ connector: ac, connected: false, loginReady: ["meta"] })).toBe("token_ready");
     expect(resolveConnectorStatus({ connector: mc, connected: false, loginReady: ["meta"] })).toBe("token_ready");
     expect(resolveConnectorStatus({ connector: kl, connected: false, loginReady: ["meta"] })).toBe("token_ready");
-    expect(resolveConnectorStatus({ connector: gbp, connected: false, loginReady: ["meta"] })).toBe("coming_soon");
+    expect(resolveConnectorStatus({ connector: gbp, connected: false, loginReady: ["google_business_profile"] })).toBe("oauth_ready");
+    const mercado = CONNECTOR_CATALOG.find((c) => c.id === "mercado")!;
+    expect(resolveConnectorStatus({ connector: mercado, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: mercado, connected: false, loginReady: ["mercado"] })).toBe("oauth_ready");
+    const rdMkt = CONNECTOR_CATALOG.find((c) => c.id === "rd_station_marketing")!;
+    expect(resolveConnectorStatus({ connector: rdMkt, connected: false, loginReady: ["rd_station_marketing"] })).toBe("oauth_ready");
+    expect(resolveConnectorStatus({ connector: rdMkt, connected: false, loginReady: ["meta"] })).toBe("token_ready");
   });
 
   it("lista provedores elegíveis para convite de conexão do cliente", () => {
     const list = inviteableProviders(["meta", "google", "ga4", "rdstation"]);
     expect(list.some((p) => p.id === "meta" && p.hasOAuth)).toBe(true);
     expect(list.some((p) => p.id === "pipedrive" && !p.hasOAuth && p.hasToken)).toBe(true);
-    expect(list.some((p) => p.id === "mercado")).toBe(false);
+    expect(list.some((p) => p.id === "mercado" && p.hasToken)).toBe(true);
+    expect(list.some((p) => p.id === "rd_station_marketing" && p.hasToken)).toBe(true);
   });
 });

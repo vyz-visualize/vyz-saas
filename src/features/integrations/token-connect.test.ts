@@ -43,7 +43,7 @@ describe("conexão por token", () => {
   });
 
   it("token em todas as plataformas com API e conferência pronta; Google Ads pelo e-mail de leitura do VYZ; RD Station só pelo login", () => {
-    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["activecampaign", "eduzz", "ga4", "google", "hotmart", "hubspot", "kiwify", "klaviyo", "kommo", "linkedin", "mailchimp", "meta", "nuvemshop", "pipedrive", "salesforce", "shopify", "tiktok", "woocommerce"]);
+    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["activecampaign", "eduzz", "ga4", "google", "hotmart", "hubspot", "kiwify", "klaviyo", "kommo", "linkedin", "mailchimp", "mercado", "meta", "nuvemshop", "pipedrive", "rd_station_marketing", "salesforce", "shopify", "tiktok", "woocommerce"]);
     expect(tokenGuide("google")?.steps[0]?.copy).toBe(VYZ_SA_EMAIL);
     expect(tokenGuide("rdstation")).toBeNull();
     for (const g of Object.values(TOKEN_GUIDES)) {
@@ -76,7 +76,7 @@ describe("conexão por token", () => {
   });
 
   it("tutoriais de e-commerce e e-mail marketing abrem com orientação amigável para leigos", () => {
-    for (const id of ["hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const) {
+    for (const id of ["hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo", "mercado", "rd_station_marketing"] as const) {
       const g = tokenGuide(id);
       expect(g).not.toBeNull();
       expect(g!.intro).toMatch(/Não precisa saber programar/i);

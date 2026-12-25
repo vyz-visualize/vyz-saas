@@ -29,6 +29,8 @@ import { verifyEduzzSalesAccess } from "./providers/eduzz";
 import { normalizeActiveCampaignUrl, packActiveCampaignAccess, verifyActiveCampaignAccess } from "./providers/activecampaign";
 import { parseMailchimpApiKey, verifyMailchimpAccess } from "./providers/mailchimp";
 import { validateKlaviyoApiKey, verifyKlaviyoAccess } from "./providers/klaviyo";
+import { discoverMercadoAccounts, mercadoProvider } from "./providers/mercado";
+import { verifyRdStationMarketingAccess } from "./providers/rd-station-marketing";
 import { TIKTOK_API, tiktokData, tiktokProvider, type TiktokEnvelope } from "./providers/tiktok";
 import { ProviderError, type DiscoveredAccount, type OAuthTokens, type ProviderProfile } from "./providers/types";
 
@@ -74,6 +76,10 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
       return checkMailchimp(fields);
     case "klaviyo":
       return checkKlaviyo(fields);
+    case "mercado":
+      return checkMercado(fields);
+    case "rd_station_marketing":
+      return checkRdStationMarketing(fields);
     default:
       throw appError("validation", "Esta plataforma ainda não aceita conexão por token.");
   }
@@ -625,6 +631,51 @@ async function checkKlaviyo(fields: Record<string, string>): Promise<TokenCheck>
     throw platformError(err, "Klaviyo", {
       forbidden: "O Klaviyo recusou a chave: confira se a Private API Key (pk_...) está ativa e com permissão Read-Only.",
       field: "api_key",
+    });
+  }
+}
+
+// ---- Mercado Ads (Product Ads v2) -----------------------------------------------------------
+
+async function checkMercado(fields: Record<string, string>): Promise<TokenCheck> {
+  const token = cleanToken(fields.token ?? "");
+  required(token, "token", "Cole o Access Token do Mercado Livre (ex.: APP_USR-...).");
+  const userIdOverride = (fields.user_id ?? "").trim() || undefined;
+  try {
+    const provider = mercadoProvider();
+    const [profile, accounts] = await Promise.all([
+      provider.fetchProfile(token),
+      discoverMercadoAccounts(token, userIdOverride),
+    ]);
+    return {
+      tokens: { accessToken: token, scopes: ["read", TOKEN_SCOPE] },
+      profile: asToken(profile),
+      accounts,
+    };
+  } catch (err) {
+    throw platformError(err, "Mercado Ads", {
+      forbidden: "O Mercado Livre recusou o token: confira se o Access Token não expirou e possui permissão de leitura em Product Ads.",
+      field: "token",
+    });
+  }
+}
+
+// ---- RD Station Marketing (Analytics API) ---------------------------------------------------
+
+async function checkRdStationMarketing(fields: Record<string, string>): Promise<TokenCheck> {
+  const token = cleanToken(fields.token ?? "");
+  required(token, "token", "Cole o Access Token do RD Station Marketing.");
+  try {
+    const info = await verifyRdStationMarketingAccess(token);
+    return {
+      tokens: { accessToken: token, scopes: ["marketing.analytics", TOKEN_SCOPE] },
+      profile: asToken({ id: info.accountId, name: info.accountName, email: info.email }),
+      accounts: [account("rd_station_marketing", info.accountId, `RD Station Marketing · ${info.accountName}`)],
+    };
+  } catch (err) {
+    throw platformError(err, "RD Station Marketing", {
+      forbidden: "O RD Station Marketing recusou o token: confira se ele está válido e com permissão de leitura em Analytics.",
+      field: "token",
     });
   }
 }

@@ -17,6 +17,8 @@ import { activeCampaignProvider } from "./activecampaign";
 import { mailchimpProvider } from "./mailchimp";
 import { klaviyoProvider } from "./klaviyo";
 import { searchConsoleProvider } from "./search-console";
+import { googleBusinessProfileProvider } from "./google-business-profile";
+import { rdStationMarketingProvider } from "./rd-station-marketing";
 import { googleProvider } from "./google";
 import { hubspotProvider } from "./hubspot";
 import { kommoProvider } from "./kommo";
@@ -35,6 +37,7 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   google: googleProvider,
   ga4: ga4Provider,
   search_console: searchConsoleProvider,
+  google_business_profile: googleBusinessProfileProvider,
   tiktok: tiktokProvider,
   linkedin: linkedinProvider,
   mercado: mercadoProvider,
@@ -52,6 +55,7 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   activecampaign: activeCampaignProvider,
   mailchimp: mailchimpProvider,
   klaviyo: klaviyoProvider,
+  rd_station_marketing: rdStationMarketingProvider,
 };
 
 /** Variáveis que ligam cada login real (as duas precisam estar preenchidas). */
@@ -60,10 +64,12 @@ const CREDENTIALS: Partial<Record<ProviderId, [keyof ServerEnv, keyof ServerEnv]
   google: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
   ga4: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
   search_console: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
+  google_business_profile: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
   tiktok: ["TIKTOK_APP_ID", "TIKTOK_APP_SECRET"],
   linkedin: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
   mercado: ["MERCADO_CLIENT_ID", "MERCADO_CLIENT_SECRET"],
   rdstation: ["RDSTATION_CLIENT_ID", "RDSTATION_CLIENT_SECRET"],
+  rd_station_marketing: ["RDSTATION_CLIENT_ID", "RDSTATION_CLIENT_SECRET"],
   hubspot: ["HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_SECRET"],
   pipedrive: ["PIPEDRIVE_CLIENT_ID", "PIPEDRIVE_CLIENT_SECRET"],
   kommo: ["KOMMO_CLIENT_ID", "KOMMO_CLIENT_SECRET"],
