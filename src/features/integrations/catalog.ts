@@ -104,14 +104,13 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
   {
     id: "mercado",
     name: "Mercado Ads",
-    shortDescription: "Product Ads no Mercado Livre (em finalização de sincronização).",
+    shortDescription: "Campanhas Product Ads, impressões, cliques, investimento, vendas e ACOS no Mercado Livre.",
     category: "midia",
     providerId: "mercado",
     platformId: "mercado",
-    authModes: ["oauth"],
-    availability: "coming_soon",
-    keywords: ["mercado livre", "meli", "product ads", "marketplace"],
-    roadmapNote: "Login preparado; sincronização em desenvolvimento.",
+    authModes: ["oauth", "token"],
+    availability: "live",
+    keywords: ["mercado livre", "meli", "product ads", "marketplace", "acos"],
   },
 
   // Orgânico
@@ -166,12 +165,13 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
   {
     id: "google_business_profile",
     name: "Google Meu Negócio",
-    shortDescription: "Visualizações no Maps/Busca, ligações, rotas e avaliações de clientes.",
+    shortDescription: "Visualizações na Busca e no Maps, cliques no site, solicitações de rota e ligações.",
     category: "negocio_local",
+    providerId: "google_business_profile",
+    platformId: "google_business_profile",
     authModes: ["oauth"],
-    availability: "coming_soon",
-    keywords: ["google meu negocio", "gmn", "gbp", "maps", "local", "avaliacoes"],
-    roadmapNote: "Previsto na próxima onda (aguardando API Google Business Profile).",
+    availability: "live",
+    keywords: ["google meu negocio", "gmn", "gbp", "maps", "local", "rotas", "ligacoes"],
   },
 
   // CRM
@@ -332,6 +332,17 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     authModes: ["token"],
     availability: "token_only",
     keywords: ["klaviyo", "email", "ecommerce", "retencao", "fluxos", "listas"],
+  },
+  {
+    id: "rd_station_marketing",
+    name: "RD Station Marketing",
+    shortDescription: "Analytics de e-mail marketing, taxas de abertura/clique, conversões de LPs e funil.",
+    category: "email_marketing",
+    providerId: "rd_station_marketing",
+    platformId: "rd_station_marketing",
+    authModes: ["oauth", "token"],
+    availability: "live",
+    keywords: ["rd station", "rd marketing", "email", "automacao", "leads", "landing pages", "funil"],
   },
 ] as const;
 

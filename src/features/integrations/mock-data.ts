@@ -43,6 +43,8 @@ export const MOCK_NOTICE: Record<ProviderId, string> = {
   activecampaign: NOTICE_OTHER,
   mailchimp: NOTICE_OTHER,
   klaviyo: NOTICE_OTHER,
+  google_business_profile: NOTICE_OTHER,
+  rd_station_marketing: NOTICE_OTHER,
   meta: "Login e contas simulados. A conexão real com o Meta precisa do app aprovado (ads_read e business_management), da configuração do Login for Business e das credenciais no servidor.",
   google:
     "Login e contas simulados. A conexão real com o Google precisa do cliente OAuth com a tela de consentimento verificada para o Google Ads, do developer token e das credenciais no servidor.",
@@ -70,6 +72,8 @@ export const MOCK_PROFILES: Record<ProviderId, MockProfile> = {
   activecampaign: { id: "mock-ac-991238", ...ANA },
   mailchimp: { id: "mock-mc-991239", ...ANA },
   klaviyo: { id: "mock-kl-991240", ...ANA },
+  google_business_profile: { id: "mock-gbp-991241", ...ANA },
+  rd_station_marketing: { id: "mock-rdmkt-991242", ...ANA },
   meta: { id: "mock-meta-1029384756", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
   google: { id: "mock-google-2093847561", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
 };
@@ -100,6 +104,8 @@ export const MOCK_ACCOUNTS: Record<ProviderId, MockAccount[]> = {
   activecampaign: one("lojaexemplo.api-us1.com", "Loja Exemplo · ActiveCampaign"),
   mailchimp: one("mc-loja-exemplo", "Loja Exemplo · Mailchimp"),
   klaviyo: one("kl-loja-exemplo", "Loja Exemplo · Klaviyo"),
+  google_business_profile: one("locations/1029384756", "Loja Exemplo · Salvador"),
+  rd_station_marketing: one("rdmkt-loja-exemplo", "Loja Exemplo · RD Station Marketing"),
   meta: [
     { externalId: "act_1029384756", name: "Loja Exemplo · Vendas", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },
     { externalId: "act_5647382910", name: "Loja Exemplo · Remarketing", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },

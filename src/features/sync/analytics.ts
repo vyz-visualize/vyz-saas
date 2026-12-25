@@ -4,7 +4,7 @@
 // Convenções: datas "YYYY-MM-DD" no fuso da propriedade; uma linha por dia e canal
 // (sessionDefaultChannelGroup); usuários do dia no canal (não somam entre linhas).
 
-export const ANALYTICS_PLATFORMS = ["ga4", "search_console", "activecampaign", "mailchimp", "klaviyo"] as const;
+export const ANALYTICS_PLATFORMS = ["ga4", "search_console", "google_business_profile", "activecampaign", "mailchimp", "klaviyo", "rd_station_marketing"] as const;
 export type AnalyticsPlatform = (typeof ANALYTICS_PLATFORMS)[number];
 export const isAnalyticsSyncPlatform = (value: unknown): value is AnalyticsPlatform => (ANALYTICS_PLATFORMS as readonly unknown[]).includes(value);
 

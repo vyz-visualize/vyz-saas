@@ -61,6 +61,8 @@ const BADGES: Record<string, { bg: string; fg?: string; text: string }> = {
   eduzz: { bg: "#F59E0B", fg: "#111827", text: "EZ" },
   activecampaign: { bg: "#356AE6", text: "AC" },
   klaviyo: { bg: "#111827", text: "KL" },
+  google_business_profile: { bg: "#1A73E8", text: "GMN" },
+  rd_station_marketing: { bg: "#00B6F0", text: "RDM" },
   globo: { bg: "#E30613", text: "g" },
   chatgpt: { bg: "#10A37F", text: "AI" },
 };

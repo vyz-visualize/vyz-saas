@@ -529,6 +529,78 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
       "Para revogar o acesso, desconecte aqui ou exclua a chave em Settings > API Keys no Klaviyo.",
     ],
   },
+  mercado: {
+    provider: "mercado",
+    title: "Conectar o Mercado Ads com Access Token",
+    intro:
+      "Não precisa saber programar, leva cerca de 3 minutos. Enquanto o login de 1 clique do Mercado Livre é ativado no servidor, você pode colar o Access Token da sua conta de anunciante para importar campanhas, cliques, investimento, vendas e ACOS do Product Ads.",
+    steps: [
+      {
+        title: "Acesse o DevCenter do Mercado Livre",
+        text: "Entre com a conta do vendedor/anunciante no portal de desenvolvedores do Mercado Livre e abra a sua aplicação (ou crie uma com permissão de leitura em Product Ads).",
+        link: { href: "https://developers.mercadolivre.com.br/devcenter", label: "Abrir DevCenter Mercado Livre" },
+      },
+      {
+        title: "Copie o Access Token da conta",
+        text: "Gere ou copie o Access Token autorizado para a conta de anunciante (começa normalmente com APP_USR-...). Se souber o ID do anunciante ou do vendedor, você também pode preencher abaixo (opcional).",
+      },
+      {
+        title: "Cole aqui e clique em Conferir e conectar",
+        text: "O VYZ valida o token na hora, descobre automaticamente suas contas do Product Ads e salva o acesso criptografado no Vault, somente leitura.",
+      },
+    ],
+    fields: [
+      {
+        name: "token",
+        label: "Access Token do Mercado Livre",
+        placeholder: "APP_USR-...",
+        hint: "Token autorizado com permissão de leitura em Advertising / Product Ads.",
+      },
+      {
+        name: "user_id",
+        label: "ID do anunciante / usuário (opcional)",
+        placeholder: "Ex.: 123456789",
+        hint: "Deixe em branco para o VYZ descobrir automaticamente suas contas de Product Ads.",
+      },
+    ],
+    notes: [
+      "Acesso somente leitura: o VYZ nunca altera orçamentos, lances ou status de campanhas no Mercado Livre.",
+      "O token é guardado criptografado no Vault e pode ser revogado quando você quiser.",
+    ],
+  },
+  rd_station_marketing: {
+    provider: "rd_station_marketing",
+    title: "Conectar o RD Station Marketing com Access Token",
+    intro:
+      "Não precisa saber programar, leva cerca de 2 minutos. Você também pode conectar por login OAuth ou colar um Access Token da API do RD Station Marketing para importar entregas, aberturas, cliques de e-mail, conversões de Landing Pages e funil.",
+    steps: [
+      {
+        title: "Abra sua conta no RD Station App Store / Desenvolvedores",
+        text: "Acesse o painel de integrações do RD Station Marketing com um usuário administrador e gere o Access Token autorizado para leitura de Analytics.",
+        link: { href: "https://appstore.rdstation.com/pt-BR/publisher", label: "Abrir portal RD Station" },
+      },
+      {
+        title: "Copie o Access Token",
+        text: "Copie o token completo (sem espaços antes ou depois) e cole no campo abaixo.",
+      },
+      {
+        title: "Clique em Conferir e conectar",
+        text: "O VYZ valida a leitura da sua conta RD Station Marketing e salva a credencial criptografada no Vault.",
+      },
+    ],
+    fields: [
+      {
+        name: "token",
+        label: "Access Token do RD Station Marketing",
+        placeholder: "eyJhbGciOi...",
+        hint: "Token OAuth válido com permissão de leitura em Analytics de E-mails e Conversões.",
+      },
+    ],
+    notes: [
+      "Acesso somente leitura: o VYZ nunca dispara e-mails nem altera fluxos de automação ou leads.",
+      "O token fica criptografado no Vault e pode ser revogado no RD Station a qualquer momento.",
+    ],
+  },
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */

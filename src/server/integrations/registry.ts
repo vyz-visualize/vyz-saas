@@ -23,6 +23,9 @@ import { fetchActiveCampaignDataset } from "@/server/sync/live/activecampaign";
 import { fetchMailchimpDataset } from "@/server/sync/live/mailchimp";
 import { fetchKlaviyoDataset } from "@/server/sync/live/klaviyo";
 import { fetchTikTokDataset } from "@/server/sync/live/tiktok";
+import { fetchMercadoDataset } from "@/server/sync/live/mercado";
+import { fetchGoogleBusinessProfileDataset } from "@/server/sync/live/google-business-profile";
+import { fetchRdStationMarketingDataset } from "@/server/sync/live/rd-station-marketing";
 import type { SyncAccount, SyncSource } from "@/server/sync/source";
 
 export type AdSyncHandler = (
@@ -47,6 +50,7 @@ export const AD_SYNC_HANDLERS: Record<SyncPlatform, AdSyncHandler> = {
   google: (account, range) => fetchGoogleDataset(account, range),
   tiktok: (account, range) => fetchTikTokDataset(account, range),
   linkedin: (account, range) => fetchLinkedInDataset(account, range),
+  mercado: (account, range) => fetchMercadoDataset(account as SyncAccount & { platform: "mercado" }, range),
 };
 
 export const ANALYTICS_SYNC_HANDLERS: Record<AnalyticsPlatform, AnalyticsSyncHandler> = {
@@ -55,6 +59,8 @@ export const ANALYTICS_SYNC_HANDLERS: Record<AnalyticsPlatform, AnalyticsSyncHan
   activecampaign: (account, range) => fetchActiveCampaignDataset(account as SyncAccount & { platform: "activecampaign" }, range),
   mailchimp: (account, range) => fetchMailchimpDataset(account as SyncAccount & { platform: "mailchimp" }, range),
   klaviyo: (account, range) => fetchKlaviyoDataset(account as SyncAccount & { platform: "klaviyo" }, range),
+  google_business_profile: (account, range) => fetchGoogleBusinessProfileDataset(account as SyncAccount & { platform: "google_business_profile" }, range),
+  rd_station_marketing: (account, range) => fetchRdStationMarketingDataset(account as SyncAccount & { platform: "rd_station_marketing" }, range),
 };
 
 export const CRM_SYNC_HANDLERS: Record<CrmPlatform, CrmSyncHandler> = {

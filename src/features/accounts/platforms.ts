@@ -8,6 +8,7 @@ export type PlatformId =
   | "google"
   | "ga4"
   | "search_console"
+  | "google_business_profile"
   | "tiktok"
   | "linkedin"
   | "rdstation"
@@ -24,6 +25,7 @@ export type PlatformId =
   | "activecampaign"
   | "mailchimp"
   | "klaviyo"
+  | "rd_station_marketing"
   | "crm"
   | "youtube"
   | "mercado"
@@ -287,6 +289,22 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     tier: "base",
     fields: [{ key: "account", label: "ID da conta Klaviyo", kind: "text", placeholder: "Conecte pela Private API Key do Klaviyo" }],
   },
+  google_business_profile: {
+    id: "google_business_profile",
+    name: "Google Meu Negócio",
+    short: "GMN",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "ID do local no Google Meu Negócio", kind: "text", placeholder: "locations/1234567890" }],
+  },
+  rd_station_marketing: {
+    id: "rd_station_marketing",
+    name: "RD Station Marketing",
+    short: "RD Mkt",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "ID da conta RD Station Marketing", kind: "text", placeholder: "Conecte pelo login ou Access Token" }],
+  },
   x: {
     id: "x",
     name: "X Ads",
@@ -328,6 +346,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "google",
   "ga4",
   "search_console",
+  "google_business_profile",
   "tiktok",
   "linkedin",
   "rdstation",
@@ -344,6 +363,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "activecampaign",
   "mailchimp",
   "klaviyo",
+  "rd_station_marketing",
   "crm",
   "youtube",
   "mercado",
@@ -358,7 +378,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
  * As que funcionam de ponta a ponta hoje (login, sincronização e dashboards), na ordem do site.
  * As outras estão em desenvolvimento e entram em todos os planos quando ficarem prontas.
  */
-export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "search_console", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const satisfies readonly PlatformId[];
+export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "mercado", "ga4", "search_console", "google_business_profile", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo", "rd_station_marketing"] as const satisfies readonly PlatformId[];
 
 /** Nome curto para listas e selos ("Facebook" em vez de "Página do Facebook"). */
 export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[number], string> = {
@@ -371,6 +391,8 @@ export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[numbe
   linkedin: "LinkedIn Ads",
   ga4: "GA4",
   search_console: "Search Console",
+  google_business_profile: "Google Meu Negócio",
+  mercado: "Mercado Ads",
   rdstation: "RD Station",
   hubspot: "HubSpot",
   pipedrive: "Pipedrive",
@@ -385,6 +407,7 @@ export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[numbe
   activecampaign: "ActiveCampaign",
   mailchimp: "Mailchimp",
   klaviyo: "Klaviyo",
+  rd_station_marketing: "RD Station Marketing",
 };
 
 /** "Meta Ads, Instagram, Facebook, Google Ads, YouTube, …, Kommo e Salesforce". */

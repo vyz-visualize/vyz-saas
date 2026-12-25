@@ -47,7 +47,7 @@ function brandOf(accountName: string): string {
 }
 
 export function generateAccountData(input: GenerateAccountInput): MockAccountDataset {
-  if (!["meta", "google", "tiktok", "linkedin"].includes(input.platform)) throw new RangeError(`Plataforma sem gerador: ${String(input.platform)}`);
+  if (!["meta", "google", "tiktok", "linkedin", "mercado"].includes(input.platform)) throw new RangeError(`Plataforma sem gerador: ${String(input.platform)}`);
   if (!input.accountExternalId?.trim()) throw new RangeError("accountExternalId é obrigatório.");
   if (!isIsoDate(input.endDate)) throw new RangeError(`endDate inválida: ${input.endDate}`);
   if (!Number.isInteger(input.days) || input.days < 1 || input.days > MAX_GENERATED_DAYS) throw new RangeError(`days deve ser um inteiro de 1 a ${MAX_GENERATED_DAYS}.`);

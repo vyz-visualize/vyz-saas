@@ -93,9 +93,9 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     metrics: [m("spend", "costInLocalCurrency"), m("impressions", "impressions"), m("clicks", "clicks"), m("ctr", "clicks ÷ impressions"), m("cpc", "cost ÷ clicks"), m("cpm", "cost ÷ impressions × 1000"), m("leads", "oneClickLeads"), m("cpl", "cost ÷ oneClickLeads"), m("conversions", "externalWebsiteConversions")],
   },
   mercado: {
-    status: "soon",
-    api: "Mercado Ads API",
-    metrics: [m("spend", "cost"), m("impressions", "prints"), m("clicks", "clicks"), m("ctr", "ctr"), m("cpc", "cpc"), m("conversions", "units_quantity"), m("revenue", "total_amount"), m("roas", "roas")],
+    status: "sync",
+    api: "Mercado Ads API (Product Ads v2)",
+    metrics: [m("spend", "cost"), m("impressions", "prints"), m("clicks", "clicks"), m("conversions", "units_quantity"), m("revenue", "total_amount")],
   },
   shopee: {
     status: "soon",
@@ -171,6 +171,16 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     status: "sync",
     api: "Klaviyo API (2024-10-15)",
     metrics: [m("sessions", "campanhas de e-mail"), m("conversions", "campanhas enviadas")],
+  },
+  google_business_profile: {
+    status: "sync",
+    api: "Google Business Profile Performance API v1",
+    metrics: [m("impressions", "Busca + Maps"), m("clicks", "Cliques no site + Rotas"), m("conversions", "Ligações")],
+  },
+  rd_station_marketing: {
+    status: "sync",
+    api: "RD Station Marketing Analytics API",
+    metrics: [m("sessions", "E-mails entregues / Visitas"), m("clicks", "Cliques em e-mails"), m("conversions", "Aberturas / Conversões")],
   },
   salesforce: {
     status: "soon",
