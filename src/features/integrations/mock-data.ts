@@ -36,6 +36,10 @@ export const MOCK_NOTICE: Record<ProviderId, string> = {
   salesforce: NOTICE_OTHER,
   hotmart: NOTICE_OTHER,
   kiwify: NOTICE_OTHER,
+  woocommerce: NOTICE_OTHER,
+  shopify: NOTICE_OTHER,
+  nuvemshop: NOTICE_OTHER,
+  eduzz: NOTICE_OTHER,
   meta: "Login e contas simulados. A conexão real com o Meta precisa do app aprovado (ads_read e business_management), da configuração do Login for Business e das credenciais no servidor.",
   google:
     "Login e contas simulados. A conexão real com o Google precisa do cliente OAuth com a tela de consentimento verificada para o Google Ads, do developer token e das credenciais no servidor.",
@@ -56,6 +60,10 @@ export const MOCK_PROFILES: Record<ProviderId, MockProfile> = {
   salesforce: { id: "mock-salesforce-0055g00000", ...ANA },
   hotmart: { id: "mock-hotmart-771234", ...ANA },
   kiwify: { id: "mock-kiwify-881234", ...ANA },
+  woocommerce: { id: "mock-woo-991234", ...ANA },
+  shopify: { id: "mock-shopify-991235", ...ANA },
+  nuvemshop: { id: "mock-nuvem-991236", ...ANA },
+  eduzz: { id: "mock-eduzz-991237", ...ANA },
   meta: { id: "mock-meta-1029384756", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
   google: { id: "mock-google-2093847561", name: "Ana Gestora (perfil fictício)", email: "ana.gestora@exemplo.com.br" },
 };
@@ -79,6 +87,10 @@ export const MOCK_ACCOUNTS: Record<ProviderId, MockAccount[]> = {
   salesforce: one("00D5g000000LOJA", "Loja Exemplo · Salesforce"),
   hotmart: one("hotmart-loja-exemplo", "Loja Exemplo · Hotmart"),
   kiwify: one("kiwify-loja-exemplo", "Loja Exemplo · Kiwify"),
+  woocommerce: one("lojaexemplo.com.br", "Loja Exemplo · WooCommerce"),
+  shopify: one("lojaexemplo.myshopify.com", "Loja Exemplo · Shopify"),
+  nuvemshop: one("1234567", "Loja Exemplo · Nuvemshop"),
+  eduzz: one("eduzz-loja-exemplo", "Loja Exemplo · Eduzz"),
   meta: [
     { externalId: "act_1029384756", name: "Loja Exemplo · Vendas", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },
     { externalId: "act_5647382910", name: "Loja Exemplo · Remarketing", currency: "BRL", timezone: "America/Sao_Paulo", business: LOJA_BM },

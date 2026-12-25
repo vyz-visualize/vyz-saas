@@ -4,7 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 
-export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify"] as const;
+export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** Os dois logins principais: aparecem sempre (onboarding, início, tela de contas). */
@@ -249,6 +249,58 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada conta da Kiwify conta como 1 conta do plano.",
     groupLabel: "Conta",
     permissions: [{ scope: "sales.read", label: "Ler vendas e reembolsos", detail: "Vendas pagas, receita, reembolsos, chargebacks e ticket médio por dia. Só leitura." }],
+  },
+  woocommerce: {
+    id: "woocommerce",
+    platformId: "woocommerce",
+    name: "WooCommerce",
+    category: "ecommerce",
+    loginName: "API REST do WooCommerce",
+    loginGender: "f",
+    accountNoun: "loja WooCommerce",
+    accountGender: "f",
+    planRule: "Cada loja WooCommerce conta como 1 conta do plano.",
+    groupLabel: "Loja",
+    permissions: [{ scope: "read", label: "Ler pedidos e vendas", detail: "Pedidos concluídos, receita, reembolsos, cancelamentos e ticket médio. Só leitura." }],
+  },
+  shopify: {
+    id: "shopify",
+    platformId: "shopify",
+    name: "Shopify",
+    category: "ecommerce",
+    loginName: "Admin API do Shopify",
+    loginGender: "f",
+    accountNoun: "loja Shopify",
+    accountGender: "f",
+    planRule: "Cada loja Shopify conta como 1 conta do plano.",
+    groupLabel: "Loja",
+    permissions: [{ scope: "read_orders", label: "Ler pedidos e vendas", detail: "Pedidos pagos, receita líquida/bruta, reembolsos e ticket médio. Só leitura." }],
+  },
+  nuvemshop: {
+    id: "nuvemshop",
+    platformId: "nuvemshop",
+    name: "Nuvemshop",
+    category: "ecommerce",
+    loginName: "API da Nuvemshop",
+    loginGender: "f",
+    accountNoun: "loja Nuvemshop",
+    accountGender: "f",
+    planRule: "Cada loja Nuvemshop conta como 1 conta do plano.",
+    groupLabel: "Loja",
+    permissions: [{ scope: "read_orders", label: "Ler pedidos e vendas", detail: "Pedidos pagos, faturamento, cancelamentos e ticket médio. Só leitura." }],
+  },
+  eduzz: {
+    id: "eduzz",
+    platformId: "eduzz",
+    name: "Eduzz",
+    category: "ecommerce",
+    loginName: "API MyEduzz",
+    loginGender: "f",
+    accountNoun: "conta da Eduzz",
+    accountGender: "f",
+    planRule: "Cada conta da Eduzz conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "myeduzz_sales_read", label: "Ler vendas e ganhos", detail: "Vendas pagas, receita líquida/bruta, reembolsos e ticket médio. Só leitura." }],
   },
 };
 

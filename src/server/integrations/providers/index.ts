@@ -8,7 +8,11 @@ import type { ProviderId } from "@/features/integrations/providers";
 import { isMockIntegrations, serverEnv, type ServerEnv } from "@/server/env";
 import { ga4Provider } from "./ga4";
 import { hotmartProvider } from "./hotmart";
+import { eduzzProvider } from "./eduzz";
 import { kiwifyProvider } from "./kiwify";
+import { nuvemshopProvider } from "./nuvemshop";
+import { shopifyProvider } from "./shopify";
+import { woocommerceProvider } from "./woocommerce";
 import { searchConsoleProvider } from "./search-console";
 import { googleProvider } from "./google";
 import { hubspotProvider } from "./hubspot";
@@ -38,6 +42,10 @@ const REAL: Record<ProviderId, () => OAuthProvider> = {
   salesforce: salesforceProvider,
   hotmart: hotmartProvider,
   kiwify: kiwifyProvider,
+  woocommerce: woocommerceProvider,
+  shopify: shopifyProvider,
+  nuvemshop: nuvemshopProvider,
+  eduzz: eduzzProvider,
 };
 
 /** Variáveis que ligam cada login real (as duas precisam estar preenchidas). */

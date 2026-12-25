@@ -11,7 +11,11 @@ import { fetchCrmDataset } from "@/server/sync/live/crm";
 import { fetchGa4Dataset } from "@/server/sync/live/ga4";
 import { fetchGoogleDataset } from "@/server/sync/live/google";
 import { fetchHotmartDataset } from "@/server/sync/live/hotmart";
+import { fetchEduzzDataset } from "@/server/sync/live/eduzz";
 import { fetchKiwifyDataset } from "@/server/sync/live/kiwify";
+import { fetchNuvemshopDataset } from "@/server/sync/live/nuvemshop";
+import { fetchShopifyDataset } from "@/server/sync/live/shopify";
+import { fetchWooCommerceDataset } from "@/server/sync/live/woocommerce";
 import { fetchLinkedInDataset } from "@/server/sync/live/linkedin";
 import { fetchMetaDataset } from "@/server/sync/live/meta";
 import { fetchSearchConsoleDataset } from "@/server/sync/live/search-console";
@@ -55,6 +59,10 @@ export const CRM_SYNC_HANDLERS: Record<CrmPlatform, CrmSyncHandler> = {
   salesforce: (account, range) => fetchCrmDataset(account, range),
   hotmart: (account, range) => fetchHotmartDataset(account as SyncAccount & { platform: "hotmart" }, range),
   kiwify: (account, range) => fetchKiwifyDataset(account as SyncAccount & { platform: "kiwify" }, range),
+  woocommerce: (account, range) => fetchWooCommerceDataset(account as SyncAccount & { platform: "woocommerce" }, range),
+  shopify: (account, range) => fetchShopifyDataset(account as SyncAccount & { platform: "shopify" }, range),
+  nuvemshop: (account, range) => fetchNuvemshopDataset(account as SyncAccount & { platform: "nuvemshop" }, range),
+  eduzz: (account, range) => fetchEduzzDataset(account as SyncAccount & { platform: "eduzz" }, range),
 };
 
 export function getAdSyncHandler(platform: string): AdSyncHandler | null {

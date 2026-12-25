@@ -22,6 +22,10 @@ import { PIPEDRIVE_API_TOKEN, pipedriveProvider } from "./providers/pipedrive";
 import { salesforceInstance, salesforceProvider } from "./providers/salesforce";
 import { exchangeHotmartCredentials, verifyHotmartSalesAccess } from "./providers/hotmart";
 import { exchangeKiwifyCredentials, verifyKiwifySalesAccess } from "./providers/kiwify";
+import { normalizeWooCommerceUrl, packWooCommerceAccess, verifyWooCommerceAccess } from "./providers/woocommerce";
+import { normalizeShopifyDomain, packShopifyAccess, verifyShopifyAccess } from "./providers/shopify";
+import { normalizeNuvemshopStoreId, packNuvemshopAccess, verifyNuvemshopAccess } from "./providers/nuvemshop";
+import { verifyEduzzSalesAccess } from "./providers/eduzz";
 import { TIKTOK_API, tiktokData, tiktokProvider, type TiktokEnvelope } from "./providers/tiktok";
 import { ProviderError, type DiscoveredAccount, type OAuthTokens, type ProviderProfile } from "./providers/types";
 
@@ -53,6 +57,14 @@ export async function checkToken(provider: ProviderId, fields: Record<string, st
       return checkHotmart(fields);
     case "kiwify":
       return checkKiwify(fields);
+    case "woocommerce":
+      return checkWooCommerce(fields);
+    case "shopify":
+      return checkShopify(fields);
+    case "nuvemshop":
+      return checkNuvemshop(fields);
+    case "eduzz":
+      return checkEduzz(fields);
     default:
       throw appError("validation", "Esta plataforma ainda não aceita conexão por token.");
   }
@@ -409,6 +421,119 @@ async function checkKiwify(fields: Record<string, string>): Promise<TokenCheck> 
     throw platformError(err, "Kiwify", {
       field: "client_secret",
       forbidden: "A Kiwify recusou: confira se o Account ID está certo e se a chave tem permissão de leitura de vendas.",
+    });
+  }
+}
+
+// ---- WooCommerce (REST API v3) ---------------------------------------------------------------
+
+async function checkWooCommerce(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawUrl = (fields.store_url ?? "").trim();
+  required(rawUrl, "store_url", "Informe a URL HTTPS da loja, como https://sualoja.com.br.");
+  let storeUrl: string;
+  try {
+    storeUrl = normalizeWooCommerceUrl(rawUrl);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "URL da loja WooCommerce inválida.", "store_url");
+  }
+  const consumerKey = cleanToken(fields.consumer_key ?? "");
+  required(consumerKey, "consumer_key", "Cole a Consumer Key (começa com ck_).");
+  const consumerSecret = cleanToken(fields.consumer_secret ?? "");
+  required(consumerSecret, "consumer_secret", "Cole a Consumer Secret (começa com cs_).");
+  const packed = packWooCommerceAccess(storeUrl, consumerKey, consumerSecret);
+  try {
+    const { host } = await verifyWooCommerceAccess(packed);
+    return {
+      tokens: { accessToken: packed, scopes: ["read", TOKEN_SCOPE] },
+      profile: asToken({ id: host, name: `WooCommerce (${host})` }),
+      accounts: [account("woocommerce", host, `WooCommerce · ${host}`, { metadata: { store_url: storeUrl } })],
+    };
+  } catch (err) {
+    throw platformError(err, "WooCommerce", {
+      field: "consumer_secret",
+      forbidden: "O WooCommerce recusou: confira se a chave tem permissão de Leitura e se a REST API está ativa.",
+    });
+  }
+}
+
+// ---- Shopify (Admin API) ---------------------------------------------------------------------
+
+async function checkShopify(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawDomain = (fields.domain ?? "").trim();
+  required(rawDomain, "domain", "Informe o domínio da loja, como minhaloja.myshopify.com.");
+  let domain: string;
+  try {
+    domain = normalizeShopifyDomain(rawDomain);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "Domínio Shopify inválido.", "domain");
+  }
+  const token = cleanToken(fields.token ?? "");
+  required(token, "token", "Cole o Admin API Access Token (começa com shpat_).");
+  const packed = packShopifyAccess(domain, token);
+  try {
+    const shop = await verifyShopifyAccess(packed);
+    return {
+      tokens: { accessToken: packed, scopes: ["read_orders", TOKEN_SCOPE] },
+      profile: asToken({ id: shop.id, name: shop.name }),
+      accounts: [
+        account("shopify", shop.domain, `Shopify · ${shop.name}`, {
+          currency: shop.currency,
+          timezone: shop.timezone,
+          metadata: { shop_id: shop.id, myshopify_domain: shop.domain },
+        }),
+      ],
+    };
+  } catch (err) {
+    throw platformError(err, "Shopify", {
+      forbidden: "O Shopify recusou: marque a permissão read_orders na Admin API e reinstale o app.",
+    });
+  }
+}
+
+// ---- Nuvemshop (API v1) ----------------------------------------------------------------------
+
+async function checkNuvemshop(fields: Record<string, string>): Promise<TokenCheck> {
+  const rawStoreId = (fields.store_id ?? "").trim();
+  required(rawStoreId, "store_id", "Informe o Store ID numérico da loja Nuvemshop.");
+  let storeId: string;
+  try {
+    storeId = normalizeNuvemshopStoreId(rawStoreId);
+  } catch (err) {
+    throw fieldError(err instanceof Error ? err.message : "Store ID inválido.", "store_id");
+  }
+  const token = cleanToken(fields.token ?? "");
+  required(token, "token", "Cole o Access Token da loja Nuvemshop.");
+  const packed = packNuvemshopAccess(storeId, token);
+  try {
+    const store = await verifyNuvemshopAccess(packed);
+    return {
+      tokens: { accessToken: packed, scopes: ["read_orders", TOKEN_SCOPE] },
+      profile: asToken({ id: store.storeId, name: store.name }),
+      accounts: [account("nuvemshop", store.storeId, `Nuvemshop · ${store.name}`, { currency: store.currency, metadata: { store_id: store.storeId } })],
+    };
+  } catch (err) {
+    throw platformError(err, "Nuvemshop", {
+      forbidden: "A Nuvemshop recusou: confira se o Store ID está correto e se o token tem permissão read_orders.",
+    });
+  }
+}
+
+// ---- Eduzz (MyEduzz API v1) ------------------------------------------------------------------
+
+async function checkEduzz(fields: Record<string, string>): Promise<TokenCheck> {
+  const token = cleanToken(fields.token ?? "");
+  if (token.length < 20) throw fieldError("Cole o Personal Token / Access Token completo gerado no Console Eduzz.");
+  try {
+    const { currency } = await verifyEduzzSalesAccess(token);
+    const idSuffix = token.slice(-8);
+    return {
+      tokens: { accessToken: token, scopes: ["myeduzz_sales_read", TOKEN_SCOPE] },
+      profile: asToken({ id: `eduzz-${idSuffix}`, name: "Eduzz (MyEduzz)" }),
+      accounts: [account("eduzz", `eduzz-${idSuffix}`, "Eduzz · Vendas", { currency })],
+    };
+  } catch (err) {
+    throw platformError(err, "Eduzz", {
+      forbidden: "A Eduzz recusou: confira se o token possui o escopo myeduzz_sales_read.",
     });
   }
 }
