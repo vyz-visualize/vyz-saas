@@ -125,6 +125,30 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     writes: [],
     note: "API da Kiwify (Account ID, Client ID e Secret): leitura de vendas pagas, receita, reembolsos e ticket médio.",
   },
+  woocommerce: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "REST API v3 do WooCommerce: leitura de pedidos pagos, receita, reembolsos e ticket médio.",
+  },
+  shopify: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Admin API do Shopify: leitura de pedidos pagos, receita, reembolsos e ticket médio.",
+  },
+  nuvemshop: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API da Nuvemshop: leitura de pedidos pagos, receita, cancelamentos e ticket médio.",
+  },
+  eduzz: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API MyEduzz v1: leitura de vendas pagas, ganho líquido, reembolsos e ticket médio.",
+  },
   crm: {
     mode: "import",
     status: "no_api",

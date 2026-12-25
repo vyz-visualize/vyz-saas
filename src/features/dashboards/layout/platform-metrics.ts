@@ -137,6 +137,26 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     api: "Kiwify Public API v1 (/sales)",
     metrics: [m("conversions", "paid_sales"), m("revenue", "net_amount"), m("ticket", "net_amount ÷ paid_sales")],
   },
+  woocommerce: {
+    status: "sync",
+    api: "WooCommerce REST API v3 (/wp-json/wc/v3/orders)",
+    metrics: [m("conversions", "completed_orders"), m("revenue", "order_total"), m("ticket", "order_total ÷ completed_orders")],
+  },
+  shopify: {
+    status: "sync",
+    api: "Shopify Admin REST API 2025-01 (/orders.json)",
+    metrics: [m("conversions", "paid_orders"), m("revenue", "current_total_price"), m("ticket", "current_total_price ÷ paid_orders")],
+  },
+  nuvemshop: {
+    status: "sync",
+    api: "Nuvemshop / Tiendanube API v1 (/orders)",
+    metrics: [m("conversions", "paid_orders"), m("revenue", "total"), m("ticket", "total ÷ paid_orders")],
+  },
+  eduzz: {
+    status: "sync",
+    api: "Eduzz MyEduzz API v1 (/myeduzz/v1/sales)",
+    metrics: [m("conversions", "paid_sales"), m("revenue", "netGain.value"), m("ticket", "netGain.value ÷ paid_sales")],
+  },
   salesforce: {
     status: "soon",
     api: "Salesforce REST API (token)",

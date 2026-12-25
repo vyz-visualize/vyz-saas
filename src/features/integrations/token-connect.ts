@@ -333,10 +333,123 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
       "Para revogar o acesso, desconecte aqui ou remova a chave em Apps > API na Kiwify.",
     ],
   },
+
+  woocommerce: {
+    provider: "woocommerce",
+    title: "Conectar o WooCommerce pela API REST",
+    intro:
+      "Gere uma chave somente leitura no painel do WordPress para importar pedidos concluídos, faturamento, reembolsos e ticket médio todos os dias.",
+    steps: [
+      {
+        title: "Abra as chaves da API REST no WordPress",
+        text: "No painel do WordPress, acesse WooCommerce > Configurações > Avançado > API REST e clique em Adicionar chave.",
+      },
+      {
+        title: "Crie uma chave somente leitura",
+        text: "Dê uma descrição como VYZ, escolha um usuário administrador e marque Permissões como Leitura. Clique em Gerar chave de API.",
+      },
+      {
+        title: "Informe a URL da loja e as chaves",
+        text: "Copie a Consumer Key (começa com ck_) e a Consumer Secret (começa com cs_) e cole nos campos abaixo junto com o endereço HTTPS da loja.",
+      },
+    ],
+    fields: [
+      { name: "store_url", label: "URL da loja (HTTPS)", placeholder: "https://sualoja.com.br" },
+      { name: "consumer_key", label: "Consumer Key", placeholder: "ck_..." },
+      { name: "consumer_secret", label: "Consumer Secret", placeholder: "cs_...", hint: "Fica guardada criptografada no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "A loja precisa responder por HTTPS em endereço público válido.",
+      "Com permissão de Leitura, o VYZ nunca altera pedidos, estoque ou preços no WooCommerce.",
+      "Para cortar o acesso, desconecte aqui ou revogue a chave em WooCommerce > Configurações > Avançado > API REST.",
+    ],
+  },
+
+  shopify: {
+    provider: "shopify",
+    title: "Conectar o Shopify pela Admin API",
+    intro:
+      "Use um token da Admin API da sua loja Shopify para importar pedidos pagos, receita líquida, reembolsos e ticket médio automaticamente.",
+    steps: [
+      {
+        title: "Crie um app personalizado no Shopify",
+        text: "No admin do Shopify, vá em Configurações > Apps e canais de vendas > Desenvolver apps e clique em Criar um app (por exemplo, VYZ).",
+        link: { href: "https://admin.shopify.com", label: "Abrir Admin do Shopify" },
+      },
+      {
+        title: "Marque a permissão read_orders",
+        text: "Em Configurar escopos da Admin API, marque read_orders (somente leitura de pedidos) e salve.",
+      },
+      {
+        title: "Instale o app e copie o token",
+        text: "Clique em Instalar app e revele o Token de acesso da Admin API (começa com shpat_). Cole abaixo junto com o domínio .myshopify.com da loja.",
+      },
+    ],
+    fields: [
+      { name: "domain", label: "Domínio da loja Shopify", placeholder: "minhaloja.myshopify.com" },
+      { name: "token", label: "Admin API Access Token", placeholder: "shpat_...", hint: "Fica guardado criptografado no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "Use sempre o domínio oficial .myshopify.com da loja.",
+      "O VYZ só lê os pedidos e nunca cria cobranças ou altera produtos.",
+      "Para revogar o acesso, desconecte aqui ou desinstale o app personalizado no Shopify.",
+    ],
+  },
+
+  nuvemshop: {
+    provider: "nuvemshop",
+    title: "Conectar a Nuvemshop pela API",
+    intro:
+      "Informe o Store ID e o Access Token da sua loja Nuvemshop para sincronizar pedidos pagos, faturamento, cancelamentos e ticket médio.",
+    steps: [
+      {
+        title: "Obtenha o Store ID e o Access Token",
+        text: "No painel de parceiros ou aplicativo privado da Nuvemshop, gere um Access Token com permissão read_orders e anote o número do Store ID da loja.",
+        link: { href: "https://partners.nuvemshop.com.br", label: "Abrir Portal Nuvemshop" },
+      },
+      {
+        title: "Cole os dados abaixo",
+        text: "Informe o Store ID (apenas números) e o Access Token. O VYZ valida a loja na hora e inicia a leitura dos pedidos.",
+      },
+    ],
+    fields: [
+      { name: "store_id", label: "Store ID", placeholder: "1234567" },
+      { name: "token", label: "Access Token", hint: "Fica guardado criptografado no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só consulta a loja e os pedidos (somente leitura).",
+      "Para revogar o acesso, desconecte aqui ou remova a autorização do aplicativo no painel da Nuvemshop.",
+    ],
+  },
+
+  eduzz: {
+    provider: "eduzz",
+    title: "Conectar a Eduzz pela API MyEduzz",
+    intro:
+      "Cole o Personal Token (ou Access Token) da API MyEduzz com permissão de leitura de vendas para acompanhar vendas pagas, ganho líquido, reembolsos e ticket médio.",
+    steps: [
+      {
+        title: "Acesse o Console de Desenvolvedores da Eduzz",
+        text: "Entre no Console da Eduzz, crie ou abra seu aplicativo pessoal e gere um Personal Token com o escopo myeduzz_sales_read.",
+        link: { href: "https://console.eduzz.com", label: "Abrir Console Eduzz" },
+      },
+      {
+        title: "Copie e cole o token aqui",
+        text: "Cole o token no campo abaixo. O VYZ testa a leitura na API MyEduzz v1 e já importa os últimos 90 dias de vendas.",
+      },
+    ],
+    fields: [
+      { name: "token", label: "Personal Token / Access Token", hint: "Fica guardado criptografado no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só usa leitura de vendas (myeduzz_sales_read) e nunca altera produtos ou assinaturas.",
+      "Para revogar o acesso, desconecte aqui ou revogue o token no Console Eduzz.",
+    ],
+  },
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */
-export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property", "client_id", "account_id"]);
+export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property", "client_id", "account_id", "store_url", "store_id", "consumer_key"]);
 
 /** O auth_code do TikTok, colado sozinho ou dentro do endereço do retorno. */
 export function tiktokAuthCode(raw: string): string {
