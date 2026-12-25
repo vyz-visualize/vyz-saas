@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Bloqueante de propósito (sem Suspense em volta): o token é conferido antes de
+// a resposta começar, para o convite inválido responder a página pública certa.
+export const instant = false;
+
 function UnavailableState({ title, text }: { title: string; text: string }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg px-4 text-fg">
