@@ -1,14 +1,20 @@
 import "server-only";
 
-// Registro centralizado no servidor para despacho modular de sincronização de mídia paga
-// e introspecção de provedores. Novos conectores de mídia paga entram aqui em 1 entrada,
-// sem precisar espalhar if/switch por src/server/sync/source.ts.
+// Registro centralizado dos conectores de sincronização (arquitetura plugável).
+// Novos conectores de mídia paga, analytics/SEO e CRM/e-commerce se registram aqui.
 
+import type { AnalyticsDataset, AnalyticsPlatform } from "@/features/sync/analytics";
+import type { CrmDataset, CrmPlatform } from "@/features/sync/crm";
 import type { AccountDataset, SyncPlatform } from "@/features/sync/dataset";
 import type { SyncRange } from "@/features/sync/dates";
+import { fetchCrmDataset } from "@/server/sync/live/crm";
+import { fetchGa4Dataset } from "@/server/sync/live/ga4";
 import { fetchGoogleDataset } from "@/server/sync/live/google";
+import { fetchHotmartDataset } from "@/server/sync/live/hotmart";
+import { fetchKiwifyDataset } from "@/server/sync/live/kiwify";
 import { fetchLinkedInDataset } from "@/server/sync/live/linkedin";
 import { fetchMetaDataset } from "@/server/sync/live/meta";
+import { fetchSearchConsoleDataset } from "@/server/sync/live/search-console";
 import { fetchTikTokDataset } from "@/server/sync/live/tiktok";
 import type { SyncAccount, SyncSource } from "@/server/sync/source";
 
@@ -18,6 +24,16 @@ export type AdSyncHandler = (
   opts?: Parameters<SyncSource["fetch"]>[2],
 ) => Promise<AccountDataset>;
 
+export type AnalyticsSyncHandler = (
+  account: SyncAccount & { platform: AnalyticsPlatform },
+  range: SyncRange,
+) => Promise<AnalyticsDataset>;
+
+export type CrmSyncHandler = (
+  account: SyncAccount & { platform: CrmPlatform },
+  range: SyncRange,
+) => Promise<CrmDataset>;
+
 export const AD_SYNC_HANDLERS: Record<SyncPlatform, AdSyncHandler> = {
   meta: (account, range, opts) =>
     fetchMetaDataset(account, range, { breakdowns: opts?.breakdowns, adRange: opts?.adRange }),
@@ -26,6 +42,29 @@ export const AD_SYNC_HANDLERS: Record<SyncPlatform, AdSyncHandler> = {
   linkedin: (account, range) => fetchLinkedInDataset(account, range),
 };
 
+export const ANALYTICS_SYNC_HANDLERS: Record<AnalyticsPlatform, AnalyticsSyncHandler> = {
+  ga4: (account, range) => fetchGa4Dataset(account as SyncAccount & { platform: "ga4" }, range),
+  search_console: (account, range) => fetchSearchConsoleDataset(account as SyncAccount & { platform: "search_console" }, range),
+};
+
+export const CRM_SYNC_HANDLERS: Record<CrmPlatform, CrmSyncHandler> = {
+  rdstation: (account, range) => fetchCrmDataset(account, range),
+  hubspot: (account, range) => fetchCrmDataset(account, range),
+  pipedrive: (account, range) => fetchCrmDataset(account, range),
+  kommo: (account, range) => fetchCrmDataset(account, range),
+  salesforce: (account, range) => fetchCrmDataset(account, range),
+  hotmart: (account, range) => fetchHotmartDataset(account as SyncAccount & { platform: "hotmart" }, range),
+  kiwify: (account, range) => fetchKiwifyDataset(account as SyncAccount & { platform: "kiwify" }, range),
+};
+
 export function getAdSyncHandler(platform: string): AdSyncHandler | null {
   return (AD_SYNC_HANDLERS as Record<string, AdSyncHandler | undefined>)[platform] ?? null;
+}
+
+export function getAnalyticsSyncHandler(platform: string): AnalyticsSyncHandler | null {
+  return (ANALYTICS_SYNC_HANDLERS as Record<string, AnalyticsSyncHandler | undefined>)[platform] ?? null;
+}
+
+export function getCrmSyncHandler(platform: string): CrmSyncHandler | null {
+  return (CRM_SYNC_HANDLERS as Record<string, CrmSyncHandler | undefined>)[platform] ?? null;
 }

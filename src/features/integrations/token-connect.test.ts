@@ -43,7 +43,7 @@ describe("conexão por token", () => {
   });
 
   it("token em todas as plataformas com API e conferência pronta; Google Ads pelo e-mail de leitura do VYZ; RD Station só pelo login", () => {
-    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "google", "hubspot", "kommo", "linkedin", "meta", "pipedrive", "salesforce", "tiktok"]);
+    expect(Object.keys(TOKEN_GUIDES).sort()).toEqual(["ga4", "google", "hotmart", "hubspot", "kiwify", "kommo", "linkedin", "meta", "pipedrive", "salesforce", "tiktok"]);
     expect(tokenGuide("google")?.steps[0]?.copy).toBe(VYZ_SA_EMAIL);
     expect(tokenGuide("rdstation")).toBeNull();
     for (const g of Object.values(TOKEN_GUIDES)) {

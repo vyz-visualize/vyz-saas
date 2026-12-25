@@ -272,10 +272,71 @@ export const TOKEN_GUIDES: Partial<Record<ProviderId, TokenGuide>> = {
       "Para não precisar trocar o token, o caminho é o login do Salesforce, que ainda vai ser liberado.",
     ],
   },
+
+  hotmart: {
+    provider: "hotmart",
+    title: "Conectar a Hotmart pela API",
+    intro:
+      "Use as credenciais oficiais da Hotmart Developers para importar vendas aprovadas, receita líquida, reembolsos e ticket médio automaticamente. O VYZ renova o token de acesso sozinho quando vence.",
+    steps: [
+      {
+        title: "Abra as credenciais da Hotmart",
+        text: "No painel da Hotmart, acesse Ferramentas > Credenciais da Hotmart (ou Developers) e clique em Criar credencial para a API de Vendas.",
+        link: { href: "https://app.hotmart.com/tools/credentials", label: "Abrir Credenciais na Hotmart" },
+      },
+      {
+        title: "Escolha a API da Hotmart (Vendas)",
+        text: "Selecione a opção API da Hotmart com permissão de leitura de histórico e resumo de vendas. Dê um nome como VYZ.",
+      },
+      {
+        title: "Copie o Client ID e o Client Secret",
+        text: "Cole os dois códigos nos campos abaixo. O VYZ valida na hora gerando um token de leitura e renova automaticamente nas próximas sincronizações.",
+      },
+    ],
+    fields: [
+      { name: "client_id", label: "Client ID", placeholder: "Ex.: 8a2f3c1e-..." },
+      { name: "client_secret", label: "Client Secret", hint: "Fica guardado criptografado no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só lê o histórico de vendas: nunca altera produtos, preços ou assinaturas na Hotmart.",
+      "Para revogar o acesso, desconecte aqui ou exclua a credencial no painel da Hotmart.",
+    ],
+  },
+
+  kiwify: {
+    provider: "kiwify",
+    title: "Conectar a Kiwify pela API",
+    intro:
+      "Use as credenciais da API pública da Kiwify para importar vendas pagas, receita, reembolsos, chargebacks e ticket médio todos os dias. O VYZ renova o token automaticamente.",
+    steps: [
+      {
+        title: "Abra a área de API na Kiwify",
+        text: "No painel da Kiwify, acesse Apps > API e clique em Criar API Key (com permissão de leitura de vendas).",
+        link: { href: "https://dashboard.kiwify.com.br/apps/api", label: "Abrir API na Kiwify" },
+      },
+      {
+        title: "Copie Client ID, Client Secret e Account ID",
+        text: "Ao criar a chave, a Kiwify exibe o Client ID, o Client Secret e o Account ID da sua conta. Copie os três.",
+      },
+      {
+        title: "Cole aqui",
+        text: "Preencha os campos abaixo. O VYZ gera o token de leitura na hora, testa a consulta de vendas e mantém a renovação automática ativa.",
+      },
+    ],
+    fields: [
+      { name: "account_id", label: "Account ID", placeholder: "Ex.: acc_123456 ou UUID da conta" },
+      { name: "client_id", label: "Client ID", placeholder: "Cole o Client ID da Kiwify" },
+      { name: "client_secret", label: "Client Secret", hint: "Fica guardado criptografado no Vault e não aparece de novo." },
+    ],
+    notes: [
+      "O VYZ só consulta a leitura de vendas da conta informada em Account ID.",
+      "Para revogar o acesso, desconecte aqui ou remova a chave em Apps > API na Kiwify.",
+    ],
+  },
 };
 
 /** Campos que não são segredo (aparecem enquanto a pessoa digita). */
-export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property"]);
+export const PLAIN_FIELDS = new Set(["app_id", "domain", "customer_id", "property", "client_id", "account_id"]);
 
 /** O auth_code do TikTok, colado sozinho ou dentro do endereço do retorno. */
 export function tiktokAuthCode(raw: string): string {

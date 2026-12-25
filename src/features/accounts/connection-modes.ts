@@ -65,6 +65,12 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     writes: [],
     note: "Login do Google, só leitura (propriedades do GA4).",
   },
+  search_console: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Login do Google, só leitura (sites verificados no Search Console).",
+  },
   tiktok: {
     mode: "oauth_read",
     status: "live",
@@ -106,6 +112,18 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     status: "live",
     writes: [],
     note: "Token do Salesforce: leitura do CRM (oportunidades e leads).",
+  },
+  hotmart: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API da Hotmart (Client ID e Secret): leitura de vendas, receita líquida, reembolsos e ticket médio.",
+  },
+  kiwify: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API da Kiwify (Account ID, Client ID e Secret): leitura de vendas pagas, receita, reembolsos e ticket médio.",
   },
   crm: {
     mode: "import",

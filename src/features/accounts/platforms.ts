@@ -7,6 +7,7 @@ export type PlatformId =
   | "facebook"
   | "google"
   | "ga4"
+  | "search_console"
   | "tiktok"
   | "linkedin"
   | "rdstation"
@@ -14,6 +15,8 @@ export type PlatformId =
   | "pipedrive"
   | "kommo"
   | "salesforce"
+  | "hotmart"
+  | "kiwify"
   | "crm"
   | "youtube"
   | "mercado"
@@ -106,6 +109,14 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
       { key: "measurement", label: "ID de medição", kind: "ga4Measurement", placeholder: "G-ABC1234567", optional: true },
     ],
   },
+  search_console: {
+    id: "search_console",
+    name: "Google Search Console",
+    short: "GSC",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "URL da propriedade (site)", kind: "text", placeholder: "https://seusite.com.br/ ou sc-domain:seusite.com.br" }],
+  },
   tiktok: {
     id: "tiktok",
     name: "TikTok Ads",
@@ -197,6 +208,22 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     tier: "base",
     fields: [{ key: "account", label: "ID da organização", kind: "text", placeholder: "00D5g000000XXXX", hint: "Melhor conectar pelo token do Salesforce, em Contas." }],
   },
+  hotmart: {
+    id: "hotmart",
+    name: "Hotmart",
+    short: "Hotmart",
+    kind: "crm",
+    tier: "base",
+    fields: [{ key: "account", label: "Client ID da Hotmart", kind: "text", placeholder: "Cole o Client ID das credenciais da API" }],
+  },
+  kiwify: {
+    id: "kiwify",
+    name: "Kiwify",
+    short: "Kiwify",
+    kind: "crm",
+    tier: "base",
+    fields: [{ key: "account", label: "Account ID da Kiwify", kind: "text", placeholder: "Cole o Account ID da API da Kiwify" }],
+  },
   x: {
     id: "x",
     name: "X Ads",
@@ -237,6 +264,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "facebook",
   "google",
   "ga4",
+  "search_console",
   "tiktok",
   "linkedin",
   "rdstation",
@@ -244,6 +272,8 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "pipedrive",
   "kommo",
   "salesforce",
+  "hotmart",
+  "kiwify",
   "crm",
   "youtube",
   "mercado",
@@ -258,7 +288,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
  * As que funcionam de ponta a ponta hoje (login, sincronização e dashboards), na ordem do site.
  * As outras estão em desenvolvimento e entram em todos os planos quando ficarem prontas.
  */
-export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce"] as const satisfies readonly PlatformId[];
+export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "search_console", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify"] as const satisfies readonly PlatformId[];
 
 /** Nome curto para listas e selos ("Facebook" em vez de "Página do Facebook"). */
 export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[number], string> = {
@@ -270,11 +300,14 @@ export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[numbe
   tiktok: "TikTok Ads",
   linkedin: "LinkedIn Ads",
   ga4: "GA4",
+  search_console: "Search Console",
   rdstation: "RD Station",
   hubspot: "HubSpot",
   pipedrive: "Pipedrive",
   kommo: "Kommo",
   salesforce: "Salesforce",
+  hotmart: "Hotmart",
+  kiwify: "Kiwify",
 };
 
 /** "Meta Ads, Instagram, Facebook, Google Ads, YouTube, …, Kommo e Salesforce". */

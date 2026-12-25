@@ -2,7 +2,7 @@
 // eventos-chave e compras proporcionais. Determinístico por propriedade e data.
 
 import { dateRange, weekday } from "../dates";
-import type { AnalyticsDataset } from "../analytics";
+import type { AnalyticsDataset, AnalyticsPlatform } from "../analytics";
 import { between, roundRandom, stream } from "./random";
 
 const CHANNELS: [string, number][] = [
@@ -14,7 +14,7 @@ const CHANNELS: [string, number][] = [
   ["Referral", 0.05],
 ];
 
-export function generateAnalyticsData(input: { accountExternalId: string; endDate: string; days: number }): AnalyticsDataset {
+export function generateAnalyticsData(input: { platform?: AnalyticsPlatform; accountExternalId: string; endDate: string; days: number }): AnalyticsDataset {
   const acc = input.accountExternalId;
   const base = stream("ga4", acc, "base");
   const sessionsDay = between(base, [600, 4200]);
@@ -42,5 +42,5 @@ export function generateAnalyticsData(input: { accountExternalId: string; endDat
       };
     });
   });
-  return { platform: "ga4", accountExternalId: acc, range: { from: dates[0], to: dates.at(-1)! }, daily };
+  return { platform: input.platform ?? "ga4", accountExternalId: acc, range: { from: dates[0], to: dates.at(-1)! }, daily };
 }

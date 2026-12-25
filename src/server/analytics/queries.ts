@@ -207,7 +207,7 @@ export async function loadTemplateWarehouse(dashboardId: string, opts: { platfor
   if (error) throw fromPostgrest(error);
   const linked = (sources ?? [])
     .map((s) => s.account)
-    .filter((a): a is NonNullable<typeof a> => !!a && a.is_enabled && (["meta", "google", "ga4", "instagram", "facebook"].includes(a.platform_id) || isGenericAdPlatform(a.platform_id) || isCrmSyncPlatform(a.platform_id)) && opts.platforms.includes(a.platform_id))
+    .filter((a): a is NonNullable<typeof a> => !!a && a.is_enabled && (["meta", "google", "ga4", "search_console", "instagram", "facebook"].includes(a.platform_id) || isGenericAdPlatform(a.platform_id) || isCrmSyncPlatform(a.platform_id)) && opts.platforms.includes(a.platform_id))
     .sort((a, b) => a.id.localeCompare(b.id));
   if (!linked.length) return null;
   const timeZone = linked[0].timezone || DEFAULT_TIME_ZONE;
@@ -216,7 +216,7 @@ export async function loadTemplateWarehouse(dashboardId: string, opts: { platfor
   const { current, previous } = dashboardRanges(period, opts.customDays ?? 14, today, opts.range);
   const byPlatform = new Map<LivePlatform, string[]>();
   for (const a of linked) if (a.platform_id === "meta" || a.platform_id === "google") byPlatform.set(a.platform_id as LivePlatform, [...(byPlatform.get(a.platform_id as LivePlatform) ?? []), a.id]);
-  const ga4 = linked.filter((a) => a.platform_id === "ga4").map((a) => a.id);
+  const ga4 = linked.filter((a) => a.platform_id === "ga4" || a.platform_id === "search_console").map((a) => a.id);
   const crmIds = linked.filter((a) => isCrmSyncPlatform(a.platform_id)).map((a) => a.id);
   const from = previous.from < current.from ? previous.from : current.from;
   const profilesOf = (platform?: string) =>

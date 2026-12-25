@@ -73,9 +73,14 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     metrics: [m("views", "page_media_view"), m("impressions", "page_media_view"), m("clicks", "page_total_actions")],
   },
   ga4: {
-    status: "soon",
+    status: "sync",
     api: "GA4 Data API",
     metrics: [m("sessions", "sessions"), m("conversions", "keyEvents"), m("revenue", "totalRevenue"), m("convRate", "sessionKeyEventRate")],
+  },
+  search_console: {
+    status: "sync",
+    api: "Google Search Console API (Search Analytics)",
+    metrics: [m("clicks", "clicks"), m("impressions", "impressions"), m("ctr", "ctr"), m("sessions", "clicks (orgânico)")],
   },
   tiktok: {
     status: "soon",
@@ -121,6 +126,16 @@ export const PLATFORM_API: Record<PlatformId, PlatformApi> = {
     status: "soon",
     api: "Kommo API v4 (login OAuth)",
     metrics: [m("leads", "contacts"), m("qualified", "leads · pipeline"), m("conversions", "leads · status 142"), m("revenue", "leads · price")],
+  },
+  hotmart: {
+    status: "sync",
+    api: "Hotmart Payments API v1 (sales/history)",
+    metrics: [m("conversions", "approved_sales"), m("revenue", "net_revenue"), m("ticket", "net_revenue ÷ approved_sales")],
+  },
+  kiwify: {
+    status: "sync",
+    api: "Kiwify Public API v1 (/sales)",
+    metrics: [m("conversions", "paid_sales"), m("revenue", "net_amount"), m("ticket", "net_amount ÷ paid_sales")],
   },
   salesforce: {
     status: "soon",

@@ -103,7 +103,7 @@ export async function loadAgentContext(now = new Date(), focus?: AgentFocus, dep
   const accountsOf = new Map<string, string[]>();
   const platformOf = new Map<string, "meta" | "google" | "import">();
   for (const s of sources) {
-    if (!s.account?.is_enabled || ["ga4", "instagram", "facebook"].includes(s.account.platform_id)) continue;
+    if (!s.account?.is_enabled || ["ga4", "search_console", "instagram", "facebook"].includes(s.account.platform_id)) continue;
     accountsOf.set(s.dashboard_id, [...(accountsOf.get(s.dashboard_id) ?? []), s.account.id]);
     if (!platformOf.has(s.dashboard_id) || s.account.platform_id === "meta") platformOf.set(s.dashboard_id, s.account.platform_id === "meta" ? "meta" : s.account.platform_id === "google" ? "google" : "import");
   }
