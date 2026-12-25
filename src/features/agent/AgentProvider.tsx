@@ -10,7 +10,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { setTheme } from "@/components/ui/ThemeToggle";
 import { hasFilters, parseFilters } from "@/features/analytics/filters";
 import { useWorkspace } from "@/features/workspace/workspace";
-import { askAgent } from "@/server/agent/actions";
+import {
+  askAgent,
+  deleteAgentConversation,
+  listAgentConversations,
+  loadAgentConversation,
+  type ConversationSummary,
+} from "@/server/agent/actions";
 import type { AgentAnswer, AgentTarget } from "./engine";
 import type { MascotState } from "./Mascot";
 import { listen, speak, stripWakeWord } from "./voice";
@@ -24,6 +30,12 @@ type AgentState = {
   ask: (q: string) => void;
   clear: () => void;
   busy: boolean;
+  conversations: ConversationSummary[];
+  activeConversationId: string | null;
+  historyLoading: boolean;
+  refreshHistory: () => Promise<void>;
+  openConversation: (id: string) => Promise<void>;
+  removeConversation: (id: string) => Promise<void>;
   mascot: MascotState;
   engineLabel: string;
   /** Plano libera voz (microfone e leitura em voz alta)? */
@@ -93,6 +105,9 @@ export function AgentProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { ent, session } = useWorkspace();
   const conversationId = useRef<string | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [engineLabel, setEngineLabel] = useState(ent.agentAi || Boolean(session?.access.trial) ? "VYZ IA" : "local");
   const [open, setOpenState] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -196,6 +211,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
       const t0 = performance.now();
       const res = await answerFor(q, conversationId.current);
       conversationId.current = res.conversationId;
+      setActiveConversationId(res.conversationId);
       setEngineLabel(res.engine === "llm" ? "VYZ IA" : "local");
       const answer = res.answer;
       // um respiro mínimo de "pensando" (o motor local responde na hora)
@@ -252,6 +268,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
     window.clearInterval(typing.current);
     silence();
     conversationId.current = null;
+    setActiveConversationId(null);
     setBusy(false);
     setMessages([]);
     setMicError(null);
@@ -268,6 +285,76 @@ export function AgentProvider({ children }: { children: ReactNode }) {
     [router, setOpen],
   );
 
+  const refreshHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await listAgentConversations();
+      if (res.ok) setConversations(res.data);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open && !activeConversationId) return;
+    let alive = true;
+    void listAgentConversations().then((res) => {
+      if (alive && res.ok) setConversations(res.data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, activeConversationId]);
+
+  const openConversation = useCallback(
+    async (id: string) => {
+      window.clearInterval(typing.current);
+      silence();
+      setHistoryLoading(true);
+      try {
+        const res = await loadAgentConversation(id);
+        if (!res.ok) return;
+        conversationId.current = id;
+        setActiveConversationId(id);
+        setMessages(
+          res.data.map((m) => {
+            const localId = nextId.current++;
+            if (m.role === "user") {
+              return { id: localId, role: "user", text: m.content, shown: m.content.length };
+            }
+            const reply = m.reply;
+            const answer: AgentAnswer = {
+              text: reply?.text ?? m.content,
+              spoken: reply?.text ?? m.content,
+              understood: reply?.understood ?? true,
+              ...(reply?.card ? { card: reply.card } : {}),
+              ...(reply?.chart ? { chart: reply.chart } : {}),
+              ...(reply?.suggestions ? { suggestions: reply.suggestions } : {}),
+            };
+            return { id: localId, role: "vyz", text: answer.text, answer, shown: answer.text.length };
+          }),
+        );
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [silence],
+  );
+
+  const removeConversation = useCallback(
+    async (id: string) => {
+      const res = await deleteAgentConversation(id);
+      if (!res.ok) return;
+      setConversations((list) => list.filter((c) => c.id !== id));
+      if (conversationId.current === id) {
+        conversationId.current = null;
+        setActiveConversationId(null);
+        setMessages([]);
+      }
+    },
+    [],
+  );
+
   const mascot: MascotState = listening ? "listening" : speaking ? "speaking" : busy ? "thinking" : "idle";
 
   const value: AgentState = {
@@ -277,6 +364,12 @@ export function AgentProvider({ children }: { children: ReactNode }) {
     ask,
     clear,
     busy,
+    conversations,
+    activeConversationId,
+    historyLoading,
+    refreshHistory,
+    openConversation,
+    removeConversation,
     mascot,
     engineLabel,
     voiceAllowed,

@@ -12,7 +12,7 @@ import { SnapCarousel } from "./SnapCarousel";
 import { ConnectArt, SendArt, TemplatesArt } from "./StepsArt";
 
 const STEPS = [
-  { title: "Conecte as contas.", text: "Meta Ads, Google Ads, TikTok Ads, LinkedIn Ads, Instagram, Facebook, GA4 e os principais CRMs, pela conexão oficial de cada um. O VYZ só lê os dados: as otimizações chegam como sugestão e você aplica no gerenciador.", art: <ConnectArt /> },
+  { title: "Conecte as contas.", text: "Meta Ads, Instagram, Facebook, Google Ads, YouTube, GA4 e RD Station CRM já ativos pela conexão oficial — além de TikTok Ads, LinkedIn Ads e outros CRMs disponíveis por token ou conforme homologação. O VYZ só lê os dados: as otimizações chegam como sugestão.", art: <ConnectArt /> },
   {
     title: "Escolha o modelo.",
     text: `De ${ENTITLEMENTS.base.dashboardTemplates} a ${ENTITLEMENTS.avancado.dashboardTemplates} modelos por nicho e objetivo, conforme o plano: e-commerce, leads, imobiliário, agência e outros.`,

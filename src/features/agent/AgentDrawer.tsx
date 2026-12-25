@@ -3,7 +3,7 @@
 // Drawer do VYZ (Radix Dialog: foco preso, Esc fecha). À direita no desktop,
 // sem cobrir o painel inteiro; tela cheia no celular.
 
-import { Lock, Mic, MicOff, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
+import { History, Lock, MessageSquarePlus, Mic, MicOff, RotateCcw, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { Dialog } from "radix-ui";
@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useAgent, type Message } from "./AgentProvider";
 import { AnswerCard, RichText } from "./AnswerCard";
-import { SUGGESTIONS } from "./engine/local";
+import { suggestionsForPath } from "./contextual-suggestions";
 import { Mascot } from "./Mascot";
 import { canListen } from "./voice";
 
@@ -54,8 +54,9 @@ function Bubble({ m }: { m: Message }) {
   );
 }
 
-function Empty() {
+function Empty({ pathname }: { pathname: string }) {
   const { ask } = useAgent();
+  const { contextLabel, items } = suggestionsForPath(pathname);
   return (
     <div className="flex flex-col items-start gap-4 pt-4">
       <Mascot size={56} />
@@ -63,13 +64,72 @@ function Empty() {
         <p className="text-[17px] font-semibold text-fg">Olá! Sou o VYZ.</p>
         <p className="mt-1 text-[14px] leading-relaxed text-fg-2">Pergunte sobre os números dos seus dashboards, os limites do plano ou peça para eu abrir uma seção do painel.</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" onClick={() => ask(s)} className="rounded-chip border border-line bg-bg px-3 py-1.5 text-[13px] text-fg outline-none hover:border-accent focus-visible:ring-2 focus-visible:ring-accent">
-            {s}
-          </button>
-        ))}
+      <div className="w-full space-y-2">
+        <p className="text-[11.5px] font-semibold tracking-wide text-fg-2 uppercase">{contextLabel}</p>
+        <div className="flex flex-wrap gap-2">
+          {items.map((s) => (
+            <button key={s} type="button" onClick={() => ask(s)} className="rounded-chip border border-line bg-bg px-3 py-1.5 text-left text-[13px] text-fg outline-none hover:border-accent focus-visible:ring-2 focus-visible:ring-accent">
+              {s}
+            </button>
+          ))}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function HistoryPanel({ onSelect, onNew }: { onSelect: (id: string) => void; onNew: () => void }) {
+  const { conversations, activeConversationId, historyLoading, removeConversation } = useAgent();
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-fg">Conversas anteriores</p>
+        <button
+          type="button"
+          onClick={onNew}
+          className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-2.5 text-[12.5px] font-medium text-on-accent outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <MessageSquarePlus size={14} aria-hidden /> Nova conversa
+        </button>
+      </div>
+      {historyLoading && conversations.length === 0 ? (
+        <p className="py-6 text-center text-[13px] text-fg-2">Carregando histórico…</p>
+      ) : conversations.length === 0 ? (
+        <div className="rounded-card border border-dashed border-line p-5 text-center">
+          <p className="text-[13.5px] font-medium text-fg">Nenhuma conversa salva ainda</p>
+          <p className="mt-1 text-[12.5px] text-fg-2">Suas perguntas ao VYZ ficam salvas aqui automaticamente para você retomar quando quiser.</p>
+        </div>
+      ) : (
+        <ul className="space-y-1.5">
+          {conversations.map((c) => {
+            const active = c.id === activeConversationId;
+            const dateStr = new Date(c.updatedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+            return (
+              <li
+                key={c.id}
+                className={`flex items-center gap-2 rounded-control border p-2.5 transition-colors ${active ? "border-accent bg-accent-soft/40" : "border-line bg-bg hover:border-accent/60"}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelect(c.id)}
+                  className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <p className="truncate text-[13.5px] font-medium text-fg">{c.title}</p>
+                  <p className="mt-0.5 text-[11.5px] text-fg-2">{dateStr}</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removeConversation(c.id)}
+                  aria-label={`Excluir conversa ${c.title}`}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-2 hover:bg-error-soft hover:text-error-fg"
+                >
+                  <Trash2 size={14} aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -145,7 +205,9 @@ function escapeToModal(e: KeyboardEvent) {
 }
 
 export function AgentDrawer() {
-  const { open, setOpen, messages, clear, mascot, engineLabel, voiceAllowed, speakerOn, setSpeakerOn } = useAgent();
+  const { open, setOpen, messages, clear, mascot, engineLabel, voiceAllowed, speakerOn, setSpeakerOn, conversations, openConversation } = useAgent();
+  const [showHistory, setShowHistory] = useState(false);
+  const pathname = open && typeof window !== "undefined" ? window.location.pathname : "/painel";
   const end = useRef<HTMLDivElement>(null);
   const last = messages.at(-1);
   useEffect(() => {
@@ -189,8 +251,31 @@ export function AgentDrawer() {
                 </Link>
               </Tooltip>
             )}
-            <Tooltip content="Limpar conversa" side="bottom">
-              <button type="button" onClick={clear} aria-label="Limpar conversa" className={iconBtn} disabled={!messages.length}>
+            <Tooltip content={showHistory ? "Voltar para a conversa" : "Histórico de conversas"} side="bottom">
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                aria-pressed={showHistory}
+                aria-label="Histórico de conversas"
+                className={`${iconBtn} relative ${showHistory ? "bg-accent-soft text-fg" : ""}`}
+              >
+                <History size={16} aria-hidden />
+                {conversations.length > 0 && !showHistory && (
+                  <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent" aria-hidden />
+                )}
+              </button>
+            </Tooltip>
+            <Tooltip content="Nova conversa" side="bottom">
+              <button
+                type="button"
+                onClick={() => {
+                  clear();
+                  setShowHistory(false);
+                }}
+                aria-label="Nova conversa"
+                className={iconBtn}
+                disabled={!messages.length && !showHistory}
+              >
                 <RotateCcw size={16} aria-hidden />
               </button>
             </Tooltip>
@@ -200,8 +285,19 @@ export function AgentDrawer() {
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-            {messages.length === 0 ? (
-              <Empty />
+            {showHistory ? (
+              <HistoryPanel
+                onSelect={(id) => {
+                  setShowHistory(false);
+                  void openConversation(id);
+                }}
+                onNew={() => {
+                  clear();
+                  setShowHistory(false);
+                }}
+              />
+            ) : messages.length === 0 ? (
+              <Empty pathname={pathname} />
             ) : (
               <ol role="log" aria-live="polite" aria-label="Conversa com o VYZ" className="space-y-4">
                 {messages.map((m) => (

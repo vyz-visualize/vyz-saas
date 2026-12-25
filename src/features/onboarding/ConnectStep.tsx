@@ -10,6 +10,8 @@ import { PendingChip } from "@/components/ui/kit";
 import { btn } from "@/components/ui/styles";
 import { MOCK_NOTICE } from "@/features/integrations/mock-data";
 import { CORE_PROVIDER_IDS, loginThe, PROVIDERS, type ProviderId } from "@/features/integrations/providers";
+import { tokenGuide } from "@/features/integrations/token-connect";
+import { TokenConnectButton } from "@/features/integrations/TokenConnect";
 import { TRIAL_COPY, trialLocksProvider } from "@/features/workspace/trial";
 import { cleanReturnUrl, EXTRA_PLATFORMS } from "./steps";
 import type { ConnectResult } from "@/features/integrations/results";
@@ -88,7 +90,9 @@ function MorePlatforms({ state, api, open, onToggle }: { state: ConnectState; ap
           <ul className="mt-3 divide-y divide-line">
             {EXTRA_PLATFORMS.map((x) => {
               const ready = !x.soon && x.provider ? state.loginReady.includes(x.provider) : false;
+              const hasToken = !x.soon && x.provider ? Boolean(tokenGuide(x.provider)) : false;
               const connected = x.provider ? state.platforms[x.provider]?.connected : false;
+              const locked = x.provider ? trialLocksProvider(state, x.provider) : false;
               return (
                 <li key={x.id} data-extra-platform={x.id} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 text-[14px] text-fg">{x.name}</span>
@@ -97,7 +101,12 @@ function MorePlatforms({ state, api, open, onToggle }: { state: ConnectState; ap
                       <CircleCheck size={12} aria-hidden /> Conectado ✓
                     </span>
                   ) : x.provider && ready ? (
-                    <ConnectLink href={api.connectHref(x.provider)} provider={x.provider} connected={false} canManage={state.canManage} locked={trialLocksProvider(state, x.provider)} />
+                    <span className="flex flex-wrap items-center justify-end gap-1.5">
+                      {hasToken && <TokenConnectButton provider={x.provider} canManage={state.canManage} locked={locked} label="Por token" />}
+                      <ConnectLink href={api.connectHref(x.provider)} provider={x.provider} connected={false} canManage={state.canManage} locked={locked} />
+                    </span>
+                  ) : x.provider && hasToken ? (
+                    <TokenConnectButton provider={x.provider} canManage={state.canManage} locked={locked} label="Conectar por token" />
                   ) : x.later ? (
                     <span className="text-[12.5px] text-fg-2">{x.later}</span>
                   ) : (

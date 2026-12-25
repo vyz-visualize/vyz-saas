@@ -129,3 +129,112 @@ export async function recordExchange(
     console.warn("[vyz] recordExchange erro:", err instanceof Error ? err.message : err);
   }
 }
+
+export type ConversationSummary = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  createdAt: string;
+};
+
+export type StoredAgentMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  reply: {
+    text?: string;
+    card?: AgentAnswer["card"] | null;
+    chart?: AgentAnswer["chart"] | null;
+    dashboardId?: string | null;
+    suggestions?: string[] | null;
+    understood?: boolean;
+  } | null;
+  engine: "llm" | "local" | null;
+  createdAt: string;
+};
+
+/** Lista as conversas recentes do usuário no workspace atual (ordenadas pela última interação). */
+export async function listConversations(
+  db: DB,
+  opts: { workspaceId: string; userId: string; limit?: number },
+): Promise<ConversationSummary[]> {
+  try {
+    const { data, error } = await db
+      .from("agent_conversations")
+      .select("id, title, created_at, updated_at")
+      .eq("workspace_id", opts.workspaceId)
+      .eq("user_id", opts.userId)
+      .order("updated_at", { ascending: false })
+      .limit(opts.limit ?? 25);
+    if (error) {
+      console.warn("[vyz] listConversations falhou:", error.message);
+      return [];
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      title: row.title?.trim() || "Conversa sem título",
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  } catch (err) {
+    console.warn("[vyz] listConversations erro:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
+/** Carrega todas as mensagens de uma conversa específica do usuário no workspace. */
+export async function loadConversationMessages(
+  db: DB,
+  opts: { conversationId: string; workspaceId: string; userId: string },
+): Promise<StoredAgentMessage[]> {
+  try {
+    const { data, error } = await db
+      .from("agent_messages")
+      .select("id, role, content, reply, engine, created_at")
+      .eq("conversation_id", opts.conversationId)
+      .eq("workspace_id", opts.workspaceId)
+      .eq("user_id", opts.userId)
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (error) {
+      console.warn("[vyz] loadConversationMessages falhou:", error.message);
+      return [];
+    }
+    return (data ?? [])
+      .filter((r) => r.role === "user" || r.role === "assistant")
+      .map((r) => ({
+        id: r.id,
+        role: r.role as "user" | "assistant",
+        content: r.content,
+        reply: (r.reply as StoredAgentMessage["reply"]) ?? null,
+        engine: r.engine === "llm" || r.engine === "local" ? r.engine : null,
+        createdAt: r.created_at,
+      }));
+  } catch (err) {
+    console.warn("[vyz] loadConversationMessages erro:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
+/** Exclui uma conversa do usuário (as mensagens saem em cascata). */
+export async function deleteConversation(
+  db: DB,
+  opts: { conversationId: string; workspaceId: string; userId: string },
+): Promise<boolean> {
+  try {
+    const { error } = await db
+      .from("agent_conversations")
+      .delete()
+      .eq("id", opts.conversationId)
+      .eq("workspace_id", opts.workspaceId)
+      .eq("user_id", opts.userId);
+    if (error) {
+      console.warn("[vyz] deleteConversation falhou:", error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[vyz] deleteConversation erro:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}

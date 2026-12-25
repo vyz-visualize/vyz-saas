@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONSECUTIVE_403_PAUSE_THRESHOLD,
+  decide403PauseScope,
   describeReconnectReason,
   isPermissionDeniedError,
   shouldPauseAfterConsecutive403,
@@ -34,7 +35,6 @@ describe("classificação de erro HTTP 403 e pausa automática no sync", () => {
       ]),
     ).toBe(true);
 
-    // Se houve um sucesso ou outro tipo de erro no meio, não pausa
     expect(
       shouldPauseAfterConsecutive403([
         { status: "failed", error: "Sem permissão (HTTP 403)" },
@@ -50,6 +50,33 @@ describe("classificação de erro HTTP 403 e pausa automática no sync", () => {
         { status: "failed", error: "Sem permissão (HTTP 403)" },
       ]),
     ).toBe(false);
+  });
+
+  it("pausa só a conta/propriedade quando há outras contas saudáveis no mesmo login (ex.: GA4 multi-propriedade)", () => {
+    const scopeMulti = decide403PauseScope(
+      [
+        { id: "camarote", isEnabled: true, status: "active", hasPermissionError: true },
+        { id: "farol", isEnabled: true, status: "active", hasPermissionError: false },
+        { id: "vyz", isEnabled: true, status: "active", hasPermissionError: false },
+      ],
+      "camarote",
+    );
+    expect(scopeMulti).toBe("account");
+
+    // Se todas as contas da conexão estão com erro de permissão ou não há irmãs ativas, pausa a conexão inteira
+    expect(
+      decide403PauseScope(
+        [
+          { id: "camarote", isEnabled: true, status: "active", hasPermissionError: true },
+          { id: "outra", isEnabled: true, status: "active", hasPermissionError: true },
+        ],
+        "camarote",
+      ),
+    ).toBe("connection");
+
+    expect(
+      decide403PauseScope([{ id: "unica", isEnabled: true, status: "active", hasPermissionError: true }], "unica"),
+    ).toBe("connection");
   });
 
   it("gera orientação didática em português simples para expired, revoked e HTTP 403", () => {

@@ -16,6 +16,9 @@ export const RATE_RULES = {
   password_reset_email: { windowSeconds: 60 * 60, max: 4 },
   checkout_ip: { windowSeconds: 60 * 60, max: 20 },
   oauth_start_user: { windowSeconds: 10 * 60, max: 20 },
+  /** Link público de conexão para o cliente (/conectar/[token]). */
+  client_invite_ip: { windowSeconds: 60, max: 30 },
+  client_invite_create_user: { windowSeconds: 60 * 60, max: 30 },
   share_view_ip: { windowSeconds: 60, max: 120 },
   /** Sinais da página aberta do link (a cada 30 s por aba, mais troca de tela). */
   share_ping_ip: { windowSeconds: 60, max: 60 },

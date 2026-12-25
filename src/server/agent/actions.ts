@@ -11,6 +11,13 @@ import { authorize } from "@/server/auth/workspace";
 import { appError, toActionError, type ActionResult } from "@/server/supabase/errors";
 import { createServerSupabase } from "@/server/supabase/server";
 import { answerAgent } from "./answer";
+import {
+  deleteConversation,
+  listConversations,
+  loadConversationMessages,
+  type ConversationSummary,
+  type StoredAgentMessage,
+} from "./history";
 import type { AgentFocus } from "./context";
 
 const AskInput = z.object({
@@ -50,6 +57,56 @@ export async function askAgent(input: {
       conversationId: parsed.data.conversationId,
     });
     return { ok: true, data };
+  } catch (err) {
+    unstable_rethrow(err);
+    return toActionError(err);
+  }
+}
+
+export type { ConversationSummary, StoredAgentMessage };
+
+export async function listAgentConversations(): Promise<ActionResult<ConversationSummary[]>> {
+  try {
+    const session = await authorize("viewer", { access: false });
+    const db = await createServerSupabase();
+    const list = await listConversations(db, { workspaceId: session.workspace.id, userId: session.user.id });
+    return { ok: true, data: list };
+  } catch (err) {
+    unstable_rethrow(err);
+    return toActionError(err);
+  }
+}
+
+export async function loadAgentConversation(conversationId: string): Promise<ActionResult<StoredAgentMessage[]>> {
+  try {
+    const id = z.string().uuid().safeParse(conversationId);
+    if (!id.success) throw appError("validation", "Conversa inválida.");
+    const session = await authorize("viewer", { access: false });
+    const db = await createServerSupabase();
+    const msgs = await loadConversationMessages(db, {
+      conversationId: id.data,
+      workspaceId: session.workspace.id,
+      userId: session.user.id,
+    });
+    return { ok: true, data: msgs };
+  } catch (err) {
+    unstable_rethrow(err);
+    return toActionError(err);
+  }
+}
+
+export async function deleteAgentConversation(conversationId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  try {
+    const id = z.string().uuid().safeParse(conversationId);
+    if (!id.success) throw appError("validation", "Conversa inválida.");
+    const session = await authorize("viewer", { access: false });
+    const db = await createServerSupabase();
+    const deleted = await deleteConversation(db, {
+      conversationId: id.data,
+      workspaceId: session.workspace.id,
+      userId: session.user.id,
+    });
+    return { ok: true, data: { deleted } };
   } catch (err) {
     unstable_rethrow(err);
     return toActionError(err);

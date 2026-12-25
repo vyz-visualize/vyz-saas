@@ -13,7 +13,7 @@ import "server-only";
 // banco, o mesmo de created_at: o fim nunca fica antes do início.
 
 import { failureMessage, fetchBreakdownsNow, needsAdBackfill, needsBreakdownBackfill, rereadAllPosts } from "@/features/sync/round";
-import { CONSECUTIVE_403_PAUSE_THRESHOLD, isPermissionDeniedError, PAUSED_PERMISSION_ERROR, shouldPauseAfterConsecutive403 } from "@/features/sync/reauth";
+import { CONSECUTIVE_403_PAUSE_THRESHOLD, decide403PauseScope, isPermissionDeniedError, PAUSED_ACCOUNT_PERMISSION_ERROR, PAUSED_PERMISSION_ERROR, shouldPauseAfterConsecutive403 } from "@/features/sync/reauth";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { PLATFORMS } from "@/features/accounts/platforms";
@@ -332,13 +332,61 @@ export async function syncAdAccount(adAccountId: string, trigger: SyncTrigger, o
         .order("created_at", { ascending: false })
         .limit(CONSECUTIVE_403_PAUSE_THRESHOLD);
       if (shouldPauseAfterConsecutive403(recentRuns ?? [])) {
-        const { error: pauseErr } = await db
-          .from("connections")
-          .update({ status: "revoked", last_error: PAUSED_PERMISSION_ERROR })
-          .eq("id", account.connectionId)
-          .eq("status", "active");
-        if (pauseErr) console.error("[vyz] sincronização: pausar conexão após 403 repetido", pauseErr.code, pauseErr.message);
-        else console.warn("[vyz] sincronização: conexão pausada após 3x HTTP 403 seguidos", account.connectionId);
+        // Verifica se existem outras contas/propriedades habilitadas e saudáveis sob o mesmo login
+        // (ex.: 1 propriedade GA4 sem permissão enquanto outras 2 da mesma conta Google seguem ok).
+        const { data: siblings } = await db
+          .from("ad_accounts")
+          .select("id, is_enabled, status")
+          .eq("connection_id", account.connectionId)
+          .eq("is_enabled", true);
+        const siblingList = siblings ?? [];
+        const failingAccountId = account.id;
+        const otherIds = siblingList.filter((s) => s.id !== failingAccountId && s.status === "active").map((s) => s.id);
+        const unhealthyOthers = new Set<string>();
+        if (otherIds.length > 0) {
+          const { data: otherRuns } = await db
+            .from("sync_runs")
+            .select("ad_account_id, status, error, created_at")
+            .in("ad_account_id", otherIds)
+            .order("created_at", { ascending: false })
+            .limit(otherIds.length * 3);
+          const latestByAcc = new Map<string, { status: string; error: string | null }>();
+          for (const r of otherRuns ?? []) {
+            if (r.ad_account_id && !latestByAcc.has(r.ad_account_id)) latestByAcc.set(r.ad_account_id, { status: r.status, error: r.error });
+          }
+          for (const [accId, latest] of latestByAcc) {
+            if (latest.status === "failed" && isPermissionDeniedError(latest.error)) unhealthyOthers.add(accId);
+          }
+        }
+        const scope = decide403PauseScope(
+          siblingList.map((s) => ({
+            id: s.id,
+            isEnabled: s.is_enabled,
+            status: s.status,
+            hasPermissionError: s.id === failingAccountId || unhealthyOthers.has(s.id),
+          })),
+          account.id,
+        );
+        if (scope === "account") {
+          const { error: accPauseErr } = await db
+            .from("ad_accounts")
+            .update({ status: "disabled" })
+            .eq("id", account.id)
+            .eq("status", "active");
+          if (accPauseErr) console.error("[vyz] sincronização: pausar conta após 403 repetido", accPauseErr.code, accPauseErr.message);
+          else {
+            if (run) await finishRun(db, run, { status: "failed", rowsWritten: 0, error: PAUSED_ACCOUNT_PERMISSION_ERROR });
+            console.warn("[vyz] sincronização: conta pausada após 3x HTTP 403 seguidos (outras contas da conexão seguem ativas)", account.id);
+          }
+        } else {
+          const { error: pauseErr } = await db
+            .from("connections")
+            .update({ status: "revoked", last_error: PAUSED_PERMISSION_ERROR })
+            .eq("id", account.connectionId)
+            .eq("status", "active");
+          if (pauseErr) console.error("[vyz] sincronização: pausar conexão após 403 repetido", pauseErr.code, pauseErr.message);
+          else console.warn("[vyz] sincronização: conexão pausada após 3x HTTP 403 seguidos", account.connectionId);
+        }
       }
     }
     if (account && failure.code !== "sync:running") {

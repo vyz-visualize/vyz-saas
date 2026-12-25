@@ -45,6 +45,9 @@ const EXEMPT: Record<string, string> = {
   "dashboards/ask.ts:askLayout": "só monta a proposta, não grava",
   // Assistente VYZ: answerAgent registra agent.consulted em activity_events e grava a conversa em agent_messages
   "agent/actions.ts:askAgent": "registrado em agent/answer",
+  "agent/actions.ts:listAgentConversations": "só consulta",
+  "agent/actions.ts:loadAgentConversation": "só consulta",
+  "agent/actions.ts:deleteAgentConversation": "exclui conversa própria em agent_conversations",
   // prévia na lista de dashboards: só lê os números já sincronizados (e não conta como visita)
   "dashboards/preview.ts:loadDashboardPreviews": "só consulta",
 };

@@ -6,7 +6,7 @@
 // contas) abre num painel da ferramenta. Os dados vêm do servidor (getConnectState); as
 // mudanças passam por Server Actions, que re-renderizam a página.
 
-import { CircleAlert, CircleCheck, Plus, PlugZap, ShieldCheck, Trash2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, KeyRound, Link2, Plus, PlugZap, Search, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
@@ -19,7 +19,15 @@ import { ConnectButton } from "@/features/integrations/ConnectButton";
 import { TokenConnectButton } from "@/features/integrations/TokenConnect";
 import { ConnectionCard } from "@/features/integrations/ConnectionCard";
 import { MOCK_NOTICE } from "@/features/integrations/mock-data";
-import { capitalize, CORE_PROVIDER_IDS, loginVia, noAccount, PROVIDER_CATEGORIES, PROVIDERS, type ProviderId } from "@/features/integrations/providers";
+import { capitalize, CORE_PROVIDER_IDS, loginVia, noAccount, PROVIDERS, type ProviderId } from "@/features/integrations/providers";
+import {
+  CONNECTOR_CATALOG,
+  CONNECTOR_CATEGORIES,
+  filterConnectors,
+  resolveConnectorStatus,
+  type ConnectorCategoryId,
+} from "@/features/integrations/catalog";
+import { ClientInviteModal } from "@/features/integrations/ClientInviteModal";
 import type { ConnectResult } from "@/features/integrations/results";
 import type { AdAccountDTO, ConnectState } from "@/features/integrations/types";
 import { btnSmallDanger, btnSmallGhost, btnSmallOutline, errorBox, iconBtnDanger, modalFooter, subhead } from "@/features/integrations/ui";
@@ -251,12 +259,6 @@ function ToolCard({ icon, name, text, badge, status, action, onOpen, attention =
   );
 }
 
-const TOOL_TEXT: Record<string, string> = {
-  midia: "Campanhas, investimento e resultados.",
-  analytics: "Sessões, conversões e receita do site.",
-  crm: "Leads, negócios e vendas.",
-};
-
 const toolGrid = "grid gap-3 @xl:grid-cols-2 @xl:gap-4 @5xl:grid-cols-3";
 
 export function AccountsPage({ state, manual, imported, result, now, timeZone, showTestBadges }: AccountsPageProps) {
@@ -273,6 +275,9 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
   const [openProvider, setOpenProviderState] = useState<{ provider: ProviderId; only?: PlatformId } | null>(null);
   const setOpenProvider = (provider: ProviderId | null, only?: PlatformId) => setOpenProviderState(provider ? { provider, only } : null);
   const [openExtra, setOpenExtra] = useState<"import" | "manual" | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<ConnectorCategoryId | "all">("all");
   const askRemove = (a: AdAccountDTO) => {
     setRemoveError(null);
     setRemoving(a);
@@ -329,6 +334,14 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
       <PageHeader
         title="Conexões"
         text="Os logins da organização e todas as contas que eles enxergam. Cada conta entra num workspace (cliente): em Gerenciar, escolha as contas e o workspace de cada uma. Dentro de cada workspace, a aba Contas mostra só as dele."
+        actions={
+          state.canManage ? (
+            <button type="button" onClick={() => setInviteOpen(true)} className={btn.small}>
+              <Link2 size={15} aria-hidden />
+              Enviar link para o cliente conectar
+            </button>
+          ) : undefined
+        }
       />
 
       {banner && <ResultBanner result={banner} onClose={() => setBanner(null)} />}
@@ -477,90 +490,183 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
         </section>
       )}
 
-      {PROVIDER_CATEGORIES.map((cat) => {
-        // Meta: um cartão por tipo de conta (anúncio, Instagram, Página); o login é o mesmo
-        const tools = statuses
-          .filter((s) => PROVIDERS[s.provider].category === cat.id)
-          .flatMap((s) => {
-            const extras = state.platforms[s.provider].extras ?? [];
-            if (!extras.length) return [{ ...s, only: undefined as PlatformId | undefined, key: s.provider as string }];
-            const base = PROVIDERS[s.provider].platformId as PlatformId;
-            return [base, ...extras.map((e) => e.platformId)].map((id, i) => ({ ...providerStatus(state, s.provider, now, timeZone, id), provider: s.provider, only: id, key: id as string, brokenLogins: i === 0 ? s.brokenLogins : 0 }));
-          });
-        if (tools.length === 0) return null;
-        return (
-          <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="space-y-3.5">
-            <SectionHeader id={`cat-${cat.id}`} title={cat.label} text={cat.text} />
-            <ul className={toolGrid}>
-              {tools.map((st) => {
-                const p = st.provider;
-                const info = PROVIDERS[p];
-                const sub = st.only && st.only !== info.platformId ? PLATFORMS[st.only] : null;
-                // login parado sem nenhum outro no ar: a ferramenta está fora, mas o painel dela ainda abre (lá está o login para reconectar)
-                const stopped = !st.connected && st.logins > 0;
-                return (
-                  <ToolCard
-                    key={st.key}
-                    icon={sub ? sub.id : p}
-                    name={sub ? sub.name : info.name}
-                    text={sub ? `Orgânico, pelo mesmo login do ${info.name}.` : TOOL_TEXT[cat.id]}
-                    attention={st.errors > 0 || st.brokenLogins > 0}
-                    badge={
-                      st.connected ? (
-                        <Badge tone="ok">
-                          <CircleCheck size={12} aria-hidden className="text-accent" /> Conectado
-                        </Badge>
-                      ) : stopped ? (
-                        <Badge tone="error">
-                          <CircleAlert size={12} aria-hidden /> Login parado
-                        </Badge>
-                      ) : null
-                    }
-                    status={
-                      st.connected ? (
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-fg-2 tnum">
-                            {st.on} de {st.total} {st.total === 1 ? "conta ligada" : "contas ligadas"}
+      <section aria-label="Filtrar conectores" className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative max-w-sm flex-1">
+            <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar conector (ex.: Meta, GA4, Hotmart, Search Console…)"
+              aria-label="Buscar conector"
+              className="h-10 w-full rounded-control border border-line bg-field pr-3 pl-9 text-[13.5px] text-fg outline-none placeholder:text-fg-2/70 focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
+            />
+          </div>
+          <div role="tablist" aria-label="Categorias de conectores" className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === "all"}
+              onClick={() => setActiveCategory("all")}
+              className={`h-8 rounded-chip border px-3 text-[12.5px] font-medium transition-colors ${
+                activeCategory === "all"
+                  ? "border-accent bg-accent text-on-accent"
+                  : "border-line bg-card text-fg-2 hover:border-accent/60 hover:text-fg"
+              }`}
+            >
+              Todas ({CONNECTOR_CATALOG.length})
+            </button>
+            {CONNECTOR_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`h-8 rounded-chip border px-3 text-[12.5px] font-medium transition-colors ${
+                  activeCategory === cat.id
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-line bg-card text-fg-2 hover:border-accent/60 hover:text-fg"
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {(() => {
+        const filtered = filterConnectors({ query: searchQuery, category: activeCategory });
+        if (filtered.length === 0) {
+          return (
+            <EmptyState
+              title="Nenhum conector encontrado"
+              text="Tente outro nome ou limpe o filtro de categoria."
+            />
+          );
+        }
+        return CONNECTOR_CATEGORIES.map((cat) => {
+          const items = filtered.filter((c) => c.category === cat.id);
+          if (items.length === 0) return null;
+          return (
+            <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="space-y-3.5">
+              <SectionHeader id={`cat-${cat.id}`} title={cat.label} text={cat.description} />
+              <ul className={toolGrid}>
+                {items.map((item) => {
+                  const p = item.providerId;
+                  const only = item.platformId && p && item.platformId !== PROVIDERS[p].platformId ? item.platformId : undefined;
+                  const st = p && state.platforms[p] ? providerStatus(state, p, now, timeZone, only) : null;
+                  const connected = !!st?.connected;
+                  const stopped = !!st && !st.connected && st.logins > 0;
+                  const badgeStatus = resolveConnectorStatus({
+                    connector: item,
+                    connected,
+                    loginReady: state.loginReady,
+                  });
+
+                  // Conector mapeado para a próxima onda (Frente 3: Search Console, GMN, Hotmart, Kiwify, Nuvemshop, Shopify, WooCommerce, Mercado)
+                  if (badgeStatus === "coming_soon" || !p || !state.platforms[p]) {
+                    return (
+                      <li key={item.id} className="flex flex-col justify-between gap-3 rounded-card border border-dashed border-line bg-card/70 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {item.platformId ? (
+                              <PlatformIcon id={item.platformId} size={22} className="shrink-0 opacity-80" />
+                            ) : (
+                              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
+                                <Sparkles size={15} aria-hidden />
+                              </span>
+                            )}
+                            <p className="truncate text-[14.5px] font-semibold text-fg">{item.name}</p>
+                          </div>
+                          <Badge tone="neutral">Em breve</Badge>
+                        </div>
+                        <p className="text-[12.5px] leading-snug text-fg-2">{item.shortDescription}</p>
+                        {item.roadmapNote && <p className="text-[11.5px] text-fg-2/80">{item.roadmapNote}</p>}
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <ToolCard
+                      key={item.id}
+                      icon={only ?? p}
+                      name={item.name}
+                      text={item.shortDescription}
+                      attention={st ? st.errors > 0 || st.brokenLogins > 0 : false}
+                      badge={
+                        connected ? (
+                          <Badge tone="ok">
+                            <CircleCheck size={12} aria-hidden className="text-accent" /> Conectado
+                          </Badge>
+                        ) : stopped ? (
+                          <Badge tone="error">
+                            <CircleAlert size={12} aria-hidden /> Login parado
+                          </Badge>
+                        ) : badgeStatus === "oauth_ready" ? (
+                          <Badge tone="neutral">
+                            <PlugZap size={11} aria-hidden /> OAuth 1 clique
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">
+                            <KeyRound size={11} aria-hidden /> Via Token/API
+                          </Badge>
+                        )
+                      }
+                      status={
+                        connected && st ? (
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-fg-2 tnum">
+                              {st.on} de {st.total} {st.total === 1 ? "conta ligada" : "contas ligadas"}
+                            </span>
+                            {st.errors > 0 && (
+                              <Badge tone="error">
+                                <CircleAlert size={12} aria-hidden /> {st.errors} com erro
+                              </Badge>
+                            )}
+                            {st.brokenLogins > 0 && (
+                              <Badge tone="error">
+                                <CircleAlert size={12} aria-hidden /> {plural(st.brokenLogins, "login parado", "logins parados")}
+                              </Badge>
+                            )}
                           </span>
-                          {st.errors > 0 && (
-                            <Badge tone="error">
-                              <CircleAlert size={12} aria-hidden /> {st.errors} com erro
-                            </Badge>
-                          )}
-                          {st.brokenLogins > 0 && (
-                            <Badge tone="error">
-                              <CircleAlert size={12} aria-hidden /> {plural(st.brokenLogins, "login parado", "logins parados")}
-                            </Badge>
-                          )}
-                        </span>
-                      ) : stopped ? (
-                        <span className="text-fg-2">Reconecte para voltar a sincronizar.</span>
-                      ) : (
-                        <span className="text-fg-2">Não conectado</span>
-                      )
-                    }
-                    onOpen={st.connected || stopped ? () => setOpenProvider(p, st.only) : undefined}
-                    action={
-                      st.connected ? null : stopped ? (
-                        <span className="flex flex-wrap items-center justify-end gap-1">
-                          <TokenConnectButton provider={p} canManage={state.canManage} />
-                          <ConnectButton provider={p} available={state.loginReady.includes(p)} next={RETURN_PATH} canManage={state.canManage} connected />
-                        </span>
-                      ) : (
-                        // na conta nova, os dois logins principais puxam o olho; o resto fica em contorno
-                        <span className="flex flex-wrap items-center justify-end gap-1">
-                          <TokenConnectButton provider={p} canManage={state.canManage} />
-                          <ConnectButton provider={p} available={state.loginReady.includes(p)} next={RETURN_PATH} canManage={state.canManage} compact variant={nothingConnected && (CORE_PROVIDER_IDS as readonly string[]).includes(p) ? "primary" : "secondary"} />
-                        </span>
-                      )
-                    }
-                  />
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+                        ) : stopped ? (
+                          <span className="text-fg-2">Reconecte para voltar a sincronizar.</span>
+                        ) : (
+                          <span className="text-fg-2">Não conectado</span>
+                        )
+                      }
+                      onOpen={connected || stopped ? () => setOpenProvider(p, only) : undefined}
+                      action={
+                        connected ? null : stopped ? (
+                          <span className="flex flex-wrap items-center justify-end gap-1">
+                            <TokenConnectButton provider={p} canManage={state.canManage} />
+                            <ConnectButton provider={p} available={state.loginReady.includes(p)} next={RETURN_PATH} canManage={state.canManage} connected />
+                          </span>
+                        ) : (
+                          <span className="flex flex-wrap items-center justify-end gap-1">
+                            <TokenConnectButton provider={p} canManage={state.canManage} />
+                            <ConnectButton
+                              provider={p}
+                              available={state.loginReady.includes(p)}
+                              next={RETURN_PATH}
+                              canManage={state.canManage}
+                              compact
+                              variant={nothingConnected && (CORE_PROVIDER_IDS as readonly string[]).includes(p) ? "primary" : "secondary"}
+                            />
+                          </span>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        });
+      })()}
 
       <section aria-labelledby="cat-outras" className="space-y-3.5">
         <SectionHeader id="cat-outras" title="Outras formas de trazer dados" text="Para as plataformas que ainda não conectam direto." />
@@ -672,6 +778,13 @@ export function AccountsPage({ state, manual, imported, result, now, timeZone, s
           </div>
         )}
       </Modal>
+      <ClientInviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        projects={state.projects}
+        loginReady={state.loginReady}
+        agencyName={session?.workspace.name ?? "sua agência"}
+      />
     </div>
   );
 }

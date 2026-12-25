@@ -3,16 +3,19 @@
 
 import type { ConnectionStatus } from "@/features/integrations/types";
 
-/** Número de falhas HTTP 403 consecutivas antes de pausar a sincronização automática da conexão. */
+/** Número de falhas HTTP 403 consecutivas antes de pausar a sincronização automática. */
 export const CONSECUTIVE_403_PAUSE_THRESHOLD = 3;
 
 export const PAUSED_PERMISSION_ERROR =
   "Sincronização pausada após 3 erros seguidos de permissão (HTTP 403). Reconecte a conta em 1 clique para restabelecer o acesso.";
 
+export const PAUSED_ACCOUNT_PERMISSION_ERROR =
+  "Conta/propriedade pausada após 3 erros seguidos de permissão (HTTP 403). As demais contas deste login continuam sincronizando; peça acesso na plataforma ou reconecte.";
+
 const RATE_LIMIT_PATTERN = /RESOURCE_EXHAUSTED|RATE_LIMIT|TOO_MANY_REQUESTS|HTTP 429/i;
 
 const PERMISSION_DENIED_PATTERN =
-  /HTTP 403|PERMISSION_DENIED|Sem permissão (HTTP 403)|access_denied|invalid_grant|insufficient.*permission|OAuthException.*(?:190|200|10)|token.*expired|revoked/i;
+  /HTTP 403|PERMISSION_DENIED|Sem permissão \(HTTP 403\)|access_denied|invalid_grant|insufficient.*permission|OAuthException.*(?:190|200|10)|token.*expired|revoked/i;
 
 /**
  * Identifica erros de permissão ou acesso revogado (como HTTP 403 / PERMISSION_DENIED),
@@ -43,6 +46,30 @@ export function shouldPauseAfterConsecutive403(
     if (run.status !== "failed" || !isPermissionDeniedError(run.error)) return false;
   }
   return true;
+}
+
+export type SiblingAccountHealth = {
+  id: string;
+  isEnabled: boolean;
+  status: string;
+  hasPermissionError?: boolean;
+};
+
+/**
+ * Decide o escopo da pausa após 3 falhas HTTP 403 consecutivas:
+ * - "account": quando o mesmo login (connection_id) possui outras contas/propriedades
+ *   habilitadas, ativas e saudáveis (ex.: 1 propriedade GA4 perdeu permissão, mas outras 2
+ *   da mesma conta Google seguem sincronizando). Pausa só a conta afetada sem derrubar o login.
+ * - "connection": quando não há outras contas saudáveis sob este login; marca a conexão como revoked.
+ */
+export function decide403PauseScope(
+  siblingAccounts: readonly SiblingAccountHealth[],
+  failingAccountId: string,
+): "account" | "connection" {
+  const hasHealthySibling = siblingAccounts.some(
+    (acc) => acc.id !== failingAccountId && acc.isEnabled && acc.status === "active" && !acc.hasPermissionError,
+  );
+  return hasHealthySibling ? "account" : "connection";
 }
 
 export type ReconnectGuidance = {

@@ -143,13 +143,99 @@ export async function finishConnection(provider: ProviderId, params: URLSearchPa
   const state = params.get("state");
   if (!isStateToken(state)) return toDefault("estado_invalido");
 
+  const ctx = await requestContext();
+  const stateHash = await sha256Hex(state);
+  const now = new Date().toISOString();
+
+  // Fluxo público de convite do cliente (/conectar/[token]): não exige sessão no VYZ.
+  const serviceAdmin = createAdminSupabase({ forwardHeaders: ctx.forwardHeaders });
+  type InviteStateRow = {
+    workspace_id: string;
+    user_id: string;
+    code_verifier: string | null;
+    redirect_path: string | null;
+    client_invite_id: string | null;
+    project_id: string | null;
+  };
+  const inviteStateRes = await (serviceAdmin.from("oauth_states") as unknown as {
+    update: (v: Record<string, unknown>) => {
+      eq: (k: string, val: unknown) => unknown;
+    };
+  });
+  void inviteStateRes;
+  const { data: inviteRow } = (await serviceAdmin
+    .from("oauth_states")
+    .update({ consumed_at: now })
+    .eq("state_hash", stateHash)
+    .eq("provider", provider)
+    .is("consumed_at", null)
+    .gt("expires_at", now)
+    .not("client_invite_id", "is", null)
+    .select("workspace_id, user_id, code_verifier, redirect_path, client_invite_id, project_id")
+    .maybeSingle()) as { data: InviteStateRow | null };
+
+  if (inviteRow?.client_invite_id) {
+    const back = storedReturnPath(inviteRow.redirect_path);
+    const failInvite = (erro: ConnectErrorCode) => new URL(withConnectResult(back, { erro, provedor: provider }), origin);
+    const denied = params.get("error");
+    if (denied) return failInvite(denied === "access_denied" ? "cancelado" : "provedor_recusou");
+    const code = params.get("code") ?? params.get("auth_code");
+    if (!code || code.length > 2048) return failInvite("troca_falhou");
+
+    const oauth = getProvider(provider);
+    const log = (event: ActivityEventName, metadata: Record<string, Json>, entityId?: string) =>
+      logActivity({
+        workspaceId: inviteRow.workspace_id,
+        actorId: inviteRow.user_id,
+        event,
+        entityType: entityId ? "connection" : undefined,
+        entityId,
+        metadata: { provider, via_client_invite: true, client_invite_id: inviteRow.client_invite_id, ...metadata },
+      });
+    try {
+      const connectStartedAt = connectClock();
+      const tokens = await oauth.exchangeCode({
+        code,
+        codeVerifier: inviteRow.code_verifier ?? undefined,
+        redirectUri: callbackUri(origin, provider),
+        params,
+      });
+      const [profile, accounts] = await Promise.all([
+        oauth.fetchProfile(tokens.accessToken),
+        oauth.listAccounts(tokens.accessToken),
+      ]);
+      await saveConnection({
+        admin: serviceAdmin,
+        workspaceId: inviteRow.workspace_id,
+        userId: inviteRow.user_id,
+        provider,
+        isMock: oauth.isMock,
+        tokens,
+        profile,
+        accounts,
+        connectStartedAt,
+        projectId: inviteRow.project_id,
+        log,
+      });
+      await (serviceAdmin as unknown as {
+        from: (t: string) => { update: (v: Record<string, unknown>) => { eq: (k: string, val: string) => Promise<unknown> } };
+      })
+        .from("client_connection_invites")
+        .update({ used_at: now })
+        .eq("id", inviteRow.client_invite_id);
+      return new URL(withConnectResult(back, { conectado: provider }), origin);
+    } catch (err) {
+      const erro = connectFailureCode(err);
+      console.error("[vyz] conexão via link do cliente falhou", provider, err instanceof Error ? err.message : "erro desconhecido");
+      await log("integration.connect_failed", { code: erro });
+      return failInvite(erro);
+    }
+  }
+
   const user = await getSessionUser();
   if (!user) return loginUrl(origin, RETURN_DEFAULT);
 
-  const ctx = await requestContext();
   const admin = createAdminSupabase({ actorId: user.id, forwardHeaders: ctx.forwardHeaders });
-  const stateHash = await sha256Hex(state);
-  const now = new Date().toISOString();
 
   // Confere e consome numa operação só: com dois retornos do mesmo state, só um passa.
   const { data: row, error } = await admin
@@ -235,9 +321,11 @@ export async function saveConnection(input: {
   profile: ProviderProfile;
   accounts: DiscoveredAccount[];
   connectStartedAt: string;
+  /** Quando a conexão vem de um link de convite de cliente, vincula as contas novas a este projeto. */
+  projectId?: string | null;
   log: ConnectionLog;
 }): Promise<{ connectionId: string | null; enabled: string[] }> {
-  const { admin, workspaceId, userId, provider, isMock, tokens, profile, accounts, connectStartedAt, log } = input;
+  const { admin, workspaceId, userId, provider, isMock, tokens, profile, accounts, connectStartedAt, projectId, log } = input;
   const connectionId = unwrap(
     await admin.rpc("integration_connect", {
       p_workspace_id: workspaceId,
@@ -256,6 +344,15 @@ export async function saveConnection(input: {
   );
   await log("integration.connected", { accounts: accounts.length, mock: isMock }, connectionId ?? undefined);
   if (!connectionId) return { connectionId: null, enabled: [] };
+  if (projectId) {
+    const { error: projErr } = await admin
+      .from("ad_accounts")
+      .update({ project_id: projectId })
+      .eq("workspace_id", workspaceId)
+      .eq("connection_id", connectionId)
+      .gte("created_at", connectStartedAt);
+    if (projErr) console.error("[vyz] vincular contas ao projeto do cliente", projErr.code, projErr.message);
+  }
   const enabled = await enableNewAccounts(admin, workspaceId, connectionId, connectStartedAt).catch((err) => {
     console.error("[vyz] ligar contas novas", provider, err instanceof Error ? err.message : err);
     return [] as string[];
