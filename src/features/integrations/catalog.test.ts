@@ -8,9 +8,9 @@ import {
 } from "./catalog";
 
 describe("catálogo unificado de conectores", () => {
-  it("expõe as 6 categorias estratégicas (incluindo Orgânico, Negócio Local e E-commerce)", () => {
+  it("expõe as 7 categorias estratégicas (incluindo Orgânico, Negócio Local, E-commerce e E-mail Marketing)", () => {
     const ids = CONNECTOR_CATEGORIES.map((c) => c.id);
-    expect(ids).toEqual(["midia", "organico", "analytics_seo", "negocio_local", "crm", "ecommerce"]);
+    expect(ids).toEqual(["midia", "organico", "analytics_seo", "negocio_local", "crm", "ecommerce", "email_marketing"]);
   });
 
   it("filtra por busca sem acento e por categoria", () => {
@@ -22,6 +22,9 @@ describe("catálogo unificado de conectores", () => {
 
     const org = filterConnectors({ category: "organico" });
     expect(org.map((c) => c.id)).toEqual(expect.arrayContaining(["instagram", "facebook"]));
+
+    const email = filterConnectors({ category: "email_marketing" });
+    expect(email.map((c) => c.id)).toEqual(expect.arrayContaining(["activecampaign", "mailchimp", "klaviyo"]));
   });
 
   it("resolve corretamente os selos Conectado, OAuth 1 clique, Via Token/API e Em breve", () => {
@@ -34,6 +37,9 @@ describe("catálogo unificado de conectores", () => {
     const shopify = CONNECTOR_CATALOG.find((c) => c.id === "shopify")!;
     const nuvemshop = CONNECTOR_CATALOG.find((c) => c.id === "nuvemshop")!;
     const eduzz = CONNECTOR_CATALOG.find((c) => c.id === "eduzz")!;
+    const ac = CONNECTOR_CATALOG.find((c) => c.id === "activecampaign")!;
+    const mc = CONNECTOR_CATALOG.find((c) => c.id === "mailchimp")!;
+    const kl = CONNECTOR_CATALOG.find((c) => c.id === "klaviyo")!;
 
     expect(resolveConnectorStatus({ connector: meta, connected: true, loginReady: ["meta"] })).toBe("connected");
     expect(resolveConnectorStatus({ connector: meta, connected: false, loginReady: ["meta"] })).toBe("oauth_ready");
@@ -44,6 +50,9 @@ describe("catálogo unificado de conectores", () => {
     expect(resolveConnectorStatus({ connector: shopify, connected: false, loginReady: ["meta"] })).toBe("token_ready");
     expect(resolveConnectorStatus({ connector: nuvemshop, connected: false, loginReady: ["meta"] })).toBe("token_ready");
     expect(resolveConnectorStatus({ connector: eduzz, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: ac, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: mc, connected: false, loginReady: ["meta"] })).toBe("token_ready");
+    expect(resolveConnectorStatus({ connector: kl, connected: false, loginReady: ["meta"] })).toBe("token_ready");
     expect(resolveConnectorStatus({ connector: gbp, connected: false, loginReady: ["meta"] })).toBe("coming_soon");
   });
 

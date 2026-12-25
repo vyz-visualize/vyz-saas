@@ -149,6 +149,24 @@ export const CONNECTIONS: Record<PlatformId, PlatformConnection> = {
     writes: [],
     note: "API MyEduzz v1: leitura de vendas pagas, ganho líquido, reembolsos e ticket médio.",
   },
+  activecampaign: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API v3 do ActiveCampaign: leitura de campanhas de e-mail, aberturas, cliques e contatos ativos.",
+  },
+  mailchimp: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "Marketing API 3.0 do Mailchimp: leitura de campanhas enviadas, taxa de abertura, cliques, inscritos e receita.",
+  },
+  klaviyo: {
+    mode: "oauth_read",
+    status: "live",
+    writes: [],
+    note: "API do Klaviyo (Read-Only Key): leitura de campanhas de e-mail e listas.",
+  },
   crm: {
     mode: "import",
     status: "no_api",

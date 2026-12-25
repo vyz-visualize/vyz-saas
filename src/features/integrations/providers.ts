@@ -4,7 +4,7 @@
 
 import type { PlatformId } from "@/features/accounts/platforms";
 
-export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz"] as const;
+export const PROVIDER_IDS = ["meta", "google", "ga4", "search_console", "tiktok", "linkedin", "mercado", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** Os dois logins principais: aparecem sempre (onboarding, início, tela de contas). */
@@ -20,6 +20,7 @@ export const PROVIDER_CATEGORIES = [
   { id: "analytics", label: "Analytics", text: "Sessões, conversões e receita do site." },
   { id: "crm", label: "CRM", text: "Leads, negócios e vendas para cruzar com a mídia." },
   { id: "ecommerce", label: "E-commerce", text: "Vendas, receita líquida, reembolsos e ticket médio de checkouts e infoprodutos." },
+  { id: "email_marketing", label: "E-mail Marketing", text: "Campanhas de e-mail, aberturas, cliques, listas e contatos ativos." },
 ] as const;
 export type ProviderCategory = (typeof PROVIDER_CATEGORIES)[number]["id"];
 
@@ -301,6 +302,45 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     planRule: "Cada conta da Eduzz conta como 1 conta do plano.",
     groupLabel: "Conta",
     permissions: [{ scope: "myeduzz_sales_read", label: "Ler vendas e ganhos", detail: "Vendas pagas, receita líquida/bruta, reembolsos e ticket médio. Só leitura." }],
+  },
+  activecampaign: {
+    id: "activecampaign",
+    platformId: "activecampaign",
+    name: "ActiveCampaign",
+    category: "email_marketing",
+    loginName: "API v3 do ActiveCampaign",
+    loginGender: "f",
+    accountNoun: "conta ActiveCampaign",
+    accountGender: "f",
+    planRule: "Cada conta ActiveCampaign conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "api.read", label: "Ler campanhas e contatos", detail: "Envios, aberturas únicas, cliques únicos, bounces, descadastros e contatos ativos. Só leitura." }],
+  },
+  mailchimp: {
+    id: "mailchimp",
+    platformId: "mailchimp",
+    name: "Mailchimp",
+    category: "email_marketing",
+    loginName: "API do Mailchimp",
+    loginGender: "f",
+    accountNoun: "conta Mailchimp",
+    accountGender: "f",
+    planRule: "Cada conta Mailchimp conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "api.read", label: "Ler campanhas e audiência", detail: "E-mails enviados, aberturas, cliques, inscritos e receita de e-commerce. Só leitura." }],
+  },
+  klaviyo: {
+    id: "klaviyo",
+    platformId: "klaviyo",
+    name: "Klaviyo",
+    category: "email_marketing",
+    loginName: "API do Klaviyo",
+    loginGender: "f",
+    accountNoun: "conta Klaviyo",
+    accountGender: "f",
+    planRule: "Cada conta Klaviyo conta como 1 conta do plano.",
+    groupLabel: "Conta",
+    permissions: [{ scope: "read_only", label: "Ler campanhas e listas", detail: "Campanhas de e-mail e listas via Read-Only Key. Só leitura." }],
   },
 };
 

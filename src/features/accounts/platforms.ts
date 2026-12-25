@@ -21,6 +21,9 @@ export type PlatformId =
   | "shopify"
   | "nuvemshop"
   | "eduzz"
+  | "activecampaign"
+  | "mailchimp"
+  | "klaviyo"
   | "crm"
   | "youtube"
   | "mercado"
@@ -260,6 +263,30 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     tier: "base",
     fields: [{ key: "account", label: "Identificador da conta Eduzz", kind: "text", placeholder: "Conecte pelo token da API MyEduzz" }],
   },
+  activecampaign: {
+    id: "activecampaign",
+    name: "ActiveCampaign",
+    short: "Active",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "URL da conta ActiveCampaign", kind: "text", placeholder: "https://suaconta.api-us1.com" }],
+  },
+  mailchimp: {
+    id: "mailchimp",
+    name: "Mailchimp",
+    short: "Mailchimp",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "ID da conta Mailchimp", kind: "text", placeholder: "Conecte pela API Key do Mailchimp" }],
+  },
+  klaviyo: {
+    id: "klaviyo",
+    name: "Klaviyo",
+    short: "Klaviyo",
+    kind: "analytics",
+    tier: "base",
+    fields: [{ key: "account", label: "ID da conta Klaviyo", kind: "text", placeholder: "Conecte pela Private API Key do Klaviyo" }],
+  },
   x: {
     id: "x",
     name: "X Ads",
@@ -314,6 +341,9 @@ export const PLATFORM_ORDER: PlatformId[] = [
   "shopify",
   "nuvemshop",
   "eduzz",
+  "activecampaign",
+  "mailchimp",
+  "klaviyo",
   "crm",
   "youtube",
   "mercado",
@@ -328,7 +358,7 @@ export const PLATFORM_ORDER: PlatformId[] = [
  * As que funcionam de ponta a ponta hoje (login, sincronização e dashboards), na ordem do site.
  * As outras estão em desenvolvimento e entram em todos os planos quando ficarem prontas.
  */
-export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "search_console", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz"] as const satisfies readonly PlatformId[];
+export const AVAILABLE_PLATFORMS = ["meta", "instagram", "facebook", "google", "youtube", "tiktok", "linkedin", "ga4", "search_console", "rdstation", "hubspot", "pipedrive", "kommo", "salesforce", "hotmart", "kiwify", "woocommerce", "shopify", "nuvemshop", "eduzz", "activecampaign", "mailchimp", "klaviyo"] as const satisfies readonly PlatformId[];
 
 /** Nome curto para listas e selos ("Facebook" em vez de "Página do Facebook"). */
 export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[number], string> = {
@@ -352,6 +382,9 @@ export const AVAILABLE_PLATFORM_LABEL: Record<(typeof AVAILABLE_PLATFORMS)[numbe
   shopify: "Shopify",
   nuvemshop: "Nuvemshop",
   eduzz: "Eduzz",
+  activecampaign: "ActiveCampaign",
+  mailchimp: "Mailchimp",
+  klaviyo: "Klaviyo",
 };
 
 /** "Meta Ads, Instagram, Facebook, Google Ads, YouTube, …, Kommo e Salesforce". */

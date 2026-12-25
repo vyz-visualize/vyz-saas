@@ -19,6 +19,9 @@ import { fetchWooCommerceDataset } from "@/server/sync/live/woocommerce";
 import { fetchLinkedInDataset } from "@/server/sync/live/linkedin";
 import { fetchMetaDataset } from "@/server/sync/live/meta";
 import { fetchSearchConsoleDataset } from "@/server/sync/live/search-console";
+import { fetchActiveCampaignDataset } from "@/server/sync/live/activecampaign";
+import { fetchMailchimpDataset } from "@/server/sync/live/mailchimp";
+import { fetchKlaviyoDataset } from "@/server/sync/live/klaviyo";
 import { fetchTikTokDataset } from "@/server/sync/live/tiktok";
 import type { SyncAccount, SyncSource } from "@/server/sync/source";
 
@@ -49,6 +52,9 @@ export const AD_SYNC_HANDLERS: Record<SyncPlatform, AdSyncHandler> = {
 export const ANALYTICS_SYNC_HANDLERS: Record<AnalyticsPlatform, AnalyticsSyncHandler> = {
   ga4: (account, range) => fetchGa4Dataset(account as SyncAccount & { platform: "ga4" }, range),
   search_console: (account, range) => fetchSearchConsoleDataset(account as SyncAccount & { platform: "search_console" }, range),
+  activecampaign: (account, range) => fetchActiveCampaignDataset(account as SyncAccount & { platform: "activecampaign" }, range),
+  mailchimp: (account, range) => fetchMailchimpDataset(account as SyncAccount & { platform: "mailchimp" }, range),
+  klaviyo: (account, range) => fetchKlaviyoDataset(account as SyncAccount & { platform: "klaviyo" }, range),
 };
 
 export const CRM_SYNC_HANDLERS: Record<CrmPlatform, CrmSyncHandler> = {
