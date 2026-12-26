@@ -2,15 +2,15 @@
 
 // Galeria de criativos (Padrão em diante): a imagem grande de cada anúncio, os números,
 // ordenar por e o alerta de cansaço. No Avançado, cada card ganha "Comparar".
-// Na tela do dashboard (fit) a galeria não rola: o que não cabe vira telas (PagedGrid).
+// Todos os criativos aparecem numa grade que segue o scroll da página (sem paginação),
+// com o ordenador por métrica de performance (dropdown + inverter direção).
 
 import { PostLink } from "./PostLink";
 import { BarChart3, Check, Flame, GitCompareArrows, ImageOff } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { TrendSpark } from "@/components/charts/TrendSpark";
 import { MetricHelpNote, useMetricHelp } from "@/components/ui/MetricHelp";
-import { Segmented } from "@/components/ui/Segmented";
 import { btn } from "@/components/ui/styles";
 import { decimal, int, pct } from "@/lib/format";
 import { filterAria, filterTone, useDashFilters } from "../filter-context";
@@ -22,41 +22,34 @@ import { MAX_COMPARE, MIN_COMPARE } from "./limits";
 import { RETENTION_HELP } from "./metrics";
 import { CreativeDetail } from "./CreativeDetail";
 import { resultTitle } from "./objectives";
-import { PagedGrid } from "./PagedGrid";
-
-type CreativeSort = "spend" | "roas" | "ctr";
+import { CreativeSortControl, useCreativeSort } from "./CreativeSortControl";
+import { metricsOfGallery } from "./creative-sort";
 
 type Props = {
   data: Pick<CreativesData, "gallery" | "hideSpend" | "currency" | "breakEvenRoas">;
   /** Link para o comparativo com os escolhidos. Sem isso, a galeria não oferece "Comparar". */
   compareHref?: (ads: readonly string[]) => string;
-  /** Na tela do dashboard: ocupa a altura do pai e vira telas, sem rolar. */
+  /** Mantido por compatibilidade: a galeria sempre flui no scroll da página. */
   fit?: boolean;
 };
 
 /** Tamanhos do cartão na grade: largura mínima, altura confortável (imagem grande) e a mínima (cartão enxuto). */
-const CARD = { minCol: 250, rowHeight: 400, minRow: 236 };
+const CARD = { minCol: 250 };
 
-export function CreativeGallery({ data, compareHref, fit = false }: Props) {
+export function CreativeGallery({ data, compareHref }: Props) {
   const { gallery, hideSpend } = data;
   const dashFilters = useDashFilters();
   const filtered = !!dashFilters && hasFilters(dashFilters.filters);
-  const [chosenSort, setSort] = useState<CreativeSort>(hideSpend ? "ctr" : "spend");
-  // sem receita em nenhuma campanha, não há ROAS para ordenar
-  const anyRevenue = gallery.some((c) => c.hasRevenue);
-  const sort: CreativeSort = chosenSort === "roas" && !anyRevenue ? "spend" : chosenSort;
+  const sort = useCreativeSort(gallery, metricsOfGallery, { hideSpend });
+  const list = sort.sorted;
   const [picked, setPicked] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const list = useMemo(() => {
-    const key = (c: CreativeVM) => (sort === "roas" ? (c.roas ?? -1) : sort === "ctr" ? (c.linkCtr ?? -1) : (c.spend ?? 0));
-    return [...gallery].sort((a, b) => key(b) - key(a));
-  }, [gallery, sort]);
   const tired = gallery.filter((c) => c.fatigue);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p));
   if (!gallery.length) return <EmptyGallery filtered={filtered} />;
   const compareReady = !!compareHref && picked.length >= MIN_COMPARE;
   return (
-    <div className={fit ? "flex h-full min-h-0 flex-col gap-3" : "space-y-3"}>
+    <div className="space-y-3" data-cresce-pagina>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-fg-2">
           <strong className="font-semibold text-fg tnum">{gallery.length}</strong> {gallery.length === 1 ? "anúncio com entrega no período" : "anúncios com entrega no período"}
@@ -70,32 +63,23 @@ export function CreativeGallery({ data, compareHref, fit = false }: Props) {
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {/* na tela que não rola, o "Comparar selecionados" fica aqui em cima (a seleção vale entre as telas) */}
-          {fit && compareReady && (
+          {compareReady && (
             <Link href={compareHref(picked)} className={`${btn.small} h-8 shrink-0 whitespace-nowrap`}>
               <GitCompareArrows size={14} aria-hidden /> Comparar {picked.length} selecionados
             </Link>
           )}
-          <Segmented
-            label="Ordenar criativos"
-            size="sm"
-            value={sort}
-            onChange={setSort}
-            options={[...(hideSpend ? [] : [{ value: "spend" as const, label: "Investimento" }, ...(anyRevenue ? [{ value: "roas" as const, label: "ROAS" }] : [])]), { value: "ctr", label: "CTR" }]}
-          />
+          <CreativeSortControl sort={sort} />
         </div>
       </div>
-      <PagedGrid
-        items={list}
-        keyOf={(c) => c.id}
-        fit={fit}
-        {...CARD}
-        render={(c, o) => (
-          <CreativeCard c={c} data={data} fill={o.fill} rank={o.index + 1} onDetail={() => setOpen(c.id)} compare={compareHref ? { on: picked.includes(c.id), full: picked.length >= MAX_COMPARE, toggle: () => toggle(c.id) } : undefined} />
-        )}
-      />
+      <ul className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${CARD.minCol}px, 100%), 1fr))` }} data-galeria-grade>
+        {list.map((c, i) => (
+          <li key={c.id} className="min-w-0">
+            <CreativeCard c={c} data={data} fill={false} rank={i + 1} onDetail={() => setOpen(c.id)} compare={compareHref ? { on: picked.includes(c.id), full: picked.length >= MAX_COMPARE, toggle: () => toggle(c.id) } : undefined} />
+          </li>
+        ))}
+      </ul>
       <CreativeDetail c={gallery.find((c) => c.id === open) ?? null} data={data} onClose={() => setOpen(null)} />
-      {!fit && compareReady && (
+      {compareReady && (
         <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-card border border-line bg-card px-3 py-2 md:bottom-4 print:hidden">
           <p className="min-w-0 truncate text-[13px] text-fg-2 tnum">{picked.length} anúncios marcados</p>
           <Link href={compareHref(picked)} className={`${btn.small} shrink-0 whitespace-nowrap`}>

@@ -2,11 +2,13 @@
 
 // "Anúncios do período": a galeria de criativos dos dashboards de modelo (com as contas ligadas,
 // é ela que aparece na aba Galeria de Criativos). Cada cartão traz a imagem grande do anúncio
-// (vídeo: a capa, com o play), o nome, o post e os números. Na tela encaixada o bloco não rola:
-// os cartões que não cabem viram telas (PagedGrid). Clicar num cartão filtra o dashboard por ele.
+// (vídeo: a capa, com o play), o nome, o post e os números. Todos os anúncios aparecem numa grade
+// que segue o scroll da página (sem paginação), com o ordenador por métrica de performance.
+// Clicar num cartão filtra o dashboard por ele.
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { PagedGrid } from "@/features/analytics/creatives/PagedGrid";
+import { useCallback } from "react";
+import { CreativeSortControl, useCreativeSort } from "@/features/analytics/creatives/CreativeSortControl";
+import { metricsOfDataset } from "@/features/analytics/creatives/creative-sort";
 import { PostLink } from "@/features/analytics/creatives/PostLink";
 import { filterAria, filterTone, useDashFilters } from "@/features/analytics/filter-context";
 import { metric } from "@/features/metrics/definitions";
@@ -17,46 +19,30 @@ import type { WidgetContext } from "./Widgets";
 
 const TONES = ["#8A9A5B", "#6E9BC6", "#D9A441", "#C8B9A0", "#A3A69C"];
 /** Largura mínima do cartão, altura confortável (imagem grande) e a mínima. */
-const CARD = { minCol: 230, rowHeight: 380, minRow: 220 };
-
-/** O bloco está numa grade encaixada na tela ([data-fit-on])? Aí ele tem altura certa e os cartões viram telas. */
-function useFitted() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [on, setOn] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const check = () => setOn(!!el.closest("[data-fit-on]"));
-    check();
-    // o encaixe liga e desliga com a janela e com o Personalizar: o bloco muda de tamanho junto
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    const anchor = el.closest("[data-edit-anchor]");
-    const mo = anchor ? new MutationObserver(check) : null;
-    if (anchor) mo!.observe(anchor, { attributes: true, attributeFilter: ["data-fit-on"] });
-    return () => {
-      ro.disconnect();
-      mo?.disconnect();
-    };
-  }, []);
-  return { ref, on };
-}
+const CARD = { minCol: 230 };
 
 export function CreativesWidget({ ctx }: { ctx: WidgetContext }) {
   const { ds, profile } = ctx;
-  const { ref, on } = useFitted();
   const resultLabel = metric("conversions", profile).label;
   const costLabel = profile === "video" ? "CPV" : metric("cpa", profile).label;
+  const read = useCallback((c: Creative) => metricsOfDataset(c, resultLabel), [resultLabel]);
+  const sort = useCreativeSort(ds.creatives, read, { hideSpend: !!ctx.hideSpend });
   if (!ds.creatives.length) return <p className="rounded-control border border-dashed border-line px-3 py-8 text-center text-[12.5px] text-fg-2">Nenhum anúncio veiculou no período.</p>;
   return (
-    <div ref={ref} className={on ? "flex min-h-0 flex-1 flex-col" : ""} data-galeria-criativos>
-      <PagedGrid
-        items={ds.creatives}
-        keyOf={(c) => c.id}
-        fit={on}
-        {...CARD}
-        render={(c, o) => <AdCard c={c} fill={o.fill} hideSpend={!!ctx.hideSpend} resultLabel={resultLabel} costLabel={costLabel} />}
-      />
+    <div className="flex flex-col gap-3" data-galeria-criativos data-cresce-pagina>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12.5px] text-fg-2 tnum">
+          {ds.creatives.length} {ds.creatives.length === 1 ? "anúncio" : "anúncios"}
+        </p>
+        <CreativeSortControl sort={sort} />
+      </div>
+      <ul className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${CARD.minCol}px, 100%), 1fr))` }}>
+        {sort.sorted.map((c) => (
+          <li key={c.id} className="min-w-0">
+            <AdCard c={c} fill={false} hideSpend={!!ctx.hideSpend} resultLabel={resultLabel} costLabel={costLabel} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
