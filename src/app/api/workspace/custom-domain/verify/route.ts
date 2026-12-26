@@ -6,8 +6,6 @@ import { logActivity } from "@/server/history/log";
 import { createServerSupabase } from "@/server/supabase/server";
 import { AppError } from "@/server/supabase/errors";
 
-export const runtime = "nodejs";
-
 export async function POST() {
   try {
     const s = await authorize("admin");
