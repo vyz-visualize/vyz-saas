@@ -25,7 +25,7 @@ export async function getHomeData(): Promise<HomeData> {
   const session = await currentWorkspaceSession();
   const ws = session.workspace.id;
   const supabase = await createServerSupabase();
-  const [dashboards, pages, links, connect, sources, guides] = await Promise.all([
+  const [dashboards, pages, links, connect, sources, guides, waSub] = await Promise.all([
     supabase.from("dashboards").select("id, name, client_name, template_id, updated_at").eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(5),
     supabase.from("landing_pages").select("id, name, template_id, status, updated_at").eq("workspace_id", ws).neq("status", "archived").order("updated_at", { ascending: false }).limit(5),
     supabase.from("share_links").select("id", { count: "exact", head: true }).eq("workspace_id", ws).is("revoked_at", null),
@@ -36,6 +36,7 @@ export async function getHomeData(): Promise<HomeData> {
       .select("dashboard_id, account:ad_accounts!dashboard_sources_workspace_id_ad_account_id_fkey(is_enabled)")
       .eq("workspace_id", ws),
     getMyGuides(session.user.id),
+    supabase.from("whatsapp_subscriptions").select("verified_at, opted_out_at, paused").eq("workspace_id", ws).eq("user_id", session.user.id).maybeSingle(),
   ]);
   for (const r of [dashboards, pages, links, sources]) if (r.error) console.error("[vyz] início", r.error);
   const real = [...new Set((sources.data ?? []).filter((s) => (s.account as { is_enabled: boolean } | null)?.is_enabled).map((s) => s.dashboard_id))];
@@ -90,6 +91,7 @@ export async function getHomeData(): Promise<HomeData> {
     activeShareLinks: links.count ?? 0,
     realDashboards: real.length,
     firstRealDashboardHref: firstReal ? `/painel/dashboards/${firstReal}` : null,
+    whatsappActive: Boolean(waSub.data?.verified_at && !waSub.data?.opted_out_at && !waSub.data?.paused),
     guides,
     tools: { reset: isTestAccount(session.user.email), replay: canReplayOnboarding(session.user.email) && hasRole(session.role, "admin") },
   };

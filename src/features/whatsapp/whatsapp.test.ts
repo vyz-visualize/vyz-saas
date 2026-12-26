@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Insight } from "@/features/insights/insights";
 import { dailyParams, weeklyParams, welcomeParams } from "./reports";
-import { ALERT_MAX_PER_DAY, alertKey, parseReplyCommand, pickAlerts, planAllowsWhatsapp } from "./rules";
+import { ALERT_MAX_PER_DAY, alertKey, allowedWhatsappReportKinds, filterReportsForTier, parseReplyCommand, pickAlerts, planAllowsWhatsapp, planAllowsWhatsappKind, whatsappWizardStep } from "./rules";
 import { cleanParam, renderTemplate, TEMPLATES, type TemplateId } from "./templates";
 
 const ins = (id: string, weight: number, tone: Insight["tone"] = "bad", dashboardId = "d1"): Insight => ({ id, dashboardId, dashboardName: "Meta", tone, title: `T ${id}`, body: `B ${id}`, weight });
@@ -64,9 +64,38 @@ describe("plano", () => {
   it("só Avançado e Personalizado com assinatura ativa", () => {
     expect(planAllowsWhatsapp({ pages_plan_id: "avancado", has_access: true })).toBe(true);
     expect(planAllowsWhatsapp({ pages_plan_id: "personalizado", has_access: true })).toBe(true);
-    expect(planAllowsWhatsapp({ pages_plan_id: "pro", has_access: true })).toBe(false);
+    expect(planAllowsWhatsapp({ pages_plan_id: "pro", has_access: true })).toBe(true);
     expect(planAllowsWhatsapp({ pages_plan_id: "base", has_access: true })).toBe(false);
+    expect(planAllowsWhatsapp({ pages_plan_id: "pro", has_access: false })).toBe(false);
     expect(planAllowsWhatsapp({ pages_plan_id: "avancado", has_access: false })).toBe(false);
     expect(planAllowsWhatsapp(null)).toBe(false);
+  });
+});
+
+describe("Padrão vs Avançado e wizard em 2 passos", () => {
+  it("Padrão libera semanal e boas-vindas; diário e alertas ficam no Avançado/Personalizado", () => {
+    expect(allowedWhatsappReportKinds("base")).toEqual([]);
+    expect(allowedWhatsappReportKinds("pro")).toEqual(["boas-vindas", "semanal"]);
+    expect(allowedWhatsappReportKinds("avancado")).toEqual(["boas-vindas", "diario", "semanal", "alertas"]);
+    expect(allowedWhatsappReportKinds("personalizado")).toEqual(["boas-vindas", "diario", "semanal", "alertas"]);
+
+    expect(planAllowsWhatsappKind({ pages_plan_id: "pro", has_access: true }, "semanal")).toBe(true);
+    expect(planAllowsWhatsappKind({ pages_plan_id: "pro", has_access: true }, "diario")).toBe(false);
+    expect(planAllowsWhatsappKind({ pages_plan_id: "pro", has_access: true }, "alertas")).toBe(false);
+    expect(planAllowsWhatsappKind({ pages_plan_id: "avancado", has_access: true }, "diario")).toBe(true);
+    expect(planAllowsWhatsappKind({ pages_plan_id: "avancado", has_access: true }, "alertas")).toBe(true);
+  });
+
+  it("filtra preferências enviadas fora do plano", () => {
+    expect(filterReportsForTier(["boas-vindas", "semanal", "diario", "alertas"], "pro")).toEqual(["boas-vindas", "semanal"]);
+    expect(filterReportsForTier(["semanal", "diario"], "avancado")).toEqual(["semanal", "diario"]);
+  });
+
+  it("calcula o passo do wizard (1 = número/código, 2 = frequência e áudio)", () => {
+    expect(whatsappWizardStep(null)).toBe(1);
+    expect(whatsappWizardStep({ verified: false })).toBe(1);
+    expect(whatsappWizardStep({ verified_at: null })).toBe(1);
+    expect(whatsappWizardStep({ verified: true })).toBe(2);
+    expect(whatsappWizardStep({ verified_at: "2026-12-26T12:00:00Z" })).toBe(2);
   });
 });

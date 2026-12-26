@@ -108,7 +108,8 @@ function todo(full: boolean, canEdit: boolean, tasks: TaskDTO[]): TodoState {
 }
 
 const WHATSAPP: WhatsappPageData = {
-  subscription: { phone: "+5571999575898", verified: true, reports: ["diario", "alertas"], paused: false, optedOut: false, optedInAt: ago(60 * 24 * 12) },
+  subscription: { phone: "+5571999575898", verified: true, reports: ["diario", "alertas"], paused: false, audioSummary: false, optedOut: false, optedInAt: ago(60 * 24 * 12) },
+  allowedReports: ["boas-vindas", "diario", "semanal", "alertas"],
   messages: [
     { id: "m1", direction: "out", kind: "alertas", status: "read", body: "Alerta da VYZ em Agência Exemplo, dashboard Loja Aurora · Vendas: Campanha Remarketing gastou sem converter. R$ 610 investidos nos últimos 7 dias e nenhuma conversão. Para não receber mais, responda PARAR.", error: null, createdAt: ago(55) },
     { id: "m2", direction: "out", kind: "diario", status: "delivered", body: "Bom dia, Pedro! Resumo de Agência Exemplo: CPA: queda de 18%. Foi de R$ 42 para R$ 34 nos últimos 7 dias, contra o período anterior. Detalhes no painel da VYZ. Para não receber mais, responda PARAR.", error: null, createdAt: ago(60 * 6) },
@@ -124,6 +125,6 @@ export const SCREENS_TAREFAS: Record<string, Screen> = {
   "a-fazer-vazio": { path: "/painel/a-fazer", node: (tier, role) => <TodoPage state={todo(tier === "avancado", role !== "viewer", [])} /> },
   // sem item no menu: a página abre por Configurações
   whatsapp: { path: "/painel/whatsapp", node: () => <WhatsappPage data={WHATSAPP} /> },
-  "whatsapp-novo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: null, messages: [], simulated: true }} /> },
-  "whatsapp-codigo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: { phone: "+5571999575898", verified: false, reports: [], paused: false, optedOut: false, optedInAt: null }, messages: [], simulated: false }} /> },
+  "whatsapp-novo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: null, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: true }} /> },
+  "whatsapp-codigo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: { phone: "+5571999575898", verified: false, reports: [], paused: false, audioSummary: false, optedOut: false, optedInAt: null }, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: false }} /> },
 };

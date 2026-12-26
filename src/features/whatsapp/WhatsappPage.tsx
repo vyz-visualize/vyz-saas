@@ -4,7 +4,7 @@
 // escolha do cliente, pausa, teste e as últimas mensagens com o status.
 // Plano sem whatsappReports: vitrine travada (Paywall) com o caminho do upgrade.
 
-import { ArrowLeft, CheckCircle2, Hand } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Hand, Lock, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { Paywall } from "@/components/ui/Paywall";
@@ -17,6 +17,7 @@ import { availableIn } from "@/features/pricing/entitlements";
 import { useWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
 import { confirmWhatsappCode, removeWhatsapp, sendWhatsappTest, startWhatsappVerification, updateWhatsappPreferences } from "@/server/whatsapp/actions";
 import type { WhatsappPageData } from "@/server/whatsapp/queries";
+import { whatsappWizardStep } from "./rules";
 import { REPORT_KINDS } from "./templates";
 
 const STATUS_LABEL: Record<string, string> = { sent: "enviada", delivered: "entregue", read: "lida", failed: "falhou", simulado: "simulado", received: "recebida" };
@@ -164,11 +165,13 @@ function NumberForm({ data, notify }: { data: WhatsappPageData; notify: (m: stri
 
 function Preferences({ data, notify }: { data: WhatsappPageData; notify: (m: string) => void }) {
   const sub = data.subscription!;
+  const allowedSet = new Set(data.allowedReports);
   const [reports, setReports] = useState<string[]>(sub.reports);
   const [paused, setPaused] = useState(sub.paused);
+  const [audioSummary, setAudioSummary] = useState(sub.audioSummary);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const save = (patch: { reports?: string[]; paused?: boolean }) =>
+  const save = (patch: { reports?: string[]; paused?: boolean; audioSummary?: boolean }) =>
     start(async () => {
       const r = await updateWhatsappPreferences(patch);
       if (!r.ok) return setError(r.error.message);
@@ -178,23 +181,59 @@ function Preferences({ data, notify }: { data: WhatsappPageData; notify: (m: str
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        {REPORT_KINDS.map((k) => (
-          <div key={k.id} className="rounded-[calc(var(--r-card)-4px)] border border-line px-4 py-3 transition-colors hover:bg-surface-2/50">
-          <Checkbox
-            key={k.id}
-            label={k.label}
-            hint={k.hint}
-            checked={reports.includes(k.id)}
-            disabled={pending}
-            onChange={(on) => {
-              const next = on ? [...reports, k.id] : reports.filter((r) => r !== k.id);
-              setReports(next);
-              save({ reports: next });
-            }}
-          />
-          </div>
-        ))}
+        {REPORT_KINDS.map((k) => {
+          const permitted = allowedSet.has(k.id);
+          return (
+            <div
+              key={k.id}
+              className={`rounded-[calc(var(--r-card)-4px)] border border-line px-4 py-3 transition-colors ${permitted ? "hover:bg-surface-2/50" : "bg-surface-2/40 opacity-80"}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <Checkbox
+                    label={k.label}
+                    hint={k.hint}
+                    checked={permitted && reports.includes(k.id)}
+                    disabled={pending || !permitted}
+                    onChange={(on) => {
+                      const next = on ? [...reports, k.id] : reports.filter((r) => r !== k.id);
+                      setReports(next);
+                      save({ reports: next });
+                    }}
+                  />
+                </div>
+                {!permitted && (
+                  <Link
+                    href="/painel/plano"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-card px-2.5 py-1 text-[11.5px] font-medium text-fg-2 hover:border-fg-2/50 hover:text-fg"
+                  >
+                    <Lock size={11} aria-hidden /> Avançado
+                  </Link>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
+
+      <div className="rounded-[calc(var(--r-card)-4px)] border border-line bg-surface-2/40 px-4 py-3.5">
+        <div className="flex items-start gap-2.5">
+          <Volume2 size={16} aria-hidden className="mt-1 shrink-0 text-accent" />
+          <div className="min-w-0 flex-1">
+            <Switch
+              label="Resumo em áudio do VYZ"
+              hint="Receba também o resumo narrado em áudio pelo VYZ no WhatsApp assim que o canal oficial for ativado."
+              checked={audioSummary}
+              disabled={pending}
+              onChange={(v) => {
+                setAudioSummary(v);
+                save({ audioSummary: v });
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
       <Switch
         label="Pausar todos os relatórios"
         hint="Nada é enviado enquanto estiver pausado."
@@ -250,24 +289,59 @@ function Messages({ data, timeZone }: { data: WhatsappPageData; timeZone: string
   );
 }
 
-const PITCH = "Receba o resumo do dia, o fechamento da semana e alertas de queda ou gasto fora do normal direto no seu WhatsApp, enviados pelo número oficial da VYZ.";
+const PITCH = "Receba o resumo semanal a partir do plano Padrão — e resumo diário e alertas em tempo real no Avançado — direto no seu WhatsApp pelo número oficial da VYZ.";
+
+function WizardProgress({ step, verified }: { step: 1 | 2; verified: boolean }) {
+  return (
+    <ol className="grid gap-2 sm:grid-cols-2" aria-label="Etapas para ativar o WhatsApp">
+      <li className={`flex items-center gap-3 rounded-control border px-3.5 py-2.5 text-[13px] ${verified ? "border-accent/40 bg-accent-soft/40 text-fg" : step === 1 ? "border-accent bg-card text-fg" : "border-line bg-card text-fg-2"}`}>
+        <span className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${verified ? "bg-accent text-on-accent" : "border border-accent text-accent"}`}>
+          {verified ? <CheckCircle2 size={14} aria-hidden /> : "1"}
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold">Passo 1 · Conectar número</span>
+          <span className="block text-[12px] text-fg-2">{verified ? "Número verificado com LGPD" : "Informe seu WhatsApp e confirme o código"}</span>
+        </span>
+      </li>
+      <li className={`flex items-center gap-3 rounded-control border px-3.5 py-2.5 text-[13px] ${step === 2 ? "border-accent bg-card text-fg" : "border-line bg-surface-2/40 text-fg-2"}`}>
+        <span className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${step === 2 ? "border border-accent text-accent" : "border border-line text-fg-2"}`}>
+          2
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold">Passo 2 · Frequência e áudio</span>
+          <span className="block text-[12px] text-fg-2">{step === 2 ? "Escolha os relatórios e o áudio do VYZ" : "Liberado após confirmar o código"}</span>
+        </span>
+      </li>
+    </ol>
+  );
+}
 
 export function WhatsappPage({ data }: { data: WhatsappPageData }) {
   const { access, workspace } = useWorkspaceSession();
   const toast = useToast();
   const allowed = access.hasAccess && !!access.entitlements?.whatsappReports;
   const verified = !!data.subscription?.verified;
+  const wizardStep = whatsappWizardStep(data.subscription);
 
   const body = (
     <div className="space-y-4">
       {data.simulated && allowed && (
-        <p className="rounded-control border border-dashed border-line px-3.5 py-2.5 text-[13px] text-fg-2">Modo simulado: o WhatsApp da VYZ ainda não está configurado neste ambiente. As mensagens ficam registradas como &quot;simulado&quot; e nada é enviado.</p>
+        <p className="rounded-control border border-dashed border-line bg-surface-2/50 px-3.5 py-2.5 text-[13px] text-fg-2">
+          <strong>Modo simulado ativo:</strong> o número oficial da Meta WhatsApp Cloud API ainda não foi vinculado neste ambiente. Você já pode configurar seu número e preferências — os disparos ficarão prontos assim que o canal oficial entrar no ar.
+        </p>
       )}
-      <Section id="h-wa-numero" step={1} done={verified} title="Número" text="Enviamos um código pelo WhatsApp para confirmar que o número é seu.">
+      <WizardProgress step={wizardStep} verified={verified} />
+      <Section id="h-wa-numero" step={1} done={verified} title="Conectar seu WhatsApp" text="Informe o número, confirme o consentimento LGPD e valide o código de 6 dígitos.">
         <NumberForm data={data} notify={toast.show} />
       </Section>
-      <Section id="h-wa-relatorios" step={2} title="O que receber" text={verified ? "Escolha os relatórios. Vale só para você nesta organização." : "Verifique o número para escolher os relatórios."}>
-        {verified ? <Preferences data={data} notify={toast.show} /> : <p className="text-[14px] text-fg-2">{REPORT_KINDS.map((k) => k.label).join(", ")}.</p>}
+      <Section
+        id="h-wa-relatorios"
+        step={2}
+        done={verified && (data.subscription?.reports.length ?? 0) > 0}
+        title="Frequência e áudio do VYZ"
+        text={verified ? "Escolha quais relatórios receber e se deseja o resumo narrado em áudio pelo VYZ." : "Conclua o Passo 1 para liberar a escolha de frequência e o resumo em áudio."}
+      >
+        {verified ? <Preferences data={data} notify={toast.show} /> : <p className="text-[14px] text-fg-2">Resumo semanal a partir do Padrão; resumo diário e alertas em tempo real no Avançado.</p>}
         <StopNote />
       </Section>
       {verified && (
@@ -283,11 +357,11 @@ export function WhatsappPage({ data }: { data: WhatsappPageData }) {
       <Link href="/painel/configuracoes#workspace" className={`${btn.quiet} -ml-3 -mb-2`}>
         <ArrowLeft size={15} aria-hidden /> Configurações
       </Link>
-      <PageHeader title="Relatórios no WhatsApp" text={allowed ? PITCH : `${availableIn("avancado")}. ${PITCH}`} />
+      <PageHeader title="Relatórios no WhatsApp" text={allowed ? PITCH : `${availableIn("pro")}. ${PITCH}`} />
       {allowed ? (
         body
       ) : (
-        <Paywall current={access.hasAccess ? access.tier : null} required="avancado" feature="Relatórios no WhatsApp" text={PITCH}>
+        <Paywall current={access.hasAccess ? access.tier : null} required="pro" feature="Relatórios no WhatsApp" text={PITCH}>
           {body}
         </Paywall>
       )}

@@ -672,6 +672,14 @@ export function aggregateDashboard(rows: WarehouseRows, opts: AggregateOptions):
   const base = { daily: points, totals, previousTotals, campaigns: campaignTable(rows, breakEven), breakEvenRoas: breakEven, hasData: cur.length > 0 };
 
   if (rows.platform === "meta") {
+    const periodCur = rows.periodSummary?.current ?? null;
+    const periodPrev = rows.periodSummary?.previous ?? null;
+    const periodReachCur = periodCur?.reach ?? null;
+    const periodReachPrev = periodPrev?.reach ?? null;
+    const periodFreqCur = periodCur?.frequency ?? (periodCur?.impressions != null && periodReachCur != null && periodReachCur > 0 ? periodCur.impressions / periodReachCur : null);
+    const periodFreqPrev = periodPrev?.frequency ?? (periodPrev?.impressions != null && periodReachPrev != null && periodReachPrev > 0 ? periodPrev.impressions / periodReachPrev : null);
+    const hasPeriodFreq = periodFreqCur != null;
+    const hasPeriodReach = periodReachCur != null;
     const kpis = buildKpis(
       [
         { id: "spend", label: "Investimento", format: "money", better: "neutral", spendBased: true, pick: (r) => t(r).spend },
@@ -684,11 +692,13 @@ export function aggregateDashboard(rows: WarehouseRows, opts: AggregateOptions):
         { id: "cpm", label: "CPM", format: "money", better: "down", spendBased: true, help: "Investimento por mil impressões.", pick: (r) => t(r).cpm },
         {
           id: "frequency",
-          label: "Frequência média por dia",
+          label: hasPeriodFreq ? "Frequência" : "Frequência média por dia",
           format: "decimal",
           better: "neutral",
-          help: "Impressões ÷ alcance, dia a dia. O alcance não soma pessoas únicas entre dias, então não é a frequência do período inteiro.",
-          pick: (r) => t(r).frequency,
+          help: hasPeriodFreq
+            ? "Frequência real do período retornada pela Meta (impressões ÷ alcance único do período)."
+            : "Impressões ÷ alcance, dia a dia. O alcance não soma pessoas únicas entre dias, então não é a frequência do período inteiro.",
+          pick: (r) => (hasPeriodFreq ? (r === cur ? periodFreqCur : r === prev ? periodFreqPrev : t(r).frequency) : t(r).frequency),
         },
       ],
       cur,
@@ -699,7 +709,16 @@ export function aggregateDashboard(rows: WarehouseRows, opts: AggregateOptions):
     const extraKpis = buildKpis(
       [
         { id: "impressions", label: "Impressões", format: "int", better: "neutral", pick: (r) => t(r).impressions },
-        { id: "reach", label: "Alcance médio por dia", format: "int", better: "neutral", help: "Média do alcance diário. Não é o total de pessoas únicas do período.", pick: reachPerDay },
+        {
+          id: "reach",
+          label: hasPeriodReach ? "Alcance" : "Alcance médio por dia",
+          format: "int",
+          better: "neutral",
+          help: hasPeriodReach
+            ? "Pessoas únicas alcançadas no período (deduplicado pela Meta)."
+            : "Média do alcance diário. Não é o total de pessoas únicas do período.",
+          pick: (r) => (hasPeriodReach ? (r === cur ? periodReachCur : r === prev ? periodReachPrev : reachPerDay(r)) : reachPerDay(r)),
+        },
         { id: "clicks", label: "Cliques", format: "int", better: "up", pick: (r) => t(r).clicks },
         { id: "linkClicks", label: "Cliques no link", format: "int", better: "up", pick: (r) => t(r).linkClicks },
         { id: "ctr", label: "CTR", format: "pct", better: "up", help: "Todos os cliques ÷ impressões do período.", pick: (r) => t(r).ctr },

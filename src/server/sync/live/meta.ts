@@ -5,6 +5,7 @@ import "server-only";
 // conta vem do nível account: pessoas únicas não somam entre campanhas.
 // Docs: developers.facebook.com/docs/marketing-api/insights
 
+import { parseMetaPeriodInsights, type MetaPeriodInsight } from "@/features/sync/meta-period";
 import type { AccountDataset } from "@/features/sync/dataset";
 import { addDays, dayNumber, type SyncRange } from "@/features/sync/dates";
 import { metaAuthParams } from "@/server/integrations/meta-auth";
@@ -170,7 +171,12 @@ export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, o
   // quebras da conta (Público e abas da Meta), em paralelo com o resto
   const breakdownsP = opts.breakdowns === false ? Promise.resolve({ rows: [], dimensions: [] as MetaBreakdownDimension[] }) : fetchMetaBreakdowns(account, range, token);
 
-  const [campaigns, ads, campaignRows, adRows, accountRows] = await Promise.all([
+  const periodInsightsP = optional(
+    all<MetaPeriodInsight>(`${act}/insights`, { level: "account", fields: "reach,frequency,impressions", time_range: timeRange }, token, "Meta: insights período"),
+    "alcance do período",
+  );
+
+  const [campaigns, ads, campaignRows, adRows, accountRows, periodRows] = await Promise.all([
     all<MetaCampaign>(`${act}/campaigns`, { fields: "id,name,status,effective_status,objective,daily_budget,start_time" }, token, "Meta: campanhas"),
     // o criativo expandido pesa: começa com páginas de 100 anúncios
     optional(
@@ -186,6 +192,7 @@ export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, o
     insights("campaign", `campaign_id,${INSIGHT_FIELDS}`),
     adInsights((r) => insights("ad", `ad_id,${INSIGHT_FIELDS},${AD_EXTRA_FIELDS}`, r), opts.adRange ?? range),
     insights("account", "date_start,reach"),
+    periodInsightsP,
   ]);
 
   const campaignDaily = campaignRows.map(mapMetaCampaignDay).filter((d) => d !== null);
@@ -201,6 +208,7 @@ export async function fetchMetaDataset(account: SyncAccount, range: SyncRange, o
     ads: ads.map(mapMetaAd).filter((a) => a !== null),
     products: [],
     accountDaily: sumAccountDays(campaignDaily, reachByDate),
+    accountPeriod: parseMetaPeriodInsights(periodRows, range),
     campaignDaily,
     adDaily: adRows.map(mapMetaAdDay).filter((d) => d !== null),
     breakdownDaily: breakdowns.rows,

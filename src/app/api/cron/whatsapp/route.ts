@@ -6,7 +6,8 @@
 
 import { CRON_HEADERS, rejectCron } from "@/server/sync/cron";
 import { createAdminSupabase } from "@/server/supabase/admin";
-import { ReportContext, sendAlerts, sendReport, wants, workspaceAllowsWhatsapp } from "@/server/whatsapp/service";
+import type { ReportKind } from "@/features/whatsapp/templates";
+import { ReportContext, sendAlerts, sendReport, wants, workspaceWhatsappKinds } from "@/server/whatsapp/service";
 
 export const maxDuration = 300;
 
@@ -21,23 +22,24 @@ async function handle(request: Request) {
   if (error) return Response.json({ ok: false, error: "unknown" }, { status: 500, headers: CRON_HEADERS });
 
   const ctx = new ReportContext(db);
-  const allowed = new Map<string, boolean>();
+  const allowedKinds = new Map<string, ReportKind[]>();
   let reports = 0;
   let alerts = 0;
   let skippedPlan = 0;
   for (const sub of subs ?? []) {
     if (Date.now() - started > (maxDuration - 40) * 1000) break;
-    if (!allowed.has(sub.workspace_id)) allowed.set(sub.workspace_id, await workspaceAllowsWhatsapp(db, sub.workspace_id));
-    if (!allowed.get(sub.workspace_id)) {
+    if (!allowedKinds.has(sub.workspace_id)) allowedKinds.set(sub.workspace_id, await workspaceWhatsappKinds(db, sub.workspace_id));
+    const kinds = allowedKinds.get(sub.workspace_id) ?? [];
+    if (kinds.length === 0) {
       skippedPlan++;
       continue;
     }
     try {
       if (mode === "weekly") {
-        if (wants(sub, "semanal") && (await sendReport(ctx, sub, "semanal"))) reports++;
+        if (kinds.includes("semanal") && wants(sub, "semanal") && (await sendReport(ctx, sub, "semanal"))) reports++;
       } else {
-        if (wants(sub, "diario") && (await sendReport(ctx, sub, "diario"))) reports++;
-        if (wants(sub, "alertas")) alerts += await sendAlerts(ctx, sub);
+        if (kinds.includes("diario") && wants(sub, "diario") && (await sendReport(ctx, sub, "diario"))) reports++;
+        if (kinds.includes("alertas") && wants(sub, "alertas")) alerts += await sendAlerts(ctx, sub);
       }
     } catch (err) {
       console.error("[vyz] whatsapp cron", sub.id, err);

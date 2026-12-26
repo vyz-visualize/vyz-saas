@@ -578,28 +578,58 @@ export function DashboardNative() {
               </View>
             </Pressable>
             )}
-            <Insights
-              list={campaign ? [] : insights}
-              onCampaign={toggleCampaign}
-              onMetric={(m) => {
-                setMetric(m);
-                scroll.current?.scrollTo({ y: 0, animated: true });
-              }}
-            />
-            <Campaigns data={data} selected={campaign} onSelect={toggleCampaign} />
-            <Funnel data={data} />
-            <Site data={data} />
-            <Creatives data={data} />
-            <Audience data={data} />
-            <Slices title="Posicionamentos" caption="Feed, Stories, Reels…" items={data.view.placements} currency={data.currency} />
-            <Channels data={data} />
-            <ImpressionShare data={data} />
-            <Terms title="Termos que vendem" caption="O que as pessoas pesquisaram antes de comprar" terms={data.view.searchTerms?.filter((x) => x.conversions > 0)} currency={data.currency} />
-            <Terms title="Termos sem venda" caption={data.view.wastedSpend ? `${money(data.view.wastedSpend, data.currency)} gastos sem conversão · candidatos a negativar` : "Gastaram sem converter"} terms={data.view.wastedTerms} currency={data.currency} bad />
-            <Products data={data} />
-            <Hours data={data} />
-            <Slices title="Regiões" caption="Onde estão os compradores" items={data.view.regions} currency={data.currency} />
-            <Slices title="Dispositivos" caption="Celular, computador, tablet" items={data.view.devices} currency={data.currency} />
+            {(data.sectionOrder?.length
+              ? data.sectionOrder
+              : ["insights", "campaigns", "funnel", "site", "creatives", "audience", "placements", "channels", "impressionShare", "searchTerms", "products", "hours", "regions", "devices"]
+            ).map((sec) => {
+              switch (sec) {
+                case "insights":
+                  return (
+                    <Insights
+                      key="insights"
+                      list={campaign ? [] : insights}
+                      onCampaign={toggleCampaign}
+                      onMetric={(m) => {
+                        setMetric(m);
+                        scroll.current?.scrollTo({ y: 0, animated: true });
+                      }}
+                    />
+                  );
+                case "campaigns":
+                  return <Campaigns key="campaigns" data={data} selected={campaign} onSelect={toggleCampaign} />;
+                case "funnel":
+                  return <Funnel key="funnel" data={data} />;
+                case "site":
+                  return <Site key="site" data={data} />;
+                case "creatives":
+                  return <Creatives key="creatives" data={data} />;
+                case "audience":
+                  return <Audience key="audience" data={data} />;
+                case "placements":
+                  return <Slices key="placements" title="Posicionamentos" caption="Feed, Stories, Reels…" items={data.view.placements} currency={data.currency} />;
+                case "channels":
+                  return <Channels key="channels" data={data} />;
+                case "impressionShare":
+                  return <ImpressionShare key="impressionShare" data={data} />;
+                case "searchTerms":
+                  return (
+                    <View key="searchTerms" style={{ gap: 12 }}>
+                      <Terms title="Termos que vendem" caption="O que as pessoas pesquisaram antes de comprar" terms={data.view.searchTerms?.filter((x) => x.conversions > 0)} currency={data.currency} />
+                      <Terms title="Termos sem venda" caption={data.view.wastedSpend ? `${money(data.view.wastedSpend, data.currency)} gastos sem conversão · candidatos a negativar` : "Gastaram sem converter"} terms={data.view.wastedTerms} currency={data.currency} bad />
+                    </View>
+                  );
+                case "products":
+                  return <Products key="products" data={data} />;
+                case "hours":
+                  return <Hours key="hours" data={data} />;
+                case "regions":
+                  return <Slices key="regions" title="Regiões" caption="Onde estão os compradores" items={data.view.regions} currency={data.currency} />;
+                case "devices":
+                  return <Slices key="devices" title="Dispositivos" caption="Celular, computador, tablet" items={data.view.devices} currency={data.currency} />;
+                default:
+                  return null;
+              }
+            })}
           </View>
         )}
         {data && !brand?.hideVyz ? <Text style={{ color: t.fg3, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 6 }}>{DASHBOARD_CREDIT}</Text> : null}

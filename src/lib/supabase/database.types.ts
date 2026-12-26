@@ -4282,6 +4282,7 @@ export type Database = {
           opted_out_at: string | null
           reports: string[]
           paused: boolean
+          audio_summary: boolean
           welcome_sent_at: string | null
           created_at: string
           updated_at: string
@@ -4297,6 +4298,7 @@ export type Database = {
           opted_out_at?: string | null
           reports?: string[]
           paused?: boolean
+          audio_summary?: boolean
           welcome_sent_at?: string | null
           created_at?: string
           updated_at?: string
@@ -4312,6 +4314,7 @@ export type Database = {
           opted_out_at?: string | null
           reports?: string[]
           paused?: boolean
+          audio_summary?: boolean
           welcome_sent_at?: string | null
           created_at?: string
           updated_at?: string
@@ -4322,6 +4325,88 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_custom_domains: {
+        Row: {
+          workspace_id: string
+          hostname: string
+          verification_token: string
+          status: string
+          verified_at: string | null
+          last_checked_at: string | null
+          last_error: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          hostname: string
+          verification_token: string
+          status?: string
+          verified_at?: string | null
+          last_checked_at?: string | null
+          last_error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          hostname?: string
+          verification_token?: string
+          status?: string
+          verified_at?: string | null
+          last_checked_at?: string | null
+          last_error?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_custom_domains_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      insights_account_period: {
+        Row: {
+          ad_account_id: string
+          date_from: string
+          date_to: string
+          reach: number | null
+          frequency: number | null
+          impressions: number | null
+          synced_at: string
+        }
+        Insert: {
+          ad_account_id: string
+          date_from: string
+          date_to: string
+          reach?: number | null
+          frequency?: number | null
+          impressions?: number | null
+          synced_at?: string
+        }
+        Update: {
+          ad_account_id?: string
+          date_from?: string
+          date_to?: string
+          reach?: number | null
+          frequency?: number | null
+          impressions?: number | null
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "insights_account_period_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -4775,6 +4860,12 @@ export type Database = {
           p_user_id: string
         }
         Returns: Json
+      }
+      resolve_custom_domain: {
+        Args: {
+          p_hostname: string
+        }
+        Returns: string | null
       }
       public_link_exists: {
         Args: {

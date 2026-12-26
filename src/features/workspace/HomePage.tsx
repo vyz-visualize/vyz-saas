@@ -4,8 +4,9 @@
 // (o que o plano limita e o que está no ar), os primeiros passos enquanto houver pendência,
 // os dashboards recentes e a situação das conexões.
 
-import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, Check, ChevronRight, FolderKanban, PanelsTopLeft, Plug, PlugZap, RefreshCw, Share2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, Check, ChevronRight, Clock, FolderKanban, PanelsTopLeft, Plug, PlugZap, RefreshCw, Share2, X } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
 import { Badge, SectionHeader } from "@/components/ui/kit";
@@ -19,7 +20,7 @@ import type { ProjectDTO } from "@/features/projects/types";
 import { WorkspaceAvatar } from "@/features/projects/WorkspaceAvatar";
 import type { HomeConnection, HomeData } from "./dto";
 import { projectHref } from "./nav";
-import { homeCta, homeSteps, nextStep, planBadge } from "./home-steps";
+import { activationChecklist, activationProgress, homeCta, homeSteps, nextStep, planBadge } from "./home-steps";
 import { trialEndLabel } from "./trial";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { plural } from "@/lib/format";
@@ -164,6 +165,92 @@ export function HomePage({ data, projects = [] }: { data: HomeData; projects?: P
   const done = steps.filter((s) => s.done).length;
   const failing = data.connections.filter((c) => c.connected && c.syncFailed).length;
   const platforms = data.connections.filter((c) => c.enabledCount > 0).length;
+  const dismissKey = `vyz:activation-checklist:dismissed:${workspace.id}`;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const checklistDismissed =
+    dismissedKey === dismissKey ||
+    (hydrated && (() => {
+      try {
+        return window.localStorage.getItem(dismissKey) === "1";
+      } catch {
+        return false;
+      }
+    })());
+  const dismissChecklist = () => {
+    setDismissedKey(dismissKey);
+    try {
+      window.localStorage.setItem(dismissKey, "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const activationSteps = activationChecklist({
+    connectedAccounts: data.connections.reduce((sum, c) => sum + c.enabledCount, 0),
+    activeShareLinks: data.activeShareLinks,
+    whatsappActive: Boolean(data.whatsappActive),
+    shareHref,
+  });
+  const activation = activationProgress(activationSteps, checklistDismissed);
+
+  const activationCard = activation.visible ? (
+    <section aria-labelledby="h-ativacao" data-activation-checklist className="rounded-card border border-line bg-card p-5 shadow-card sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="h-ativacao" className="text-[16.5px] font-semibold tracking-[-0.015em]">
+              Checklist de ativação
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-accent">
+              <Clock size={11} aria-hidden /> &lt; 3 min
+            </span>
+          </div>
+          <p className="mt-0.5 text-[13px] text-fg-2">Complete os 3 passos abaixo para colocar o Vyzualize em produção.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-[12.5px] text-fg-2">
+            <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+              <span className="block h-full rounded-full bg-accent transition-[width] duration-500 ease-brand" style={{ width: `${activation.percent}%` }} />
+            </span>
+            <span className="font-semibold text-fg tnum">{activation.label}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismissChecklist}
+            aria-label="Dispensar checklist de ativação"
+            title="Dispensar"
+            className="inline-flex size-7 items-center justify-center rounded-full text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
+          >
+            <X size={15} aria-hidden />
+          </button>
+        </div>
+      </div>
+      <ol className="mt-4 grid gap-2.5 md:grid-cols-3">
+        {activationSteps.map((step, idx) => (
+          <li
+            key={step.id}
+            data-activation-step={step.id}
+            data-done={step.done || undefined}
+            className={`flex flex-col justify-between gap-3 rounded-[calc(var(--r-card)-4px)] border p-3.5 transition-colors ${step.done ? "border-line bg-surface-2/60" : "border-line bg-card hover:border-accent/50"}`}
+          >
+            <div className="flex items-start gap-2.5">
+              <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-bold tnum ${step.done ? "bg-accent text-on-accent" : "border border-accent text-accent"}`}>
+                {step.done ? <Check size={13} aria-label="Concluído" strokeWidth={2.6} /> : idx + 1}
+              </span>
+              <div className="min-w-0">
+                <p className={`text-[13.5px] font-semibold ${step.done ? "text-fg-2 line-through" : "text-fg"}`}>{step.label}</p>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-fg-2">{step.text}</p>
+              </div>
+            </div>
+            {!step.done && (
+              <Link href={step.href} className={`inline-flex items-center gap-1 self-start text-[12.5px] font-semibold text-accent hover:underline ${ring}`}>
+                {step.ctaLabel} <ArrowRight size={13} aria-hidden />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  ) : null;
 
   const checklist = (
     <section aria-labelledby="h-passos" data-home-steps className="rounded-card border border-line bg-card p-5 shadow-card sm:p-6">
@@ -285,6 +372,7 @@ export function HomePage({ data, projects = [] }: { data: HomeData; projects?: P
       </section>
 
       {/* enquanto houver passo pendente, o checklist fica logo abaixo dos números */}
+      {activationCard}
       {pending && checklist}
 
       <Workspaces projects={projects} canCreate={role !== "viewer"} />

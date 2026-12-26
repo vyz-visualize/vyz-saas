@@ -14,6 +14,7 @@ import { DASHBOARD_CREDIT } from "@/features/dashboards/logo";
 import { removeBrandLogo, updateWorkspace, uploadBrandLogo } from "@/server/workspace/actions";
 import { LOGO_ACCEPT, logoProblem } from "./logo";
 import { BRAND_COLOR_PRESETS, brandColorContrastWarning, brandInitials } from "./whitelabel";
+import { CustomDomainCard } from "./CustomDomainCard";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 
 type Notify = (msg: string) => void;
@@ -36,7 +37,7 @@ function StepBadge({ n }: { n: number }) {
 }
 
 export function WhiteLabelStudio({ canEdit, canHideVyz, notify }: WhiteLabelStudioProps) {
-  const { workspace } = useWorkspaceSession();
+  const { workspace, access } = useWorkspaceSession();
   const [brandName, setBrandName] = useState(workspace.name);
   const [liveColor, setLiveColor] = useState(workspace.brandColor);
   const [liveHideVyz, setLiveHideVyz] = useState(workspace.hideVyzBrand);
@@ -443,6 +444,8 @@ export function WhiteLabelStudio({ canEdit, canHideVyz, notify }: WhiteLabelStud
           </div>
         </aside>
       </div>
+
+      <CustomDomainCard canEdit={canEdit} hasWhiteLabel={!!access.hasAccess && !!access.entitlements?.whiteLabel} notify={notify} />
 
       {pending && <p className="text-[13px] text-fg-2">Salvando alterações…</p>}
       {error && (

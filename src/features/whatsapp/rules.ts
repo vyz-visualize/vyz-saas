@@ -1,15 +1,16 @@
 // Regras puras do WhatsApp: comandos de resposta (PARAR/VOLTAR), limite de
-// alertas e quem pode receber (plano). Testáveis sem banco.
+// alertas, wizard em 2 passos e quem pode receber cada relatório (plano).
 
 import { ENTITLEMENTS, TIERS, type Tier } from "@/features/pricing/entitlements";
 import type { Insight } from "@/features/insights/insights";
+import type { ReportKind } from "@/features/whatsapp/templates";
 
 export type ReplyCommand = "stop" | "resume" | null;
 
 const strip = (s: string) =>
   s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z ]/g, " ")
     .trim()
     .toUpperCase()
@@ -28,15 +29,49 @@ export function parseReplyCommand(text: string | null | undefined): ReplyCommand
   return null;
 }
 
+const WEEKLY_KINDS: readonly ReportKind[] = ["boas-vindas", "semanal"];
+const FULL_KINDS: readonly ReportKind[] = ["boas-vindas", "diario", "semanal", "alertas"];
+
+/** Quais tipos de relatório no WhatsApp o plano libera. Padrão: semanal + boas-vindas; Avançado/Personalizado: todos. */
+export function allowedWhatsappReportKinds(tier: Tier | null | undefined): ReportKind[] {
+  if (!tier) return [];
+  const level = ENTITLEMENTS[tier].whatsappLevel;
+  if (level === "full") return [...FULL_KINDS];
+  if (level === "weekly") return [...WEEKLY_KINDS];
+  return [];
+}
+
+/** Qual tier resolve o pages_plan_id do workspace_access (ou null se sem acesso). */
+export function whatsappTierOf(access: { pages_plan_id: string | null; has_access: boolean | null } | null | undefined): Tier | null {
+  if (!access?.has_access) return null;
+  return (TIERS as string[]).includes(access.pages_plan_id ?? "") ? (access.pages_plan_id as Tier) : null;
+}
+
 /**
  * O plano do workspace (linha do workspace_access) inclui relatórios no
- * WhatsApp? Mesma leitura da sessão do painel (pages_plan_id). Perdeu o plano
- * ou a assinatura: para de enviar, mas nada é apagado.
+ * WhatsApp? A partir do Padrão (semanal); Avançado e Personalizado têm diário e alertas.
  */
 export function planAllowsWhatsapp(access: { pages_plan_id: string | null; has_access: boolean | null } | null | undefined): boolean {
-  if (!access?.has_access) return false;
-  const tier = (TIERS as string[]).includes(access.pages_plan_id ?? "") ? (access.pages_plan_id as Tier) : null;
+  const tier = whatsappTierOf(access);
   return !!tier && ENTITLEMENTS[tier].whatsappReports;
+}
+
+/** O plano do workspace libera um tipo específico de relatório no WhatsApp? */
+export function planAllowsWhatsappKind(access: { pages_plan_id: string | null; has_access: boolean | null } | null | undefined, kind: ReportKind): boolean {
+  const tier = whatsappTierOf(access);
+  return allowedWhatsappReportKinds(tier).includes(kind);
+}
+
+/** Filtra uma lista de relatórios mantendo apenas os permitidos pelo plano. */
+export function filterReportsForTier(reports: readonly ReportKind[], tier: Tier | null | undefined): ReportKind[] {
+  const allowed = new Set(allowedWhatsappReportKinds(tier));
+  return [...new Set(reports.filter((r) => allowed.has(r)))];
+}
+
+/** Passo atual do wizard em 2 passos do WhatsApp: 1 = conectar/verificar número; 2 = frequência e áudio do VYZ. */
+export function whatsappWizardStep(sub: { verified?: boolean; verified_at?: string | null } | null | undefined): 1 | 2 {
+  if (!sub) return 1;
+  return sub.verified || Boolean(sub.verified_at) ? 2 : 1;
 }
 
 export const ALERT_MAX_PER_DAY = 2;

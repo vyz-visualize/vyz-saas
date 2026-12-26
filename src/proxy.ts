@@ -5,6 +5,7 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isPlatformHost, normalizeHostname, resolveCustomDomainPath } from "@/features/workspace/custom-domain";
 import { HOST_RESERVED, productFromHost } from "@/lib/product-hosts";
 import { authCookieOptions } from "@/lib/supabase/cookies";
 
@@ -77,9 +78,48 @@ function productHostRoute(request: NextRequest): NextResponse | null {
   return null;
 }
 
+/**
+ * Domínio próprio verificado no White-Label (ex.: painel.suaagencia.com.br):
+ * resolve o workspace verificado via RPC e permite/reescreve links públicos (/r/...)
+ * sem afetar vyzualize.com.br, www/dash/lps.vyzualize.com.br ou *.vercel.app.
+ */
+async function customDomainRoute(request: NextRequest): Promise<NextResponse | null> {
+  const rawHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (isPlatformHost(rawHost)) return null;
+  const hostname = normalizeHostname(rawHost);
+  const route = resolveCustomDomainPath(request.nextUrl.pathname);
+  if (!route) return null;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/resolve_custom_domain`, {
+      method: "POST",
+      headers: {
+        apikey: (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ p_hostname: hostname }),
+    });
+    if (!res.ok) return null;
+    const workspaceId = (await res.json()) as string | null;
+    if (!workspaceId) return null;
+    const headers = new Headers(request.headers);
+    headers.set("x-vyz-custom-domain", hostname);
+    headers.set("x-vyz-custom-workspace", workspaceId);
+    if (route.action === "rewrite") {
+      const url = request.nextUrl.clone();
+      url.pathname = route.target;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    return NextResponse.next({ request: { headers } });
+  } catch {
+    return null;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const hostRoute = productHostRoute(request);
   if (hostRoute) return hostRoute;
+  const customRoute = await customDomainRoute(request);
+  if (customRoute) return customRoute;
   if (await publicLinkMissing(request)) return notFoundPage(request.nextUrl.pathname.startsWith("/r/"));
 
   let response = NextResponse.next({ request });
@@ -139,5 +179,7 @@ export const config = {
     "/r/:path*",
     // subdomínios dos produtos: a raiz e /<slug> do cliente
     { source: "/:slug?", has: [{ type: "header", key: "host", value: "(dash|lps)\\..*" }] },
+    // domínios próprios verificados de White-Label (nunca roda nos hosts oficiais da VYZ nem na LP)
+    { source: "/:token", missing: [{ type: "header", key: "host", value: "(localhost|127\\.0\\.0\\.1|(.*\\.)?vyzualize\\.com\\.br|.*\\.vercel\\.app)(:\\d+)?" }] },
   ],
 };

@@ -6,7 +6,7 @@ import "server-only";
 
 import type { Insight } from "@/features/insights/insights";
 import { alertParams, dailyParams, weeklyParams, welcomeParams } from "@/features/whatsapp/reports";
-import { alertKey, pickAlerts, planAllowsWhatsapp } from "@/features/whatsapp/rules";
+import { alertKey, allowedWhatsappReportKinds, pickAlerts, planAllowsWhatsapp, whatsappTierOf } from "@/features/whatsapp/rules";
 import type { ReportKind, TemplateId } from "@/features/whatsapp/templates";
 import type { Tables } from "@/lib/supabase/database.types";
 import { loadWorkspaceInsights, userProjectIds } from "@/server/insights/load";
@@ -37,6 +37,12 @@ export async function recordOut(db: DB, subscriptionId: string | null, kind: Mes
 export async function workspaceAllowsWhatsapp(db: DB, workspaceId: string): Promise<boolean> {
   const { data } = await db.from("workspace_access").select("pages_plan_id, has_access").eq("workspace_id", workspaceId).maybeSingle();
   return planAllowsWhatsapp(data);
+}
+
+/** Quais tipos de relatório no WhatsApp o plano ativo do workspace permite. */
+export async function workspaceWhatsappKinds(db: DB, workspaceId: string): Promise<ReportKind[]> {
+  const { data } = await db.from("workspace_access").select("pages_plan_id, has_access").eq("workspace_id", workspaceId).maybeSingle();
+  return allowedWhatsappReportKinds(whatsappTierOf(data));
 }
 
 /** Inscrição apta a receber agora (verificada, sem PARAR, sem pausa, com o relatório escolhido). */

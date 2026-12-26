@@ -31,6 +31,8 @@ export type HomeData = {
   activeShareLinks: number;
   /** Dashboards com pelo menos uma conta ativa ligada (os de exemplo não contam no checklist). */
   realDashboards: number;
+  /** Usuário já tem WhatsApp verificado e ativo neste workspace. */
+  whatsappActive?: boolean;
   /** Primeiro dashboard com conta ligada (o passo "Compartilhar" abre nele). */
   firstRealDashboardHref: string | null;
   /** Tour e lembretes da pessoa (user_guides). */

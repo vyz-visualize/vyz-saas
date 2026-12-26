@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeCta, homeSteps, nextStep, planBadge } from "./home-steps";
+import { activationChecklist, activationProgress, homeCta, homeSteps, nextStep, planBadge } from "./home-steps";
 
 const opts = { connectHref: (p: string) => `/conectar/${p}`, shareHref: "/painel/dashboards/d1" };
 const ids = (s: ReturnType<typeof homeSteps>) => s.filter((x) => x.done).map((x) => x.id);
@@ -39,5 +39,21 @@ describe("Primeiros passos da Início", () => {
     // Avançado e Personalizado (ilimitados): sem total
     expect(planBadge("avancado", 1, 30)).toBe("1 workspace · Avançado");
     expect(planBadge("avancado", 4, 30)).toBe("4 workspaces · Avançado");
+  });
+});
+
+describe("Checklist de ativação (< 3 min)", () => {
+  it("calcula progresso real e auto-oculta quando todos os 3 passos estão concluídos ou dispensados", () => {
+    const step0 = activationChecklist({ connectedAccounts: 0, activeShareLinks: 0, whatsappActive: false });
+    expect(activationProgress(step0)).toMatchObject({ completed: 0, total: 3, allDone: false, label: "0/3 concluído", visible: true });
+
+    const step1 = activationChecklist({ connectedAccounts: 2, activeShareLinks: 0, whatsappActive: false, shareHref: "/painel/dashboards/d1" });
+    expect(step1.map((s) => s.done)).toEqual([true, false, false]);
+    expect(step1[1].href).toBe("/painel/dashboards/d1");
+    expect(activationProgress(step1)).toMatchObject({ completed: 1, total: 3, label: "1/3 concluído", visible: true });
+    expect(activationProgress(step1, true).visible).toBe(false);
+
+    const step3 = activationChecklist({ connectedAccounts: 1, activeShareLinks: 1, whatsappActive: true });
+    expect(activationProgress(step3)).toMatchObject({ completed: 3, total: 3, allDone: true, percent: 100, label: "3/3 concluído", visible: false });
   });
 });
