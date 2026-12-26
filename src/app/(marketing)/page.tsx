@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
+import { AppDownload } from "@/features/marketing/sections/AppDownload";
 import { ComoFunciona } from "@/features/marketing/sections/ComoFunciona";
 import { CtaFinal } from "@/features/marketing/sections/CtaFinal";
 import { Diferenciais } from "@/features/marketing/sections/Diferenciais";
@@ -57,6 +58,7 @@ export default function Home() {
         <Suspense>
           <Planos />
         </Suspense>
+        <AppDownload />
         <Perguntas />
         <CtaFinal />
       </main>
