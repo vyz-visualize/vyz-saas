@@ -40,6 +40,9 @@ export default function Clientes() {
 
   return (
     <FlatList
+      key={L.wide ? 2 : 1}
+      numColumns={L.wide ? 2 : 1}
+      columnWrapperStyle={L.wide ? { gap: 12 } : undefined}
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={[L.content, { paddingTop: L.top, paddingBottom: L.tabBarSpace, gap: 10 }]}
       keyboardShouldPersistTaps="handled"
@@ -75,7 +78,11 @@ export default function Clientes() {
           <EmptyState icon={<IconSearch color={t.accent} size={24} />} title="Nada com esse filtro" text="Tente outro nome ou outra situação." />
         )
       }
-      renderItem={({ item, index }) => <ClientRow client={item} index={index} />}
+      renderItem={({ item, index }) => (
+        <View style={{ flex: 1, maxWidth: L.wide ? (L.contentWidth - 12) / 2 : undefined }}>
+          <ClientRow client={item} index={index} />
+        </View>
+      )}
     />
   );
 }

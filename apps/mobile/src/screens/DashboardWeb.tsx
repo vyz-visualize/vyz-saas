@@ -14,6 +14,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native"
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { WebViewHttpErrorEvent } from "react-native-webview/lib/WebViewTypes";
 import { api } from "@/lib/api";
+import { noteSummaryOpened } from "@/lib/store-review";
 import { useClientVisit } from "@/lib/visit";
 import { useWorkspace } from "@/lib/workspace";
 import { IconBack, IconShare, IconSpark } from "@/ui/icons";
@@ -113,6 +114,11 @@ export function DashboardWeb({ onFallback }: { onFallback: () => void }) {
     void open();
   }, [open]);
 
+  // dashboard aberto com sucesso: momento de valor para a avaliação na loja
+  useEffect(() => {
+    if (ready && !error) noteSummaryOpened();
+  }, [ready, error]);
+
   const origin = view ? new URL(view.url).origin : "";
   const onMessage = (e: WebViewMessageEvent): void => {
     let msg: { type?: string; failed?: string } & Partial<PageState>;
@@ -181,7 +187,7 @@ export function DashboardWeb({ onFallback }: { onFallback: () => void }) {
           <WebView
             key={view.url}
             source={{ uri: view.url }}
-            style={{ flex: 1, backgroundColor: "transparent" }}
+            style={{ flex: 1, backgroundColor: page.top }}
             containerStyle={{ backgroundColor: page.top }}
             originWhitelist={["https://*", "http://*", "about:*", "data:*", "blob:*"]}
             onShouldStartLoadWithRequest={allow}

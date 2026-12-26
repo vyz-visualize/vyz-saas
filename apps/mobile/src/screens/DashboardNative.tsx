@@ -10,6 +10,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { api } from "@/lib/api";
+import { noteSummaryOpened } from "@/lib/store-review";
 import { useClientVisit } from "@/lib/visit";
 import { useWorkspace } from "@/lib/workspace";
 import { IconBack, IconClose, IconShare, IconSpark } from "@/ui/icons";
@@ -464,6 +465,7 @@ export function DashboardNative() {
       setInsights(r.insights ?? []);
       setBrand(r.brand);
       setError(null);
+      noteSummaryOpened();
     } catch (err) {
       setError((err as Error).message);
     } finally {
