@@ -1442,6 +1442,177 @@ export type Database = {
           },
         ]
       }
+      dashboard_annotations: {
+        Row: {
+          id: string
+          workspace_id: string
+          dashboard_id: string
+          event_date: string
+          title: string
+          note: string
+          category: string
+          visible_to_client: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          dashboard_id: string
+          event_date: string
+          title: string
+          note?: string
+          category?: string
+          visible_to_client?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          dashboard_id?: string
+          event_date?: string
+          title?: string
+          note?: string
+          category?: string
+          visible_to_client?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dashboard_goals: {
+        Row: {
+          id: string
+          workspace_id: string
+          dashboard_id: string
+          metric: string
+          label: string
+          target_value: number
+          period: string
+          visible_to_client: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          dashboard_id: string
+          metric: string
+          label?: string
+          target_value: number
+          period?: string
+          visible_to_client?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          dashboard_id?: string
+          metric?: string
+          label?: string
+          target_value?: number
+          period?: string
+          visible_to_client?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_group_items: {
+        Row: {
+          group_id: string
+          project_id: string
+          workspace_id: string
+          created_at: string
+        }
+        Insert: {
+          group_id: string
+          project_id: string
+          workspace_id: string
+          created_at?: string
+        }
+        Update: {
+          group_id?: string
+          project_id?: string
+          workspace_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      project_groups: {
+        Row: {
+          id: string
+          workspace_id: string
+          name: string
+          description: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          name: string
+          description?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          name?: string
+          description?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      workspace_mcp_tokens: {
+        Row: {
+          id: string
+          workspace_id: string
+          name: string
+          token_prefix: string
+          token_hash: string
+          last_used_at: string | null
+          revoked_at: string | null
+          created_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          name: string
+          token_prefix: string
+          token_hash: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          created_by: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          name?: string
+          token_prefix?: string
+          token_hash?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          created_by?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       dashboards: {
         Row: {
           id: string

@@ -23,6 +23,8 @@ import { hasRole, ROLE_LABEL } from "./session";
 import { TeamSection } from "./TeamSection";
 import { useWorkspaceSession } from "./WorkspaceProvider";
 import { Paywall } from "@/components/ui/Paywall";
+import { McpSettingsPanel } from "@/features/mcp/McpSettingsPanel";
+import type { McpTokenDTO } from "@/server/mcp/actions";
 
 type Notify = (msg: string) => void;
 
@@ -45,7 +47,7 @@ function Section({ id, title, aside, text, children }: { id: string; title: stri
 
 // ---- abas (no # do endereço) ---------------------------------------------------------------
 
-const TAB_IDS = ["conta", "workspace", "equipe", "atividade"] as const;
+const TAB_IDS = ["conta", "workspace", "equipe", "mcp", "atividade"] as const;
 type TabId = (typeof TAB_IDS)[number];
 /** Âncoras antigas das seções levam à aba onde a seção mora. */
 const LEGACY_HASH: Record<string, TabId> = { "h-perfil": "conta", "h-seguranca": "conta", "h-acessos": "conta", "h-ws": "workspace", "h-marca": "workspace", "h-whatsapp": "workspace", "h-equipe": "equipe", "h-atividade": "atividade" };
@@ -237,7 +239,7 @@ function ActivityList({ items, now, timeZone }: { items: ActivityItem[]; now: st
 
 // ---- página ---------------------------------------------------------------------------------
 
-export function SettingsPage({ data }: { data: SettingsData }) {
+export function SettingsPage({ data, mcpTokens = [] }: { data: SettingsData; mcpTokens?: McpTokenDTO[] }) {
   const { workspace, role, access, user } = useWorkspaceSession();
   const toast = useToast();
   const admin = hasRole(role, "admin");
@@ -247,6 +249,7 @@ export function SettingsPage({ data }: { data: SettingsData }) {
     { value: "conta", label: "Conta" },
     { value: "workspace", label: "Organização" },
     { value: "equipe", label: `Equipe · ${data.team.length}` },
+    ...(admin ? [{ value: "mcp" as const, label: "Servidor MCP" }] : []),
     ...(data.activity ? [{ value: "atividade" as const, label: "Atividade" }] : []),
   ];
   const [tab, setTab] = useHashTab(tabs.map((t) => t.value));
@@ -326,6 +329,12 @@ export function SettingsPage({ data }: { data: SettingsData }) {
           <Section id="h-equipe" title="Equipe" text={admin ? "Convide por e-mail, escolha o papel de cada pessoa e tire quem não precisa mais de acesso." : undefined}>
             <TeamSection data={data} role={role} timeZone={tz} notify={toast.show} />
           </Section>
+        </div>
+      )}
+
+      {tab === "mcp" && admin && (
+        <div role="tabpanel" aria-label="Servidor MCP">
+          <McpSettingsPanel initialTokens={mcpTokens} />
         </div>
       )}
 

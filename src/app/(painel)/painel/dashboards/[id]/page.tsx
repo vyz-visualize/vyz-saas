@@ -38,6 +38,9 @@ import { hasCoverSkin } from "@/features/dashboards/skins/blocks";
 import { loadCoverData } from "@/server/dashboards/cover";
 import { TrackingChip } from "@/features/tracking/TrackingChip";
 import { loadDashboardTracking } from "@/server/tracking/queries";
+import { IntelligencePanel } from "@/features/intelligence/IntelligencePanel";
+import { PortalMilestonesAndGoals } from "@/features/portal/PortalMilestonesAndGoals";
+import { loadDashboardIntelligenceBundle, loadDashboardPortalBundle } from "@/server/portal/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -103,6 +106,31 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
   const actions = canEdit ? <DashboardActions dashboard={{ id: d.id, name: d.name, live: d.live }} period={period} pages={d.pages.length} editInPlace /> : undefined;
 
   // páginas do layout que o plano ainda não libera: vitrine borrada no fim
+  const [portalBundle, intelligenceBundle] = await Promise.all([
+    loadDashboardPortalBundle(d.id).catch(() => ({ annotations: [], goals: [], actuals: { spend: null, leads: null, conversions: null, revenue: null, cpa: null, roas: null, ctr: null, clicks: null } })),
+    loadDashboardIntelligenceBundle(d.id).catch(() => ({ periodSpend: 0, periodStart: new Date().toISOString().slice(0, 10), periodEnd: new Date().toISOString().slice(0, 10), today: new Date().toISOString().slice(0, 10), dailySeries: [], mmmChannels: [] })),
+  ]);
+  const monthlyBudget = d.settings.budget != null && d.settings.budget > 0 ? d.settings.budget / 100 : null;
+  const onda3Extras = (
+    <div className="mt-6 space-y-6 print:hidden">
+      <IntelligencePanel
+        monthlyBudget={monthlyBudget}
+        periodSpend={intelligenceBundle.periodSpend}
+        periodStart={intelligenceBundle.periodStart}
+        periodEnd={intelligenceBundle.periodEnd}
+        today={intelligenceBundle.today}
+        dailySeries={intelligenceBundle.dailySeries}
+        mmmChannels={intelligenceBundle.mmmChannels}
+      />
+      <PortalMilestonesAndGoals
+        dashboardId={d.id}
+        initialAnnotations={portalBundle.annotations}
+        initialGoals={portalBundle.goals}
+        actuals={portalBundle.actuals}
+        canEdit={canEdit}
+      />
+    </div>
+  );
   const upsell = <LockedPages templateId={d.templateId} tier={session.access.tier} pagesTier={session.access.entitlements?.pages ?? null} />;
 
   if (d.live) {
@@ -134,6 +162,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
         </Suspense>
         {/* o rodapé de todo dashboard (some só com a marca VYZ oculta, no Personalizado) */}
         {!brand.hideVyz && <p className="mt-4 text-right text-[11.5px] text-fg-2 print:hidden">{DASHBOARD_CREDIT}</p>}
+        {onda3Extras}
         {upsell}
         {tour && <DashboardTour />}
       </div>
@@ -195,7 +224,7 @@ async function Ver({ params, searchParams }: Pick<PageProps<"/painel/dashboards/
         extraMetrics={template && !realData ? sampleExtras(template, { name: d.name, client: d.client, settings: d.settings }, { period, customDays, range, filters }) : undefined}
       />
       {/* no modelo que toma a tela toda, a vitrine ganha de volta o respiro da página (globals.css) */}
-      <div className="focus-extra">{upsell}</div>
+      <div className="focus-extra space-y-6">{onda3Extras}{upsell}</div>
       {tour && <DashboardTour />}
     </>
   );
