@@ -9,6 +9,7 @@
 
 import { z } from "zod";
 import { parseFilters } from "@/features/analytics/filters";
+import { applyMobileMetricPrefs, resolveMobileSectionOrder } from "@/features/analytics/mobile-parity";
 import { dashboardInsights } from "@/features/insights/insights";
 import { loadLiveDashboard } from "@/server/analytics/queries";
 import { apiJson, bearerSession, unauthorized, apiError } from "@/server/auth/bearer";
@@ -40,7 +41,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/dashboard
     const insights = dashboardInsights(data);
     // a logo do dashboard e o rodapé (a leitura acima já conferiu que a pessoa pode ver este dashboard)
     const brand = await dashboardBrand(id);
-    return apiJson({ dashboard: data, insights, brand });
+    const parityView = applyMobileMetricPrefs(data.view, data.platform, data.metricPrefs, { hideSpend: data.hideSpend, layout: data.layout });
+    const sectionOrder = resolveMobileSectionOrder(data.layout, data.dashboard.templateId);
+    return apiJson({ dashboard: { ...data, view: parityView, sectionOrder }, insights, brand });
   } catch (err) {
     if (err instanceof AppError) return apiJson({ error: err.toAction() }, err.code === "dashboard:not_found" ? 404 : 400);
     console.error("[vyz] api v1 dashboard", err);

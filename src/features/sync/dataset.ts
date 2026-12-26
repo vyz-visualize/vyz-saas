@@ -142,6 +142,15 @@ export type SearchTermDay = BasicMetrics & { campaignExternalId: string; date: s
 
 export type ProductDay = BasicMetrics & { productExternalId: string; date: string };
 
+/** Alcance e frequência deduplicados no nível do período (ex.: Meta Ads sem time_increment). */
+export type AccountPeriodSummary = {
+  from: string;
+  to: string;
+  reach: number | null;
+  frequency: number | null;
+  impressions: number | null;
+};
+
 export type AccountDataset = {
   platform: SyncPlatform;
   accountExternalId: string;
@@ -153,6 +162,8 @@ export type AccountDataset = {
   products: ProductEntity[];
   /** Total da conta por dia: a soma das campanhas (o banco recalcula o mesmo em rollup_account_insights). */
   accountDaily: AccountDay[];
+  /** Alcance e frequência reais do período inteiro (quando a API oferece). */
+  accountPeriod?: AccountPeriodSummary | null;
   campaignDaily: CampaignDay[];
   adDaily: AdDay[];
   breakdownDaily: BreakdownDay[];

@@ -311,7 +311,7 @@ export function SettingsPage({ data }: { data: SettingsData }) {
           <Section
             id="h-whatsapp"
             title="Relatórios no WhatsApp"
-            aside={!access.entitlements?.whatsappReports && <LockBadge label="Avançado" />}
+            aside={!access.entitlements?.whatsappReports && <LockBadge label="Padrão" />}
             text="Resumo diário, semanal e alertas no seu WhatsApp, pelo número oficial da VYZ. Responda PARAR para não receber mais."
           >
             <Link href="/painel/whatsapp" className={`${btn.small} max-sm:h-11 max-sm:w-full`}>

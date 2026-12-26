@@ -74,7 +74,7 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
   if (!Uuid.safeParse(dashboardId).success) throw appError("dashboard:not_found");
   const db = opts.db ?? (await createServerSupabase());
 
-  const { data: dashboard, error } = await db.from("dashboards").select("id, name, client_name, template_id, margin").eq("id", dashboardId).maybeSingle();
+  const { data: dashboard, error } = await db.from("dashboards").select("id, name, client_name, template_id, margin, metric_prefs, layout").eq("id", dashboardId).maybeSingle();
   if (error) throw fromPostgrest(error);
   if (!dashboard) throw appError("dashboard:not_found");
   // modelos novos e os de exemplo (app): a plataforma principal é a das contas ligadas (Meta, senão Google)
@@ -153,6 +153,8 @@ export async function loadLiveDashboard(dashboardId: string, opts: LoadLiveDashb
 
   return {
     dashboard: { id: dashboard.id, name: dashboard.name, clientName: dashboard.client_name, templateId: dashboard.template_id },
+    metricPrefs: dashboard.metric_prefs ?? {},
+    layout: dashboard.layout ?? {},
     platform: shown,
     ...(adPlatforms.length > 1 ? { platforms: [...adPlatforms] } : {}),
     status: !accounts.length && !organicProfiles.length ? "no_accounts" : view.hasData || organic?.hasData ? "ok" : "no_data",
@@ -499,11 +501,19 @@ async function fetchRows(db: DB, q: WarehouseQuery): Promise<WarehouseRows> {
   const { current: cur, previous: prev } = q;
   const meta = q.platform === "meta";
 
-  const [accountDaily, campaigns, campaignDaily, ads, adDaily, breakdownDaily, searchTermDaily, products, productDaily] = await Promise.all([
+  const [accountDaily, periodRows, campaigns, campaignDaily, ads, adDaily, breakdownDaily, searchTermDaily, products, productDaily] = await Promise.all([
     // contas somadas por dia (mais de uma conta no mesmo dashboard)
     fetchAll((a, b) =>
       db.from("insights_account_daily").select(`ad_account_id, date, ${METRIC_COLUMNS}`).in("ad_account_id", ids).gte("date", prev.from).lte("date", cur.to).order("ad_account_id").order("date").range(a, b),
     ).then((rows): AccountDayRow[] => rows.map((r) => ({ date: r.date, ...metricRow(r) }))),
+    meta && ids.length === 1
+      ? db
+          .from("insights_account_period")
+          .select("date_from, date_to, reach, frequency, impressions")
+          .eq("ad_account_id", ids[0])
+          .in("date_from", [cur.from, prev.from])
+          .then((r) => r.data ?? [])
+      : Promise.resolve([]),
     fetchAll((a, b) => db.from("ad_campaigns").select("id, name, objective, status, channel, funnel_stage, daily_budget").in("ad_account_id", ids).order("id").range(a, b)).then((rows) =>
       rows.map((r) => ({ id: r.id, name: r.name, objective: r.objective, status: r.status, channel: r.channel, funnelStage: r.funnel_stage, dailyBudget: opt(r.daily_budget) })),
     ),
@@ -607,5 +617,12 @@ async function fetchRows(db: DB, q: WarehouseQuery): Promise<WarehouseRows> {
         ).then((rows): ProductDayRow[] => rows.map((r) => ({ productId: r.product_id, date: r.date, ...basicRow(r) }))),
   ]);
 
-  return { platform: q.platform, current: cur, previous: prev, accountDaily, campaigns, campaignDaily, ads, adDaily, breakdownDaily, searchTermDaily, products, productDaily };
+  const findPeriod = (from: string, to: string) => {
+    const row = periodRows.find((r) => r.date_from === from && r.date_to === to);
+    return row ? { reach: opt(row.reach), frequency: opt(row.frequency), impressions: opt(row.impressions) } : null;
+  };
+  const curPeriod = findPeriod(cur.from, cur.to);
+  const prevPeriod = findPeriod(prev.from, prev.to);
+  const periodSummary = curPeriod || prevPeriod ? { current: curPeriod, previous: prevPeriod } : undefined;
+  return { platform: q.platform, current: cur, previous: prev, accountDaily, campaigns, campaignDaily, ads, adDaily, breakdownDaily, searchTermDaily, products, productDaily, ...(periodSummary ? { periodSummary } : {}) };
 }

@@ -53,6 +53,12 @@ export type AdInfo = { id: string; campaignId: string; postUrl?: string | null; 
 export type ProductInfo = { id: string; title: string; category: string | null; imageUrl: string | null; price: number | null };
 
 /** Tudo o que a agregação precisa, já filtrado pelas contas do dashboard. */
+export type PeriodReachSummary = {
+  reach: number | null;
+  frequency: number | null;
+  impressions: number | null;
+};
+
 export type WarehouseRows = {
   platform: LivePlatform;
   current: DateRange;
@@ -68,6 +74,8 @@ export type WarehouseRows = {
   searchTermDaily: SearchTermDayRow[];
   products: ProductInfo[];
   productDaily: ProductDayRow[];
+  /** Alcance e frequência deduplicados do período inteiro (quando a Meta forneceu). */
+  periodSummary?: { current?: PeriodReachSummary | null; previous?: PeriodReachSummary | null };
 };
 
 export type AggregateOptions = {
@@ -374,6 +382,9 @@ export type LiveAccount = { id: string; name: string; currency: string; timeZone
 /** O que o servidor manda para o componente cliente. */
 export type LiveDashboardData = {
   dashboard: { id: string; name: string; clientName: string; templateId: string };
+  metricPrefs?: unknown;
+  layout?: unknown;
+  sectionOrder?: string[];
   platform: LivePlatform;
   /** "ok" | sem contas ativas ligadas | sem nenhuma linha no período. */
   status: "ok" | "no_accounts" | "no_data";

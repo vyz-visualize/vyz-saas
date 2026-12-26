@@ -9,6 +9,7 @@ import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { normalizePhone } from "@/features/checkout/phone";
+import { allowedWhatsappReportKinds, filterReportsForTier } from "@/features/whatsapp/rules";
 import { isReportKind, type ReportKind } from "@/features/whatsapp/templates";
 import { authorize } from "@/server/auth/workspace";
 import { serverEnv } from "@/server/env";
@@ -27,7 +28,7 @@ const hashCode = (subscriptionId: string, code: string) => createHmac("sha256", 
 
 async function session() {
   const s = await authorize("viewer");
-  if (!s.access.entitlements?.whatsappReports) throw appError("plan:whatsapp", "Relatórios no WhatsApp são do plano Avançado.");
+  if (!s.access.entitlements?.whatsappReports) throw appError("plan:whatsapp", "Relatórios no WhatsApp estão disponíveis a partir do plano Padrão.");
   return s;
 }
 
@@ -50,7 +51,7 @@ export async function startWhatsappVerification(input: { phone: string; consent:
     const changed = current?.phone !== phone;
     const { data: sub, error } = await db
       .from("whatsapp_subscriptions")
-      .upsert({ workspace_id: s.workspace.id, user_id: s.user.id, phone, ...(changed ? { verified_at: null, welcome_sent_at: null } : {}) }, { onConflict: "workspace_id,user_id" })
+      .upsert({ workspace_id: s.workspace.id, user_id: s.user.id, phone, ...(!current ? { reports: allowedWhatsappReportKinds(s.access.tier) } : {}), ...(changed ? { verified_at: null, welcome_sent_at: null } : {}) }, { onConflict: "workspace_id,user_id" })
       .select("*")
       .single();
     if (error || !sub) throw error ? fromPostgrest(error) : appError("unknown");
@@ -125,7 +126,7 @@ export async function confirmWhatsappCode(input: { code: string }): Promise<Acti
   }
 }
 
-const Prefs = z.object({ reports: z.array(z.string()).max(4).optional(), paused: z.boolean().optional() }).strict();
+const Prefs = z.object({ reports: z.array(z.string()).max(4).optional(), paused: z.boolean().optional(), audioSummary: z.boolean().optional() }).strict();
 
 /** Relatórios escolhidos e pausa (pelo cliente do usuário: o RLS só deixa mexer na própria inscrição). */
 export async function updateWhatsappPreferences(input: z.input<typeof Prefs>): Promise<ActionResult> {
@@ -133,13 +134,14 @@ export async function updateWhatsappPreferences(input: z.input<typeof Prefs>): P
     const s = await session();
     const p = Prefs.safeParse(input);
     if (!p.success) throw appError("validation");
-    const patch: { reports?: ReportKind[]; paused?: boolean } = {};
-    if (p.data.reports) patch.reports = [...new Set(p.data.reports.filter(isReportKind))];
+    const patch: { reports?: ReportKind[]; paused?: boolean; audio_summary?: boolean } = {};
+    if (p.data.reports) patch.reports = filterReportsForTier(p.data.reports.filter(isReportKind), s.access.tier);
     if (p.data.paused !== undefined) patch.paused = p.data.paused;
+    if (p.data.audioSummary !== undefined) patch.audio_summary = p.data.audioSummary;
     const supabase = await createServerSupabase();
     const { error } = await supabase.from("whatsapp_subscriptions").update(patch).eq("workspace_id", s.workspace.id).eq("user_id", s.user.id);
     if (error) throw fromPostgrest(error);
-    await logActivity({ workspaceId: s.workspace.id, actorId: s.user.id, event: "whatsapp.preferences_changed", entityType: "whatsapp_subscription", metadata: { ...(patch.reports ? { reports: patch.reports } : {}), ...(patch.paused !== undefined ? { paused: patch.paused } : {}) } });
+    await logActivity({ workspaceId: s.workspace.id, actorId: s.user.id, event: "whatsapp.preferences_changed", entityType: "whatsapp_subscription", metadata: { ...(patch.reports ? { reports: patch.reports } : {}), ...(patch.paused !== undefined ? { paused: patch.paused } : {}), ...(patch.audio_summary !== undefined ? { audio_summary: patch.audio_summary } : {}) } });
     refresh();
     return { ok: true, data: undefined };
   } catch (err) {

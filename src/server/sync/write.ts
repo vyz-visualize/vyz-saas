@@ -145,6 +145,25 @@ export async function writeDataset(db: DB, account: SyncAccount, raw: AccountDat
 
   const byTable: WriteStats["byTable"] = { ad_campaigns: campaigns.length, ads: ads.length, ad_products: products.length };
   for (const table of FACT_TABLES) byTable[table] = facts[table].length;
+  if (dataset.accountPeriod && (dataset.accountPeriod.reach != null || dataset.accountPeriod.frequency != null)) {
+    await request((signal) =>
+      db
+        .from("insights_account_period")
+        .upsert(
+          {
+            ad_account_id: account.id,
+            date_from: dataset.accountPeriod!.from,
+            date_to: dataset.accountPeriod!.to,
+            reach: dataset.accountPeriod!.reach != null ? Math.round(dataset.accountPeriod!.reach) : null,
+            frequency: dataset.accountPeriod!.frequency,
+            impressions: dataset.accountPeriod!.impressions != null ? Math.round(dataset.accountPeriod!.impressions) : null,
+            synced_at: syncedAt,
+          },
+          { onConflict: "ad_account_id,date_from,date_to" },
+        )
+        .abortSignal(signal),
+    );
+  }
   const factCount = FACT_TABLES.reduce((total, table) => total + facts[table].length, 0);
   return { entities: campaigns.length + ads.length + products.length, facts: factCount, byTable };
 }
