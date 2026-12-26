@@ -310,7 +310,7 @@ export function NewDashboardFlow({ dashboard, sources, tier, pagesTier, whiteLab
             </div>
           </Section>
 
-          <Section title="Marca" aside={!whiteLabel ? <LockBadge label={availableIn("personalizado")} /> : undefined}>
+          <Section title="Marca" aside={!whiteLabel ? <LockBadge label="Disponível nos planos pagos" /> : undefined}>
             {whiteLabel ? (
               <div className="space-y-3">
                 <ColorField label="Cor principal" value={draft.brandColor ?? "#4B5320"} onChange={(brandColor) => save({ brandColor })} />
@@ -324,7 +324,7 @@ export function NewDashboardFlow({ dashboard, sources, tier, pagesTier, whiteLab
               </div>
             ) : (
               <div className="flex flex-col gap-3 text-[14px] sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-fg-2">Uma cor só deste dashboard e o link e o PDF sem a marca VYZ. A logo e a cor da organização já entram em todos os planos.</p>
+                <p className="text-fg-2">Uma cor só deste dashboard e o link e o PDF sem a marca VYZ estão em todos os planos pagos. A logo e a cor da organização já entram em todos os planos.</p>
                 <Link href="/painel/plano" className={`${btn.small} shrink-0`}>
                   Ver planos
                 </Link>

@@ -757,7 +757,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                     {workspaceBrand.canEdit && <ColorField label="Cor da empresa" value={color} onChange={setColor} />}
                     <div className="space-y-2 border-t border-line pt-3">
                       <p className="flex items-center gap-2 text-[13px] font-semibold">
-                        Cor própria deste dashboard {!whiteLabel && <LockBadge label={availableIn("personalizado")} />}
+                        Cor própria deste dashboard {!whiteLabel && <LockBadge label="Disponível nos planos pagos" />}
                       </p>
                       {whiteLabel ? (
                         <>
@@ -770,7 +770,7 @@ export function DashboardEditor({ dashboard, sources, tier, pagesTier, whiteLabe
                           )}
                         </>
                       ) : (
-                        <p className="text-[12.5px] text-fg-2">Uma cor só para este dashboard e sem a marca VYZ no plano Personalizado.</p>
+                        <p className="text-[12.5px] text-fg-2">Uma cor só para este dashboard e a opção de tirar a marca VYZ estão em todos os planos pagos.</p>
                       )}
                     </div>
                   </div>

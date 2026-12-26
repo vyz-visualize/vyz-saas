@@ -39,7 +39,7 @@ const MESSAGES: Record<string, string> = {
   "limit:trial_accounts": "No teste grátis vale 1 conta do Meta Ads. Assine para ligar mais contas.",
   "trial:has_workspace": "Você já tem uma organização no VYZ. Entre por ela.",
   "trial:used": "O teste grátis já foi usado nesta conta. Assine um plano para continuar.",
-  "plan:white_label": "Esconder a marca VYZ e usar uma cor só deste dashboard são do plano Personalizado.",
+  "plan:white_label": "Esconder a marca VYZ e usar uma cor só deste dashboard estão disponíveis nos planos pagos.",
   "plan:unknown": "Não encontramos o seu plano.",
   "limit:dashboards": "Você chegou ao limite de dashboards do seu plano.",
   "limit:landing_pages": "Você chegou ao limite de landing pages publicadas do seu plano.",

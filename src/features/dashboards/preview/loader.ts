@@ -20,6 +20,8 @@ export type PreviewLoader<T> = {
   /** O cartão saiu da tela antes de o pedido sair: desiste (o que já foi pedido chega e fica guardado). */
   unwant: (key: string) => void;
   subscribe: (listener: () => void) => () => void;
+  /** Guarda prévias que já vieram prontas (pré-carregadas pelo servidor), sem pedir de novo. */
+  seed: (entries: Record<string, T | null>) => void;
 };
 
 type Options<T> = {
@@ -120,6 +122,13 @@ export function createPreviewLoader<T>({ fetchBatch, batchSize = 4, concurrency 
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    seed: (initial) => {
+      for (const [key, data] of Object.entries(initial)) {
+        // o que já está guardado (ou a caminho) vale mais: só preenche o que ainda não foi pedido
+        if (entries.has(key) || sent.has(key) || waiting.some((w) => w.key === key)) continue;
+        set(key, data == null ? EMPTY : { status: "ready", data }, 1);
+      }
     },
   };
 }
