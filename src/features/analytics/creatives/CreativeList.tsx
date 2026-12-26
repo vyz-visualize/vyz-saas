@@ -9,11 +9,15 @@ import { useDashFilters } from "../filter-context";
 import { hasFilters } from "../filters";
 import { moneyCompact } from "../format";
 import type { CreativeListVM } from "../types";
+import { CreativeSortControl, useCreativeSort } from "./CreativeSortControl";
+import { metricsOfList } from "./creative-sort";
 import { Chip, DataTable, NoData, Panel, type Column } from "../ui";
 
 export function CreativeList({ rows, currency, hideSpend }: { rows: CreativeListVM[]; currency: string; hideSpend: boolean }) {
   const filters = useDashFilters();
   const filtered = !!filters && hasFilters(filters.filters);
+  const sort = useCreativeSort(rows, metricsOfList, { hideSpend, modelOrder: true });
+  const shown = sort.choice === "modelo" ? rows : sort.sorted;
   if (!rows.length) return <NoData text={filtered ? "Nenhum anúncio com esses filtros." : "Nenhum anúncio veiculou no período."} />;
   const columns: Column<CreativeListVM>[] = [
     {
@@ -47,8 +51,12 @@ export function CreativeList({ rows, currency, hideSpend }: { rows: CreativeList
     },
   ];
   return (
-    <Panel title="Criativos do período" subtitle={`${rows.length} anúncios com entrega`}>
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowFilter={{ dim: "ads", id: (r) => r.id, name: (r) => r.name }} caption="Criativos do período" initialSort={{ key: hideSpend ? "result" : "spend", dir: "desc" }} minWidth={0} />
+    <Panel
+      title="Criativos do período"
+      subtitle={`${rows.length} anúncios com entrega`}
+      aside={<CreativeSortControl sort={sort} />}
+    >
+      <DataTable key={`${sort.choice}-${sort.dir}`} rows={shown} columns={columns} rowKey={(r) => r.id} rowFilter={{ dim: "ads", id: (r) => r.id, name: (r) => r.name }} caption="Criativos do período" initialSort={sort.choice === "modelo" ? { key: hideSpend ? "result" : "spend", dir: "desc" } : undefined} minWidth={0} />
     </Panel>
   );
 }

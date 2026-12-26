@@ -57,26 +57,26 @@ export function creativesFromData(data: LiveDashboardData): CreativesData {
 }
 
 /** No Avançado, a galeria leva os marcados para o Comparativo (o link mantém o resto do endereço). */
-function GalleryToCompare({ data, fit }: { data: CreativesData; fit: boolean }) {
+function GalleryToCompare({ data }: { data: CreativesData; fit?: boolean }) {
   const search = useSearchParams()?.toString() ?? "";
-  return <CreativeGallery data={data} fit={fit} compareHref={(ads) => creativesHref(search, "comparativo", ads)} />;
+  return <CreativeGallery data={data} compareHref={(ads) => creativesHref(search, "comparativo", ads)} />;
 }
 
-/** A aba Galeria: a lista (Básico) ou a galeria. Na tela do dashboard não rola: a galeria vira telas. */
-export function GalleryBody({ data, fit = false }: { data: CreativesData; fit?: boolean }) {
+/** A aba Galeria: a lista (Básico) ou a galeria. Todos os criativos no scroll da página, sem paginação. */
+export function GalleryBody({ data }: { data: CreativesData; fit?: boolean }) {
   return (
-    <FitFrame fit={fit} minWidth={GRID_MIN_WIDTH}>
-      {(on) =>
+    // a Galeria não encaixa na altura da tela: todos os criativos seguem no scroll da página
+    <FitFrame fit={false} minWidth={GRID_MIN_WIDTH}>
+      {() =>
         data.level === "list" ? (
-          // a lista é uma tabela: na tela que não rola, ela rola dentro da própria área
-          <div className={on ? "h-full min-h-0 space-y-4 overflow-y-auto" : "space-y-4"}>
+          <div className="space-y-4">
             <CreativeList rows={data.list} currency={data.currency} hideSpend={data.hideSpend} />
             {data.upsellTier && <LockedGallery tier={data.upsellTier} />}
           </div>
         ) : data.level === "compare" ? (
-          <GalleryToCompare data={data} fit={on} />
+          <GalleryToCompare data={data} fit={false} />
         ) : (
-          <CreativeGallery data={data} fit={on} />
+          <CreativeGallery data={data} />
         )
       }
     </FitFrame>

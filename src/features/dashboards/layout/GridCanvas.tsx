@@ -204,10 +204,12 @@ export function GridCanvas({
       if (!el) continue;
       const { need: n, hidden } = blockNeed(el);
       need.set(it.id, n);
+      // criativos: todos os cards seguem no scroll da página, então o bloco cresce com eles
+      const grows = !!el.querySelector("[data-cresce-pagina]");
       const h = el.getBoundingClientRect().height;
       // lista comprida num bloco de bom tamanho rola dentro dele (como sempre); corte é bloco baixo
       // demais para o que mostra, ou conteúdo escondido sem rolagem
-      if (n > h + 4 && (h < CUT_MIN_HEIGHT || hidden || naturalRows)) cut = true;
+      if (n > h + 4 && (h < CUT_MIN_HEIGHT || hidden || naturalRows || grows)) cut = true;
     }
     if (!cut) return;
     // poucas passadas: um bloco que cresce junto com a altura dele não pode prender a tela num laço
