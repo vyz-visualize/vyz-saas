@@ -8,6 +8,7 @@ import { hasRole } from "@/features/workspace/session";
 import { requireWorkspace } from "@/server/auth/workspace";
 import { listDashboards, listSourceOptions } from "@/server/dashboards/queries";
 import { listProjects } from "@/server/projects/queries";
+import { preloadListPreviews } from "@/server/dashboards/list-previews";
 import { goalMixOf } from "@/features/onboarding/objective";
 import { campaignSignals } from "@/server/onboarding/queries";
 
@@ -32,10 +33,13 @@ async function Lista({ searchParams }: Pick<PageProps<"/painel/dashboards">, "se
   // (o caminho montado aqui: projectHref mora num módulo de cliente e não pode ser chamado no servidor)
   if (session.currentProjectId && q.todos !== "1") redirect(`/painel/workspaces/${session.currentProjectId}/dashboards${q.novo === "1" ? "?novo=1" : ""}`);
   const [items, sources, projects, goalMix] = await Promise.all([listDashboards(), listSourceOptions(), listProjects(), campaignSignals(session.workspace.id).then(goalMixOf)]);
+  // as miniaturas dos primeiros cartões já vêm prontas (enquanto o esqueleto da página aparece)
+  const initialPreviews = await preloadListPreviews(items);
   const tier = session.access.tier ?? "base";
   return (
     <DashboardsList
       items={items}
+      initialPreviews={initialPreviews}
       limit={session.access.entitlements?.maxDashboards ?? 0}
       planLabel={TIER_LABEL[tier]}
       canEdit={hasRole(session.role, "member")}

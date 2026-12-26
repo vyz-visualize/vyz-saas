@@ -5,7 +5,7 @@
 // cima. Dashboard com conta ligada nunca mostra exemplo: enquanto os números reais não chegam
 // (ou se não há o que mostrar), quem chama mantém a faixa neutra.
 
-import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { Component, createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/kit";
 import { usePortalContainer } from "@/components/ui/portal";
@@ -47,6 +47,23 @@ export function previewLoader(load: LoadPreviews = fromServer): CardPreviewLoade
 /** A chave do que fica guardado: editar o dashboard (visual, abas, contas) pede a prévia de novo. */
 const keyOf = (d: Pick<DashboardListItem, "id" | "updatedAt">) => `${d.id}:${d.updatedAt}`;
 
+/**
+ * Prévias que o servidor já leu antes de mandar a lista, por chave `${id}:${updatedAt}` (null: não há
+ * o que mostrar). O cartão desenha com elas desde o primeiro quadro, no servidor e na hidratação.
+ */
+export type InitialPreviews = Record<string, DashboardPreviewData | null>;
+const InitialPreviewsContext = createContext<InitialPreviews | undefined>(undefined);
+export const InitialPreviewsProvider = InitialPreviewsContext.Provider;
+
+/**
+ * Guarda no navegador as prévias pré-carregadas, para o cartão não pedir de novo ao aparecer.
+ * Só no navegador: no servidor a fila é a mesma para todos os pedidos e guardaria dados de uma
+ * organização para outra (lá o cartão lê as prévias direto do contexto).
+ */
+export function seedPreviews(loader: CardPreviewLoader, initial: InitialPreviews | undefined) {
+  if (typeof window !== "undefined" && initial) loader.seed(initial);
+}
+
 const IDLE: PreviewState<DashboardPreviewData> = { status: "idle" };
 
 // ---- quem está na tela ---------------------------------------------------------------------
@@ -80,6 +97,13 @@ export type CardPreview = {
   real: PreviewNumbers | null;
   /** Carregando os números reais. */
   loading: boolean;
+  /**
+   * Ainda esperando os números reais (na fila ou carregando): o cartão mostra um esqueleto no
+   * lugar da miniatura. Falso quando já chegaram, quando não há o que mostrar ou quando falhou.
+   */
+  pending: boolean;
+  /** Os números vieram pré-carregados do servidor: a miniatura entra sem animação de aparecimento. */
+  preloaded: boolean;
   /** Pede os números reais na frente da fila (o mouse parou em cima). */
   hurry: () => void;
 };
@@ -92,11 +116,21 @@ export type CardPreview = {
 export function useCardPreview(d: Card, loader: CardPreviewLoader, ref: RefObject<Element | null>): CardPreview {
   const source = previewSource(d);
   const key = keyOf(d);
-  const state = useSyncExternalStore(
-    loader.subscribe,
-    () => (source === "real" ? loader.state(key) : IDLE),
-    () => IDLE,
-  );
+  const initial = useContext(InitialPreviewsContext);
+  const hasInitial = source === "real" && !!initial && Object.prototype.hasOwnProperty.call(initial, key);
+  // a mesma referência enquanto a prévia pré-carregada não muda (exigência do useSyncExternalStore)
+  const seeded = useMemo<PreviewState<DashboardPreviewData>>(() => {
+    if (!hasInitial) return IDLE;
+    const data = initial![key];
+    return data == null ? { status: "empty" } : { status: "ready", data };
+  }, [hasInitial, initial, key]);
+  const current = () => {
+    if (source !== "real") return IDLE;
+    const s = loader.state(key);
+    // antes de a fila do navegador saber desta chave, vale o que veio do servidor
+    return s.status === "idle" ? seeded : s;
+  };
+  const state = useSyncExternalStore(loader.subscribe, current, current);
   useEffect(() => {
     const el = ref.current;
     if (source !== "real" || !el) return;
@@ -111,6 +145,8 @@ export function useCardPreview(d: Card, loader: CardPreviewLoader, ref: RefObjec
     source,
     real: real && canPreview(d, real.real ? real.sourceExtras : undefined) ? real : null,
     loading: source === "real" && state.status === "loading",
+    pending: source === "real" && (state.status === "idle" || state.status === "loading"),
+    preloaded: hasInitial && initial![key] != null,
     hurry: () => {
       if (source === "real") loader.want(key, d.id, true);
     },
@@ -132,11 +168,11 @@ class PreviewBoundary extends Component<{ fallback: ReactNode; children: ReactNo
 }
 
 /** Miniatura do cartão com os números reais do dashboard. fallback: o que fica se o desenho falhar. */
-export function RealThumb({ d, numbers, fallback }: { d: Card; numbers: PreviewNumbers; fallback: ReactNode }) {
+export function RealThumb({ d, numbers, fallback, animate = true }: { d: Card; numbers: PreviewNumbers; fallback: ReactNode; /** Aparecer aos poucos (quando chega depois do cartão). */ animate?: boolean }) {
   return (
     <PreviewBoundary fallback={fallback}>
       <div className="relative" data-preview-thumb>
-        <ScaledPreview height={150} width={thumbWidth(d)} className="motion-safe:animate-[fade-in_200ms_var(--ease)_both]">
+        <ScaledPreview height={150} width={thumbWidth(d)} className={animate ? "motion-safe:animate-[fade-in_200ms_var(--ease)_both]" : ""}>
           <DashboardPreview d={d} numbers={numbers} mode="thumb" />
         </ScaledPreview>
         <span className="absolute bottom-2 left-2">

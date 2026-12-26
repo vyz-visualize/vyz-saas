@@ -20,7 +20,7 @@ import { anyDashboardTemplate } from "@/features/templates/live";
 import { deleteDashboard, duplicateDashboard } from "@/server/dashboards/actions";
 import { datasetFor, pageLayout } from "./data";
 import type { DashboardListItem } from "./model";
-import { PreviewPopup, previewLoader, RealThumb, useCardPreview, useHoverPreview, type CardPreviewLoader, type LoadPreviews } from "./preview/CardPreview";
+import { InitialPreviewsProvider, PreviewPopup, previewLoader, RealThumb, seedPreviews, useCardPreview, useHoverPreview, type CardPreviewLoader, type InitialPreviews, type LoadPreviews } from "./preview/CardPreview";
 import { SkinView } from "./skins";
 import { PageView } from "./widgets/PageView";
 import { makeContext } from "./widgets/Widgets";
@@ -54,8 +54,8 @@ export function DashboardThumb({ d }: { d: Pick<DashboardListItem, "templateId" 
 
 /**
  * Faixa neutra dos dashboards com dados reais: as contas que alimentam, sem consultar nada (e sem
- * desenho que pareça gráfico). Fica no cartão enquanto os números reais da prévia não chegam, e
- * de vez quando não há o que mostrar (nada sincronizado, falha na leitura).
+ * desenho que pareça gráfico). Fica no cartão quando não há o que mostrar (nada sincronizado,
+ * falha na leitura).
  */
 function LiveThumb({ d }: { d: DashboardListItem }) {
   const enabled = d.sources.filter((s) => s.isEnabled);
@@ -67,6 +67,14 @@ function LiveThumb({ d }: { d: DashboardListItem }) {
       <p className="relative line-clamp-2 text-[12.5px] text-fg-2">{enabled.length ? enabled.map((s) => s.name).join(" · ") : "Nenhuma conta ativa ligada"}</p>
     </div>
   );
+}
+
+/**
+ * Enquanto os números reais da prévia não chegam (cartões que o servidor não pré-carregou): um
+ * esqueleto discreto no espaço da miniatura, em vez da faixa das contas que sumiria depois.
+ */
+function ThumbSkeleton() {
+  return <div data-preview-skeleton aria-hidden className="h-[150px] animate-pulse bg-surface-2/60 motion-reduce:animate-none" />;
 }
 
 type Props = {
@@ -89,14 +97,21 @@ type Props = {
   used?: number;
   /** De onde vêm os números reais das prévias. Padrão: o servidor (só a bancada troca). */
   loadPreviews?: LoadPreviews;
+  /**
+   * Prévias que o servidor já leu, por chave `${id}:${updatedAt}`: os cartões abrem com a
+   * miniatura pronta, sem pedir de novo.
+   */
+  initialPreviews?: InitialPreviews;
   /** Investimento dos últimos 30 dias por tipo de campanha: o aviso no passo do objetivo. */
   goalMix?: GoalMix | null;
 };
 
-export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length, loadPreviews, goalMix }: Props) {
+export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier, pagesTier, openNew = false, brand, hasProject, workspaceName, used = items.length, loadPreviews, initialPreviews, goalMix }: Props) {
   const router = useRouter();
   // a fila das prévias e o que já chegou valem enquanto a página estiver aberta
   const previews = previewLoader(loadPreviews);
+  // antes do primeiro quadro dos cartões: o que veio pronto do servidor entra na fila, sem novo pedido
+  seedPreviews(previews, initialPreviews);
   const [creating, setCreating] = useState(openNew && canEdit && used < limit);
   // ?novo=1 com a lista já montada (voltar para cá pelo Início, ou a página guardada pelo Next): abre também
   const [seenOpenNew, setSeenOpenNew] = useState(openNew);
@@ -136,6 +151,7 @@ export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier
     });
 
   return (
+    <InitialPreviewsProvider value={initialPreviews}>
     <div className="space-y-6">
       <PageHeader
         title="Dashboards"
@@ -207,6 +223,7 @@ export function DashboardsList({ items, limit, planLabel, canEdit, sources, tier
       <ChangeTemplateModal dashboard={switching} tier={tier} onClose={() => setSwitching(null)} />
       <DeleteDashboardModal dashboard={removing} pending={pending} error={error} onConfirm={remove} onClose={() => setRemoving(null)} />
     </div>
+    </InitialPreviewsProvider>
   );
 }
 
@@ -232,12 +249,15 @@ function DashboardCard({ d, previews, brand, canEdit, atLimit, onEdit, onDuplica
   // o popup abre com o mouse parado no link; o menu "..." fica fora dele (ir até o menu fecha o popup)
   const hover = useHoverPreview(card, preview);
   const neutral = <LiveThumb d={d} />;
+  // com conta ativa: a miniatura real; enquanto ela não chega, o esqueleto; a faixa das contas só
+  // quando a leitura terminou sem nada a mostrar (ou falhou)
+  const thumb = preview.source === "sample" ? <DashboardThumb d={d} /> : preview.real ? <RealThumb d={d} numbers={preview.real} fallback={neutral} animate={!preview.preloaded} /> : preview.pending ? <ThumbSkeleton /> : neutral;
   return (
     <li ref={card} className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-card transition-[border-color,box-shadow] duration-200 hover:border-fg-2/40 hover:shadow-pop">
       <Link href={`/painel/dashboards/${d.id}`} className="flex flex-1 flex-col rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset" {...hover.handlers}>
         <div className="relative overflow-hidden border-b border-line">
-          {/* com conta ativa, nada de números de exemplo: a miniatura é a do próprio dashboard com os números reais dele; até eles chegarem (ou sem nada a mostrar), a faixa neutra das contas */}
-          {preview.source === "sample" ? <DashboardThumb d={d} /> : preview.real ? <RealThumb d={d} numbers={preview.real} fallback={neutral} /> : neutral}
+          {/* com conta ativa, nada de números de exemplo: a miniatura é a do próprio dashboard com os números reais dele; sem nada a mostrar, a faixa neutra das contas */}
+          {thumb}
           {preview.source === "sample" && (
             <span className="absolute bottom-2 left-2">
               <Badge tone="neutral" className="bg-card ring-1 ring-line">

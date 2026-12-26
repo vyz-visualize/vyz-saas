@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 
 // A lista de dashboards com as prévias: dashboard com conta ativa nunca mostra números de
-// exemplo. Enquanto os reais não chegam (e quando não há o que mostrar, ou a leitura falha),
-// fica a faixa neutra das contas; quando chegam, a miniatura é desenhada com eles. Sem conta,
+// exemplo. Enquanto os reais não chegam, fica um esqueleto no lugar da miniatura; quando não há o
+// que mostrar (ou a leitura falha), fica a faixa neutra das contas; quando chegam, a miniatura é
+// desenhada com eles. O que o servidor pré-carregou já aparece no primeiro quadro. Sem conta,
 // a amostra com o selo.
 
-import { act, createElement } from "react";
+import { act, createElement, type ComponentProps } from "react";
+import { renderToString } from "react-dom/server";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { sampleRows } from "@/features/analytics/preview";
@@ -82,12 +84,12 @@ const realData = (): DashboardPreviewData => ({
   brand: { color: "", hideVyz: false },
 });
 
-async function mount(items: DashboardListItem[], loadPreviews: LoadPreviews) {
+async function mount(items: DashboardListItem[], loadPreviews: LoadPreviews, initialPreviews?: ComponentProps<typeof DashboardsList>["initialPreviews"]) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   await act(async () =>
-    root.render(createElement(DashboardsList, { items, limit: 10, planLabel: "Padrão", canEdit: false, sources: [], tier: "pro", pagesTier: "pro", brand: { color: "", logoUrl: null, canEdit: false }, hasProject: true, loadPreviews })),
+    root.render(createElement(DashboardsList, { items, limit: 10, planLabel: "Padrão", canEdit: false, sources: [], tier: "pro", pagesTier: "pro", brand: { color: "", logoUrl: null, canEdit: false }, hasProject: true, loadPreviews, initialPreviews })),
   );
   return {
     card: (id: string) => host.querySelector(`a[href="/painel/dashboards/${id}"]`)!,
@@ -110,7 +112,7 @@ describe("prévia na lista de dashboards", () => {
     expect(sampleSpend).not.toBe(realSpend);
   });
 
-  it("com conta ativa, enquanto os números reais não chegam: a faixa neutra, sem exemplo", async () => {
+  it("com conta ativa, enquanto os números reais não chegam: um esqueleto, sem a faixa das contas nem exemplo", async () => {
     const asked: string[][] = [];
     const never: LoadPreviews = (ids) => {
       asked.push(ids);
@@ -119,8 +121,9 @@ describe("prévia na lista de dashboards", () => {
     const list = await mount([item("real", true), item("amostra", false)], never);
     await list.settle();
     const card = list.card("real");
-    expect(card.textContent).toContain("Dados reais · 1 conta");
-    expect(card.textContent).toContain("Conta da Loja Verde");
+    expect(card.querySelector("[data-preview-skeleton]")).not.toBeNull();
+    expect(card.textContent).not.toContain("Dados reais · 1 conta");
+    expect(card.textContent).not.toContain("Conta da Loja Verde");
     expect(card.textContent).not.toContain("Amostra");
     expect(card.textContent).not.toContain(sampleSpend);
     expect(card.querySelector("[data-preview-thumb]")).toBeNull();
@@ -154,6 +157,8 @@ describe("prévia na lista de dashboards", () => {
     await list.settle();
     expect(asked).toEqual([["perto"]]);
     expect(list.card("longe").querySelector("[data-preview-thumb]")).toBeNull();
+    // fora da tela e ainda sem pedido: o esqueleto, não a faixa das contas
+    expect(list.card("longe").querySelector("[data-preview-skeleton]")).not.toBeNull();
     onScreen = () => true;
     await act(async () => scrolled());
     await list.settle();
@@ -177,6 +182,56 @@ describe("prévia na lista de dashboards", () => {
     expect(failed.card("falha").textContent).toContain("Dados reais · 1 conta");
     expect(failed.card("falha").textContent).not.toContain("Amostra");
     await failed.unmount();
+  });
+
+  const key = (id: string) => `${id}:${item(id, true).updatedAt}`;
+
+  it("pré-carregada no servidor: a miniatura real já vem no primeiro quadro (HTML do servidor), sem esqueleto nem faixa", () => {
+    const html = renderToString(
+      createElement(DashboardsList, {
+        items: [item("pronta", true), item("semdado", true)],
+        limit: 10,
+        planLabel: "Padrão",
+        canEdit: false,
+        sources: [],
+        tier: "pro",
+        pagesTier: "pro",
+        brand: { color: "", logoUrl: null, canEdit: false },
+        hasProject: true,
+        loadPreviews: () => new Promise<Record<string, DashboardPreviewData | null>>(() => {}),
+        initialPreviews: { [key("pronta")]: realData(), [key("semdado")]: null },
+      }),
+    );
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    const pronta = host.querySelector('a[href="/painel/dashboards/pronta"]')!;
+    expect(pronta.querySelector("[data-preview-thumb]")).not.toBeNull();
+    expect(pronta.textContent).toContain(realSpend);
+    expect(pronta.querySelector("[data-preview-skeleton]")).toBeNull();
+    // pré-carregada: entra direto, sem a animação de aparecimento
+    expect(pronta.querySelector("[data-preview-thumb] > div")!.className).not.toContain("fade-in");
+    // o servidor disse que não há o que mostrar: a faixa neutra das contas, sem esqueleto
+    const semdado = host.querySelector('a[href="/painel/dashboards/semdado"]')!;
+    expect(semdado.textContent).toContain("Dados reais · 1 conta");
+    expect(semdado.querySelector("[data-preview-skeleton]")).toBeNull();
+  });
+
+  it("pré-carregada no servidor: no navegador a miniatura real aparece direto e não é pedida de novo", async () => {
+    const asked: string[][] = [];
+    const load: LoadPreviews = (ids) => {
+      asked.push(ids);
+      return new Promise(() => {});
+    };
+    const list = await mount([item("pronta", true), item("depois", true)], load, { [key("pronta")]: realData() });
+    await list.settle();
+    const pronta = list.card("pronta");
+    expect(pronta.querySelector("[data-preview-thumb]")).not.toBeNull();
+    expect(pronta.textContent).toContain(realSpend);
+    expect(pronta.textContent).not.toContain("Conta da Loja Verde");
+    // só o cartão que não veio pré-carregado é pedido; enquanto isso, o esqueleto
+    expect(asked).toEqual([["depois"]]);
+    expect(list.card("depois").querySelector("[data-preview-skeleton]")).not.toBeNull();
+    await list.unmount();
   });
 });
 

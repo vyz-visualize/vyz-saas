@@ -8,6 +8,7 @@ import { goalMixOf } from "@/features/onboarding/objective";
 import { requireWorkspace } from "@/server/auth/workspace";
 import { campaignSignals } from "@/server/onboarding/queries";
 import { getProjectDashboards, getProjectSummary } from "@/server/projects/detail";
+import { preloadListPreviews } from "@/server/dashboards/list-previews";
 
 export const metadata: Metadata = { title: "Dashboards do workspace" };
 
@@ -26,9 +27,12 @@ async function View({ params, searchParams }: Pick<PageProps<"/painel/workspaces
   // o tipo das campanhas (vendas, leads) dos últimos 30 dias: o aviso no passo do objetivo do novo dashboard
   const [summary, data, query, goalMix] = await Promise.all([getProjectSummary(id), getProjectDashboards(id), searchParams, campaignSignals(session.workspace.id).then(goalMixOf)]);
   if (!summary) notFound();
+  // as miniaturas dos primeiros cartões já vêm prontas (enquanto o esqueleto da página aparece)
+  const initialPreviews = await preloadListPreviews(data.items);
   return (
     <DashboardsList
       items={data.items}
+      initialPreviews={initialPreviews}
       used={data.used}
       limit={data.limit}
       planLabel={data.planLabel}

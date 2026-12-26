@@ -340,7 +340,7 @@ export function Planos() {
         <div className="mt-8 flex flex-col gap-3 text-sm text-fg-2 sm:flex-row sm:items-center sm:justify-between">
           <p>
             {product === "dash"
-              ? "Valores em reais · operação grande, marca própria ou implementação sob medida: plano Personalizado, sob consulta."
+              ? "Valores em reais · operação grande ou implementação sob medida: plano Personalizado, sob consulta."
               : "Valores em reais · mais páginas e domínio próprio você liga dentro do painel"}
           </p>
           <a href={waLink(MSG_SPECIALIST)} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-track-origem="planos" className={`${btn.ghost} -ml-3 w-fit sm:ml-0`}>
