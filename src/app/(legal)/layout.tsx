@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/public-store-links";
 
 // Páginas legais: texto corrido, sem motion. Os links ficam no rodapé, no checkout e no app.
 // indexáveis desde já: a raiz é noindex (a home só abre com SITE_INDEXABLE), estas não
@@ -22,6 +23,13 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         </article>
       </main>
       <footer className="border-t border-line px-4 py-5 text-center text-[13px] text-fg-2">
+        <p className="mb-2">
+          <span className="font-medium text-fg">Aplicativo</span>
+          {" · "}
+          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-accent">Baixar na App Store</a>
+          {" · "}
+          <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-accent">Disponível no Google Play</a>
+        </p>
         <Link href="/termos" className="hover:text-accent">Termos de Uso</Link>
         {" · "}
         <Link href="/privacidade" className="hover:text-accent">Política de Privacidade</Link>

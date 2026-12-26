@@ -4,6 +4,7 @@ import { useInView } from "motion/react";
 import Link from "next/link";
 import { useRef, useSyncExternalStore } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { StoreBadges } from "@/features/marketing/StoreBadges";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { COMPANY, companyIdentity } from "@/features/legal/company";
 import { BILLING_LIVE } from "@/lib/flags";
@@ -31,8 +32,12 @@ export function Footer() {
         <p className="mt-6 text-center text-[clamp(1rem,2.6vw,1.75rem)] font-medium tracking-[0.34em] text-fg" aria-hidden>
           vyzualize
         </p>
+        <div className="mt-12 flex flex-col items-center gap-4 border-t border-line pt-8">
+          <p className="label-caps text-[12px] text-fg-2">Aplicativo</p>
+          <StoreBadges size="sm" className="justify-center" />
+        </div>
         {/* comparativos de fundo de funil: links discretos, antes da linha legal */}
-        <nav aria-label="Comparativos" className="mt-12 flex flex-col items-center gap-3 border-t border-line pt-6 text-sm text-fg-2 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-5">
+        <nav aria-label="Comparativos" className="mt-8 flex flex-col items-center gap-3 border-t border-line pt-6 text-sm text-fg-2 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-5">
           <span className="label-caps text-[12px]">Comparativos</span>
           <Link href="/vs/reportei" className="transition-colors hover:text-accent">Vyzualize vs Reportei</Link>
           <Link href="/vs/mlabs-analytics" className="transition-colors hover:text-accent">Vyzualize vs mLabs Analytics</Link>
