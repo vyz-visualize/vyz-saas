@@ -10,7 +10,7 @@
 // O workspace aberto é o do endereço (/painel/workspaces/<id>/...) ou, fora dele, o último
 // aberto (cookie vyz-project). Fonte única do menu lateral, da barra do celular e da folha "Mais".
 
-import { Activity, BarChart3, FolderKanban, Gem, Home, Inbox, LayoutGrid, ListChecks, PanelsTopLeft, Plug, Settings, Settings2, Share2, ShieldCheck, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, Building2, FolderKanban, Gem, Home, Inbox, LayoutGrid, ListChecks, PanelsTopLeft, Plug, Settings, Settings2, Share2, ShieldCheck, Users, Workflow } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { createContext, use } from "react";
 import { ACTIVE_PROJECT_COOKIE } from "@/lib/supabase/cookies";
@@ -115,6 +115,7 @@ function dashGroups(project: OpenProject | null): NavGroup[] {
       icon: Workflow,
       items: [
         { href: "/painel/a-fazer", label: "A Fazer", icon: ListChecks },
+        { href: "/painel/grupos", label: "Grupos / Franquias", icon: Building2 },
         { href: "/painel/compartilhar", label: "Compartilhar", icon: Share2 },
       ],
     },

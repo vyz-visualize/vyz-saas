@@ -12,6 +12,7 @@ import { formatValue, money, moneyCompact } from "../format";
 import type { CreativeVM, CreativesData } from "../types";
 import { Roas, Thumb } from "../ui";
 import { resultTitle } from "./objectives";
+import { fatigueFromCreative } from "./intelligence";
 
 type Data = Pick<CreativesData, "gallery" | "hideSpend" | "currency" | "breakEvenRoas">;
 
@@ -74,7 +75,8 @@ function Body({ c, data }: { c: CreativeVM; data: Data }) {
           {!hideSpend && (c.hasRevenue ? <Tile label="ROAS" value={<Roas value={c.roas} breakEven={breakEvenRoas} />} /> : <Tile label="Custo por resultado" value={money(c.costPerResult, currency)} />)}
           <Tile label="CTR do link" value={formatValue(c.linkCtr, "pct")} />
           <Tile label="Frequência média" value={c.frequency == null ? "—" : decimal(c.frequency, 2)} />
-          <Tile label="Retenção 3 s" value={c.hookRate == null ? "—" : pct(c.hookRate, 0)} note={c.holdRate != null ? `${pct(c.holdRate, 0)} seguem até o ThruPlay` : undefined} />
+          <Tile label="Hook Rate (3 s)" value={c.hookRate == null ? "—" : pct(c.hookRate, 0)} note="Views 3 s ÷ impressões" />
+          <Tile label="Hold Rate" value={c.holdRate == null ? "—" : pct(c.holdRate, 0)} note="ThruPlays ÷ views 3 s" />
         </dl>
 
         <section className="rounded-[14px] border border-line p-3.5">
@@ -142,11 +144,15 @@ function Body({ c, data }: { c: CreativeVM; data: Data }) {
           </section>
         )}
 
-        {c.fatigue && (
-          <p className="rounded-[12px] bg-error-soft px-3 py-2.5 text-[12.5px] leading-snug text-error-fg">
-            <strong>Sinal de cansaço:</strong> na segunda metade do período, a frequência subiu {pct(c.fatigue.frequencyChange, 0)} e o CTR caiu {pct(Math.abs(c.fatigue.ctrChange), 0)}. Hora de renovar o criativo ou abrir público.
-          </p>
-        )}
+        {(() => {
+          const f = fatigueFromCreative(c);
+          const boxCls = f.status === "fatigued" ? "bg-error-soft text-error-fg" : f.status === "attention" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+          return (
+            <p className={`rounded-[12px] px-3 py-2.5 text-[12.5px] leading-snug ${boxCls}`}>
+              <strong>Fadiga criativa — {f.label}:</strong> {f.reason}
+            </p>
+          );
+        })()}
       </div>
     </div>
   );

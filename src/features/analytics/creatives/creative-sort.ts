@@ -1,3 +1,4 @@
+import { fatigueFromCreative } from "./intelligence";
 // Ordenação dos criativos por métrica de performance, igual em todos os dashboards e visuais.
 // Cada métrica começa na direção natural de quem analisa (Investimento, CTR, ROAS, resultados:
 // maior primeiro; CPM, CPC, custo por resultado: menor primeiro) e o botão ao lado inverte.
@@ -19,6 +20,8 @@ export type CreativeSortId =
   | "roas"
   | "thruplays"
   | "hookRate"
+  | "holdRate"
+  | "fatigue"
   | "p25"
   | "p50"
   | "p75"
@@ -45,6 +48,8 @@ export type SortMetrics = {
   roas: number | null;
   thruplays: number | null;
   hookRate: number | null;
+  holdRate?: number | null;
+  fatigue?: number | null;
   p25: number | null;
   p50: number | null;
   p75: number | null;
@@ -87,6 +92,8 @@ const NATURAL: Record<CreativeSortId, SortDir> = {
   roas: "desc",
   thruplays: "desc",
   hookRate: "desc",
+  holdRate: "desc",
+  fatigue: "desc",
   p25: "desc",
   p50: "desc",
   p75: "desc",
@@ -95,9 +102,9 @@ const NATURAL: Record<CreativeSortId, SortDir> = {
 export const naturalDir = (id: CreativeSortId): SortDir => NATURAL[id];
 
 const SPEND_METRICS = new Set<CreativeSortId>(["spend", "cpm", "cpc", "costPerResult", "revenue", "roas"]);
-const VIDEO_METRICS = new Set<CreativeSortId>(["thruplays", "hookRate", "p25", "p50", "p75", "p100"]);
+const VIDEO_METRICS = new Set<CreativeSortId>(["thruplays", "hookRate", "holdRate", "p25", "p50", "p75", "p100"]);
 
-const ORDER: CreativeSortId[] = ["spend", "results", "costPerResult", "ctr", "cpc", "cpm", "impressions", "clicks", "reach", "frequency", "convRate", "revenue", "roas", "thruplays", "hookRate", "p25", "p50", "p75", "p100"];
+const ORDER: CreativeSortId[] = ["spend", "results", "costPerResult", "ctr", "cpc", "cpm", "impressions", "clicks", "reach", "frequency", "convRate", "revenue", "roas", "thruplays", "hookRate", "holdRate", "fatigue", "p25", "p50", "p75", "p100"];
 
 export function metricValue(m: SortMetrics, id: CreativeSortId): number | null {
   switch (id) {
@@ -131,6 +138,10 @@ export function metricValue(m: SortMetrics, id: CreativeSortId): number | null {
       return num(m.thruplays);
     case "hookRate":
       return num(m.hookRate);
+    case "holdRate":
+      return num(m.holdRate);
+    case "fatigue":
+      return num(m.fatigue);
     case "p25":
       return num(m.p25);
     case "p50":
@@ -163,7 +174,9 @@ export function sortOptions(list: readonly SortMetrics[], opts: { hideSpend?: bo
     revenue: "Receita",
     roas: "ROAS",
     thruplays: "ThruPlays",
-    hookRate: "Retenção 3 s",
+    hookRate: "Hook Rate (3 s)",
+    holdRate: "Hold Rate",
+    fatigue: "Fadiga criativa",
     p25: "Retenção 25%",
     p50: "Retenção 50%",
     p75: "Retenção 75%",
@@ -171,7 +184,7 @@ export function sortOptions(list: readonly SortMetrics[], opts: { hideSpend?: bo
   };
   return ORDER.filter((id) => {
     if (opts.hideSpend && SPEND_METRICS.has(id)) return false;
-    if (VIDEO_METRICS.has(id) || id === "reach" || id === "revenue" || id === "roas" || id === "convRate") return list.some((m) => metricValue(m, id) != null);
+    if (VIDEO_METRICS.has(id) || id === "reach" || id === "revenue" || id === "roas" || id === "convRate" || id === "fatigue") return list.some((m) => metricValue(m, id) != null);
     return list.length > 0 && (list.some((m) => metricValue(m, id) != null) || id === "results");
   }).map((id) => ({ id, label: names[id], natural: NATURAL[id] }));
 }
@@ -213,6 +226,8 @@ export function metricsOfDataset(c: DatasetCreative, resultLabel: string): SortM
     roas: null,
     thruplays: v ? v.p100 : null,
     hookRate: v ? ratio(v.views, c.impressions) : null,
+    holdRate: v ? ratio(v.p100, v.views) : null,
+    fatigue: null,
     p25: v ? ratio(v.p25, v.views) : null,
     p50: v ? ratio(v.p50, v.views) : null,
     p75: v ? ratio(v.p75, v.views) : null,
@@ -231,6 +246,8 @@ type GalleryCreative = {
   costPerResult: number | null;
   hasRevenue: boolean;
   hookRate: number | null;
+  holdRate?: number | null;
+  fatigue?: { frequencyChange: number; ctrChange: number } | null;
   raw?: { impressions: number; reach: number | null; clicks: number; linkClicks: number | null; cpm: number | null; cpc: number | null; thruplays: number | null; p25: number | null; p50: number | null; p75: number | null; p100: number | null };
 };
 
@@ -255,6 +272,8 @@ export function metricsOfGallery(c: GalleryCreative): SortMetrics {
     roas: c.hasRevenue ? c.roas : null,
     thruplays: r?.thruplays ?? null,
     hookRate: c.hookRate,
+    holdRate: c.holdRate ?? null,
+    fatigue: fatigueFromCreative({ fatigue: c.fatigue ?? null, frequency: c.frequency, linkCtr: c.linkCtr, raw: r ? { impressions: r.impressions } as never : undefined }).score,
     p25: r?.p25 ?? null,
     p50: r?.p50 ?? null,
     p75: r?.p75 ?? null,
@@ -277,6 +296,8 @@ type CardLike = {
   p75: number | null;
   p100: number | null;
   hookRate: number | null;
+  holdRate?: number | null;
+  fatigue?: { frequencyChange: number; ctrChange: number } | null;
   result: { label: string; value: number | null };
   costPerResult: number | null;
   revenue: number | null;
@@ -301,6 +322,8 @@ export function metricsOfCard(c: CardLike): SortMetrics {
     roas: c.roas ?? (c.revenue != null ? ratio(c.revenue, c.spend) : null),
     thruplays: c.thruplays,
     hookRate: c.hookRate,
+    holdRate: c.holdRate ?? null,
+    fatigue: fatigueFromCreative({ fatigue: c.fatigue ?? null, frequency: c.frequency, linkCtr: c.linkCtr, raw: c.impressions != null ? { impressions: c.impressions } as never : undefined }).score,
     p25: c.p25,
     p50: c.p50,
     p75: c.p75,

@@ -22,6 +22,8 @@ import { VisitTracker } from "@/features/share/VisitTracker";
 import { openSharedDashboard } from "@/server/share/public";
 import { TrackingChip } from "@/features/tracking/TrackingChip";
 import { loadDashboardTracking } from "@/server/tracking/queries";
+import { PortalMilestonesAndGoals } from "@/features/portal/PortalMilestonesAndGoals";
+import { loadDashboardPortalBundle } from "@/server/portal/queries";
 
 // Sem título com o nome do dashboard: o link pode circular.
 export const metadata: Metadata = { title: "Dashboard compartilhado", referrer: "no-referrer" };
@@ -50,6 +52,24 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   // LGPD: quem abre sabe que a visita fica registrada (aba Acessos de quem compartilhou)
   const note = "Somente leitura · dados das contas conectadas · as visitas ficam registradas para quem compartilhou";
 
+  const portalBundle = await loadDashboardPortalBundle(d.id, { db: shared.db, clientOnly: true }).catch(() => ({
+    annotations: [],
+    goals: [],
+    actuals: { spend: null, leads: null, conversions: null, revenue: null, cpa: null, roas: null, ctr: null, clicks: null },
+  }));
+  const clientPortalExtras =
+    portalBundle.annotations.length > 0 || portalBundle.goals.length > 0 ? (
+      <div className="mt-6">
+        <PortalMilestonesAndGoals
+          dashboardId={d.id}
+          initialAnnotations={portalBundle.annotations}
+          initialGoals={portalBundle.goals}
+          actuals={portalBundle.actuals}
+          canEdit={false}
+        />
+      </div>
+    ) : null;
+
   if (d.live) {
     return (
       <VisitTracker token={token}>
@@ -70,6 +90,7 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
               toolbar={<PeriodNav period={period} customDays={customDays} range={range} />}
             />
           </Suspense>
+          {clientPortalExtras}
         </PublicShell>
       </VisitTracker>
     );
@@ -88,7 +109,8 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
   const tracking = await loadDashboardTracking(shared.workspaceId, d.id, shared.db);
   const showTracking = tracking?.show ? tracking : null;
   return (
-    <PublicSampleDashboard
+    <>
+      <PublicSampleDashboard
       token={token}
       shell={{ brand: shared.brand, note }}
       coverage={coverage}
@@ -121,6 +143,8 @@ export default async function Page({ params, searchParams }: PageProps<"/r/[toke
       trackingChip={showTracking ? <TrackingChip status={{ ...showTracking.status, notices: [] }} /> : undefined}
       trackingInPresent={!!showTracking}
       trackingAlerts={showTracking?.status.alerts}
-    />
+      />
+      {clientPortalExtras && <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">{clientPortalExtras}</div>}
+    </>
   );
 }

@@ -34,6 +34,7 @@ export type CardCreative = {
   p75: number | null;
   p100: number | null;
   hookRate: number | null;
+  holdRate?: number | null;
   /** O resultado do objetivo da campanha (com o nome dele) e o custo de cada um. */
   result: { label: string; value: number | null };
   costPerResult: number | null;
@@ -67,7 +68,8 @@ export const CARD_METRICS: CardMetric[] = [
   { id: "p50", label: "Retenção 50%", group: "video", format: "pct", videoOnly: true, help: "Parte de quem viu 3 s que chegou à metade do vídeo.", value: (c) => c.p50 },
   { id: "p75", label: "Retenção 75%", group: "video", format: "pct", videoOnly: true, help: "Parte de quem viu 3 s que chegou a 75% do vídeo.", value: (c) => c.p75 },
   { id: "p100", label: "Retenção 100%", group: "video", format: "pct", videoOnly: true, help: "Parte de quem viu 3 s que chegou ao fim do vídeo.", value: (c) => c.p100 },
-  { id: "hookRate", label: "Hook rate (3 s)", group: "video", format: "pct", videoOnly: true, help: "Visualizações de 3 s por impressão.", value: (c) => c.hookRate },
+  { id: "hookRate", label: "Hook Rate (3 s)", group: "video", format: "pct", videoOnly: true, help: "Visualizações de 3 s por impressão.", value: (c) => c.hookRate },
+  { id: "holdRate", label: "Hold Rate (ThruPlay)", group: "video", format: "pct", videoOnly: true, help: "ThruPlays divididos pelas visualizações de 3 s.", value: (c) => c.holdRate ?? null },
   { id: "result", label: "Resultado", group: "resultado", format: "int", help: "O resultado principal do objetivo da campanha (vendas, leads, conversas…).", value: (c) => c.result.value },
   { id: "costPerResult", label: "Custo por resultado", group: "resultado", format: "money", spendDerived: true, help: "Investimento por resultado. Sem resultado, fica em branco.", value: (c) => (c.result.value ? div(c.spend, c.result.value) : null) },
   { id: "convRate", label: "Taxa de conversão", group: "resultado", format: "pct", help: "Resultados por clique no link.", value: (c) => div(c.result.value, c.linkClicks) },
@@ -130,6 +132,7 @@ const SHORT: Record<string, string> = {
   p75: "Ret. 75%",
   p100: "Ret. 100%",
   hookRate: "Hook 3 s",
+  holdRate: "Hold Rate",
   convRate: "Conv. %",
   revenue: "Receita",
   roas: "ROAS",
@@ -190,6 +193,7 @@ export function fromGallery(list: readonly CreativeVM[]): CardCreative[] {
     p75: c.raw?.p75 ?? null,
     p100: c.raw?.p100 ?? null,
     hookRate: c.hookRate,
+    holdRate: c.holdRate,
     result: c.result,
     costPerResult: c.costPerResult,
     revenue: c.hasRevenue ? c.value : null,
@@ -228,6 +232,7 @@ export function fromDataset(ds: Pick<Dataset, "creatives">, resultLabel: string)
       p75: v ? div(v.p75, v.views) : null,
       p100: v ? div(v.p100, v.views) : null,
       hookRate: v ? div(v.views, c.impressions) : null,
+      holdRate: v ? div(v.p100, v.views) : null,
       result: { label: resultLabel.toLowerCase(), value: c.conversions },
       costPerResult: c.conversions > 0 ? c.spend / c.conversions : null,
       // o conjunto do dashboard não tem a receita por criativo

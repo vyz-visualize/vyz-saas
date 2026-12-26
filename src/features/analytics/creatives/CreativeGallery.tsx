@@ -24,6 +24,7 @@ import { CreativeDetail } from "./CreativeDetail";
 import { resultTitle } from "./objectives";
 import { CreativeSortControl, useCreativeSort } from "./CreativeSortControl";
 import { metricsOfGallery } from "./creative-sort";
+import { fatigueFromCreative } from "./intelligence";
 
 type Props = {
   data: Pick<CreativesData, "gallery" | "hideSpend" | "currency" | "breakEvenRoas">;
@@ -44,7 +45,9 @@ export function CreativeGallery({ data, compareHref }: Props) {
   const list = sort.sorted;
   const [picked, setPicked] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const tired = gallery.filter((c) => c.fatigue);
+  const assessments = new Map(gallery.map((c) => [c.id, fatigueFromCreative(c)]));
+  const tired = gallery.filter((c) => assessments.get(c.id)?.status === "fatigued");
+  const attention = gallery.filter((c) => assessments.get(c.id)?.status === "attention");
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p));
   if (!gallery.length) return <EmptyGallery filtered={filtered} />;
   const compareReady = !!compareHref && picked.length >= MIN_COMPARE;
@@ -57,7 +60,15 @@ export function CreativeGallery({ data, compareHref }: Props) {
             <>
               {" · "}
               <span className="font-semibold text-error-fg">
-                {tired.length === 1 ? "1 mostra" : `${tired.length} mostram`} sinal de cansaço
+                {tired.length === 1 ? "1 em fadiga" : `${tired.length} em fadiga`}
+              </span>
+            </>
+          )}
+          {attention.length > 0 && (
+            <>
+              {" · "}
+              <span className="font-semibold text-amber-600 dark:text-amber-400">
+                {attention.length === 1 ? "1 em atenção" : `${attention.length} em atenção`}
               </span>
             </>
           )}
@@ -109,7 +120,9 @@ function CreativeCard({ c, data, compare, onDetail, fill, rank }: { c: CreativeV
   const filters = useDashFilters();
   const clickable = !!filters?.interactive;
   const tone = filterTone(filters, "ads", c.id);
-  const tiredText = c.fatigue ? `Cansando: frequência ${pct(c.fatigue.frequencyChange, 0)} maior e CTR ${pct(Math.abs(c.fatigue.ctrChange), 0)} menor na 2ª metade do período. Renove o criativo.` : null;
+  const fatigueInfo = fatigueFromCreative(c);
+  const tiredText = fatigueInfo.status === "fatigued" ? fatigueInfo.reason : null;
+  const fatigueBadgeClass = fatigueInfo.status === "fatigued" ? "bg-error text-white" : fatigueInfo.status === "attention" ? "bg-amber-500 text-black" : "bg-emerald-600/90 text-white";
   return (
     // no encaixe, o cartão é um contêiner com altura: o que é detalhe some quando a fileira é baixa (janela pequena)
     <div className={fill ? "h-full [container-type:size]" : "h-full"}>
@@ -123,7 +136,7 @@ function CreativeCard({ c, data, compare, onDetail, fill, rank }: { c: CreativeV
               }
             : undefined
         }
-        className={`flex h-full flex-col overflow-hidden rounded-[16px] border bg-card transition-[border-color,box-shadow] duration-150 hover:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.55)] ${clickable ? "cursor-pointer" : ""} ${tone === "selected" ? "border-accent ring-2 ring-accent" : c.fatigue ? "border-error/40" : "border-line hover:border-fg-2/40"} ${tone === "dimmed" ? "opacity-45" : ""}`}
+        className={`flex h-full flex-col overflow-hidden rounded-[16px] border bg-card transition-[border-color,box-shadow] duration-150 hover:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.55)] ${clickable ? "cursor-pointer" : ""} ${tone === "selected" ? "border-accent ring-2 ring-accent" : fatigueInfo.status === "fatigued" ? "border-error/40" : "border-line hover:border-fg-2/40"} ${tone === "dimmed" ? "opacity-45" : ""}`}
         aria-label={c.name}
       >
         {/* a imagem do criativo (vídeo: a capa): o maior elemento do cartão */}
@@ -134,11 +147,9 @@ function CreativeCard({ c, data, compare, onDetail, fill, rank }: { c: CreativeV
           <span className="absolute top-2 right-2 rounded-chip bg-black/55 px-1.5 py-px text-[11px] font-semibold text-white tnum backdrop-blur-sm" title="Posição na ordem escolhida" aria-hidden>
             {rank}º
           </span>
-          {tiredText && (
-            <span title={tiredText} className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-chip bg-error px-1.5 py-px text-[10.5px] font-semibold text-white">
-              <Flame size={11} aria-hidden /> Cansando
-            </span>
-          )}
+          <span title={fatigueInfo.reason} className={`absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-chip px-1.5 py-px text-[10.5px] font-semibold ${fatigueBadgeClass}`}>
+            {fatigueInfo.status === "fatigued" && <Flame size={11} aria-hidden />} {fatigueInfo.label}
+          </span>
         </div>
         <div className="flex shrink-0 flex-col p-3">
           <div className="flex items-start justify-between gap-2">
@@ -165,6 +176,7 @@ function CreativeCard({ c, data, compare, onDetail, fill, rank }: { c: CreativeV
             <Metric extra label="CTR do link" value={formatValue(c.linkCtr, "pct")} />
             <Metric extra label="Freq. média" value={c.frequency == null ? "—" : decimal(c.frequency, 2)} />
             <Metric extra label="Retenção 3 s" help={RETENTION_HELP} value={c.hookRate == null ? "—" : pct(c.hookRate, 0)} />
+            <Metric extra label="Hold Rate" help="ThruPlays ÷ visualizações de 3 s." value={c.holdRate == null ? "—" : pct(c.holdRate, 0)} />
           </dl>
           <div className="mt-2.5 [@container(max-height:400px)]:hidden">
             <p className="mb-1 text-[10.5px] text-fg-2">CTR do link por dia</p>
