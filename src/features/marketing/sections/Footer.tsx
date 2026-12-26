@@ -31,7 +31,14 @@ export function Footer() {
         <p className="mt-6 text-center text-[clamp(1rem,2.6vw,1.75rem)] font-medium tracking-[0.34em] text-fg" aria-hidden>
           vyzualize
         </p>
-        <div className="mt-12 flex flex-col gap-4 border-t border-line pt-6 text-sm text-fg-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        {/* comparativos de fundo de funil: links discretos, antes da linha legal */}
+        <nav aria-label="Comparativos" className="mt-12 flex flex-col items-center gap-3 border-t border-line pt-6 text-sm text-fg-2 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-5">
+          <span className="label-caps text-[12px]">Comparativos</span>
+          <Link href="/vs/reportei" className="transition-colors hover:text-accent">Vyzualize vs Reportei</Link>
+          <Link href="/vs/mlabs-analytics" className="transition-colors hover:text-accent">Vyzualize vs mLabs Analytics</Link>
+          <Link href="/vs/looker-studio" className="transition-colors hover:text-accent">Vyzualize vs Looker Studio</Link>
+        </nav>
+        <div className="mt-6 flex flex-col gap-4 border-t border-line pt-6 text-sm text-fg-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="space-y-1">
             {/* "Simulação" sai quando a cobrança for de verdade (BILLING_LIVE) */}
             <p className="tnum">

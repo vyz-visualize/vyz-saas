@@ -7,7 +7,7 @@ import type { MetadataRoute } from "next";
 export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.vyzualize.com.br").replace(/\/+$/, "");
 
 /** Páginas públicas que entram no sitemap. */
-export const PUBLIC_PATHS = ["/", "/termos", "/privacidade", "/exclusao-de-dados"] as const;
+export const PUBLIC_PATHS = ["/", "/vs/reportei", "/vs/mlabs-analytics", "/vs/looker-studio", "/termos", "/privacidade", "/exclusao-de-dados"] as const;
 
 /** As páginas legais: indexáveis desde já, antes do lançamento. */
 export const LEGAL_PATHS = ["/termos", "/privacidade", "/exclusao-de-dados"] as const;
@@ -40,5 +40,9 @@ export function robotsFor(indexable: boolean, origin = SITE_ORIGIN): MetadataRou
 
 export function sitemapFor(indexable: boolean, origin = SITE_ORIGIN): MetadataRoute.Sitemap {
   const paths = indexable ? PUBLIC_PATHS : LEGAL_PATHS;
-  return paths.map((path) => ({ url: `${origin}${path === "/" ? "" : path}`, changeFrequency: path === "/" ? "weekly" : "yearly", priority: path === "/" ? 1 : 0.3 }));
+  return paths.map((path) => ({
+    url: `${origin}${path === "/" ? "" : path}`,
+    changeFrequency: path === "/" ? "weekly" : path.startsWith("/vs/") ? "monthly" : "yearly",
+    priority: path === "/" ? 1 : path.startsWith("/vs/") ? 0.7 : 0.3,
+  }));
 }

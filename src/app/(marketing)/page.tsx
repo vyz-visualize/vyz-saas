@@ -9,6 +9,7 @@ import { Hero } from "@/features/marketing/sections/Hero";
 import { Inteligencia } from "@/features/marketing/sections/Inteligencia";
 import { Intro } from "@/features/marketing/sections/Intro";
 import { Navbar } from "@/features/marketing/sections/Navbar";
+import { ObjecaoIa } from "@/features/marketing/sections/ObjecaoIa";
 import { Perguntas } from "@/features/marketing/sections/Perguntas";
 import { PorDentro } from "@/features/marketing/sections/PorDentro";
 import { Planos } from "@/features/marketing/sections/Planos";
@@ -46,6 +47,9 @@ export default function Home() {
         </Suspense>
         <Suspense>
           <PorQueFecha />
+        </Suspense>
+        <Suspense>
+          <ObjecaoIa />
         </Suspense>
         <Suspense>
           <Inteligencia />
