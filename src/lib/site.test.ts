@@ -28,6 +28,6 @@ describe("indexação do site", () => {
     expect(r.sitemap).toBe("https://exemplo.com.br/sitemap.xml");
     expect(r.rules).toMatchObject({ userAgent: "*", allow: "/", disallow: PRIVATE_PATHS });
     expect(PRIVATE_PATHS).toContain("/painel");
-    expect(sitemapFor(true, "https://exemplo.com.br").map((e) => e.url)).toEqual(["https://exemplo.com.br", "https://exemplo.com.br/termos", "https://exemplo.com.br/privacidade", "https://exemplo.com.br/exclusao-de-dados"]);
+    expect(sitemapFor(true, "https://exemplo.com.br").map((e) => e.url)).toEqual(["https://exemplo.com.br", "https://exemplo.com.br/vs/reportei", "https://exemplo.com.br/vs/mlabs-analytics", "https://exemplo.com.br/vs/looker-studio", "https://exemplo.com.br/termos", "https://exemplo.com.br/privacidade", "https://exemplo.com.br/exclusao-de-dados"]);
   });
 });
