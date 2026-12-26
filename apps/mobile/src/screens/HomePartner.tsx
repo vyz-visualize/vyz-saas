@@ -5,9 +5,10 @@
 
 import type { ApiClient, ApiClientStatus, ClientsResponse, DashboardsResponse, InsightsResponse, TasksResponse } from "@vyz/shared";
 import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useApi } from "@/lib/query";
+import { noteSummaryOpened } from "@/lib/store-review";
 import { useWorkspace } from "@/lib/workspace";
 import { AskBar } from "@/ui/AskBar";
 import { cardStyle, DashboardCard, statusColor, StatusChip } from "@/ui/cards";
@@ -112,6 +113,11 @@ export function HomePartner() {
   const clients = useApi<ClientsResponse>(base && `${base}/clients`);
   const [picker, setPicker] = useState(false);
   const [pulling, setPulling] = useState(false);
+
+  // resumo da carteira aberto com sucesso: momento de valor para a avaliação na loja
+  useEffect(() => {
+    if (dash.data && !dash.error) noteSummaryOpened();
+  }, [dash.data, dash.error]);
 
   const reload = async () => {
     setPulling(true);

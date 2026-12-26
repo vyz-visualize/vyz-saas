@@ -11,6 +11,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Share, Text, View } from "react-native";
 import { api } from "@/lib/api";
+import { noteClientLinkShared } from "@/lib/store-review";
 import { invalidateApi, useApi } from "@/lib/query";
 import { useWorkspace } from "@/lib/workspace";
 import { IconCheck, IconClose, IconKey, IconLink, IconMail, IconPhone, IconShare } from "@/ui/icons";
@@ -112,7 +113,12 @@ export default function Compartilhar() {
 
   const send = () => {
     if (!result) return;
-    void Share.share({ message: messageFor(dashboard, result.who, result.granted) });
+    void Share.share({ message: messageFor(dashboard, result.who, result.granted) })
+      .then((res) => {
+        if (res.action === Share.sharedAction) noteClientLinkShared();
+      })
+      .catch(() => {});
+
   };
   const close = () => (router.canGoBack() ? router.back() : router.replace("/dashboards"));
   const g = result?.granted;
