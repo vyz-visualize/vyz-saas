@@ -28,7 +28,7 @@ const RESUME_REPLY = "Relatórios da VYZ reativados. Para parar a qualquer momen
 
 export async function POST(request: Request) {
   const raw = await request.text();
-  if (!isValidSignature(raw, request.headers.get("x-hub-signature-256"), serverEnv().WHATSAPP_APP_SECRET)) {
+  if (!isValidSignature(raw, request.headers.get("x-hub-signature-256"), serverEnv().WHATSAPP_APP_SECRET || serverEnv().META_APP_SECRET)) {
     return Response.json({ ok: false, error: "invalid_signature" }, { status: 401, headers: NO_STORE });
   }
   let body: unknown;

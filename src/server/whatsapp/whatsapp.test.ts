@@ -72,3 +72,37 @@ describe("envio", () => {
     expect(f.error).toMatch(/Template não existe/);
   });
 });
+
+describe("envio com appsecret_proof", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const proof = async (secret: string, token: string) => {
+    const { createHmac } = await import("node:crypto");
+    return createHmac("sha256", secret).update(token).digest("hex");
+  };
+
+  async function sentUrl(env: Record<string, string>) {
+    const { sendText } = await client({ WHATSAPP_PHONE_NUMBER_ID: "123", WHATSAPP_ACCESS_TOKEN: "tok", WHATSAPP_APP_SECRET: "", META_APP_SECRET: "", ...env });
+    const ok = vi.fn(async () => new Response(JSON.stringify({ messages: [{ id: "wamid.2" }] }), { status: 200 }));
+    const r = await sendText("+5571999999999", "oi", ok as unknown as typeof fetch);
+    expect(r.status).toBe("sent");
+    return (ok.mock.calls[0] as unknown as [string])[0];
+  }
+
+  it("usa WHATSAPP_APP_SECRET quando definido", async () => {
+    const url = await sentUrl({ WHATSAPP_APP_SECRET: "segredo-wa", META_APP_SECRET: "segredo-meta" });
+    expect(url).toBe(`https://graph.facebook.com/v23.0/123/messages?appsecret_proof=${await proof("segredo-wa", "tok")}`);
+  });
+
+  it("sem WHATSAPP_APP_SECRET, usa META_APP_SECRET", async () => {
+    const url = await sentUrl({ META_APP_SECRET: "segredo-meta" });
+    expect(url).toBe(`https://graph.facebook.com/v23.0/123/messages?appsecret_proof=${await proof("segredo-meta", "tok")}`);
+  });
+
+  it("sem segredo, mantém a URL sem appsecret_proof", async () => {
+    expect(await sentUrl({})).toBe("https://graph.facebook.com/v23.0/123/messages");
+  });
+});
