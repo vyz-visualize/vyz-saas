@@ -4,6 +4,8 @@ import "server-only";
 // HTTP direto, sem SDK. Sem número ou token configurado: modo simulado (só
 // registra no log, status "simulado"), no espírito do pagamento simulado.
 
+import { createHmac } from "node:crypto";
+
 import { cleanParam, renderTemplate, TEMPLATES, type TemplateId } from "@/features/whatsapp/templates";
 import { isMockWhatsapp, serverEnv } from "@/server/env";
 
@@ -54,10 +56,24 @@ export function mapMetaError(code: number | undefined, fallback = "Falha no envi
   }
 }
 
+/**
+ * URL de envio. Quando o app do Meta exige "Exigir chave secreta do app",
+ * a chamada precisa levar appsecret_proof = HMAC-SHA256(token, chave do app).
+ * Usa WHATSAPP_APP_SECRET ou, na falta dele, META_APP_SECRET (mesmo app).
+ * Sem chave configurada, mantém a URL sem o parâmetro.
+ */
+export function graphMessagesUrl(env: { WHATSAPP_PHONE_NUMBER_ID?: string; WHATSAPP_ACCESS_TOKEN?: string; WHATSAPP_APP_SECRET?: string; META_APP_SECRET?: string }): string {
+  const base = `https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  const appSecret = env.WHATSAPP_APP_SECRET || env.META_APP_SECRET;
+  if (!appSecret || !env.WHATSAPP_ACCESS_TOKEN) return base;
+  const proof = createHmac("sha256", appSecret).update(env.WHATSAPP_ACCESS_TOKEN).digest("hex");
+  return `${base}?appsecret_proof=${proof}`;
+}
+
 async function post(payload: Record<string, unknown>, fetcher: Fetch): Promise<{ id: string | null; error: string | null; code?: number }> {
   const env = serverEnv();
   try {
-    const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+    const res = await fetcher(graphMessagesUrl(env), {
       method: "POST",
       headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...payload }),
