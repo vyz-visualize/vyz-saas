@@ -1,13 +1,19 @@
 // /api/webhooks/whatsapp
 // GET: verificação do Meta (hub.mode=subscribe, hub.verify_token, hub.challenge).
-// POST: eventos da Cloud API, só com X-Hub-Signature-256 válido. Atualiza o
-// status das mensagens e trata as respostas: PARAR/SAIR descadastra, VOLTAR
-// cadastra de novo. Responde 200 rápido (o Meta reenvia em caso de erro).
+// POST: eventos da Cloud API, só com X-Hub-Signature-256 válido.
+// - Atualiza status de entrega (sent/delivered/read/failed) em whatsapp_messages e whatsapp_recipients
+// - Confirma código de 6 dígitos respondido no WhatsApp por destinatários pendentes
+// - Trata PARAR/SAIR e VOLTAR tanto em whatsapp_subscriptions quanto em whatsapp_recipients
 
-import { parseReplyCommand } from "@/features/whatsapp/rules";
+import { parseReplyCommand, parseSixDigitCode } from "@/features/whatsapp/rules";
 import { serverEnv } from "@/server/env";
 import { createAdminSupabase } from "@/server/supabase/admin";
 import { sendText } from "@/server/whatsapp/client";
+import {
+  recordRecipientEvent,
+  recordRecipientMessage,
+  verifyRecipientCodeFromWebhook,
+} from "@/server/whatsapp/recipients";
 import { recordOut } from "@/server/whatsapp/service";
 import { isValidSignature } from "@/server/whatsapp/signature";
 import { advances, parseWebhook } from "@/server/whatsapp/webhook";
@@ -41,29 +47,251 @@ export async function POST(request: Request) {
   const db = createAdminSupabase();
 
   for (const s of statuses) {
-    const { data: row } = await db.from("whatsapp_messages").select("id, status").eq("provider_message_id", s.id).maybeSingle();
+    const { data: row } = await db
+      .from("whatsapp_messages")
+      .select("id, status, recipient_id, workspace_id, phone")
+      .eq("provider_message_id", s.id)
+      .maybeSingle();
     if (!row || !advances(row.status, s.status)) continue;
-    await db.from("whatsapp_messages").update({ status: s.status, ...(s.error ? { error: s.error } : {}) }).eq("id", row.id);
+
+    const now = new Date().toISOString();
+    await db
+      .from("whatsapp_messages")
+      .update({
+        status: s.status,
+        delivery_status: s.status,
+        provider_payload: s.raw,
+        ...(s.status === "delivered" ? { delivered_at: now } : {}),
+        ...(s.status === "read" ? { read_at: now } : {}),
+        ...(s.status === "failed" ? { failed_at: now } : {}),
+        ...(s.error ? { error: s.error } : {}),
+        ...(s.errorCode ? { error_code: s.errorCode } : {}),
+      })
+      .eq("id", row.id);
+
+    if (row.recipient_id) {
+      await db
+        .from("whatsapp_recipients")
+        .update({
+          last_sent_status: s.status,
+          ...(s.error ? { last_error: s.error } : {}),
+        })
+        .eq("id", row.recipient_id);
+
+      if (row.workspace_id) {
+        await recordRecipientEvent(db, {
+          workspaceId: row.workspace_id,
+          recipientId: row.recipient_id,
+          eventType: "delivery_updated",
+          source: "webhook",
+          phone: row.phone,
+          details: {
+            provider_message_id: s.id,
+            status: s.status,
+            error: s.error,
+            error_code: s.errorCode,
+          },
+        });
+      }
+    }
   }
 
   for (const m of messages) {
-    const { data: subs } = await db.from("whatsapp_subscriptions").select("id, opted_out_at").eq("phone", m.from).not("verified_at", "is", null);
-    const ids = (subs ?? []).map((s) => s.id);
-    // registro da resposta (uma linha por inscrição; sem inscrição, sem dono)
-    const { error: logError } = await db.from("whatsapp_messages").insert(
-      (ids.length ? ids : [null]).map((id, n) => ({ subscription_id: id, direction: "in", kind: "resposta", status: "received", provider_message_id: n === 0 ? m.id : null, body: m.text.slice(0, 1000) })),
-    );
+    const [{ data: subs }, { data: recips }] = await Promise.all([
+      db.from("whatsapp_subscriptions").select("id, workspace_id, opted_out_at").eq("phone", m.from).not("verified_at", "is", null),
+      db.from("whatsapp_recipients").select("id, workspace_id, status, verified_at, opted_out_at").eq("phone", m.from),
+    ]);
+
+    const subRows = subs ?? [];
+    const recipRows = recips ?? [];
+    const subIds = subRows.map((s) => s.id);
+    const pendingRecips = recipRows.filter((r) => r.status === "pending");
+    const verifiedRecips = recipRows.filter((r) => r.verified_at !== null);
+
+    // Registro da resposta (mantendo dedup por provider_message_id)
+    const inboundRows: {
+      subscription_id: string | null;
+      recipient_id: string | null;
+      workspace_id: string | null;
+      phone: string;
+      direction: "in";
+      kind: "resposta";
+      status: "received";
+      delivery_status: "received";
+      triggered_by: "webhook_inbound";
+      provider_message_id: string | null;
+      body: string;
+    }[] = [];
+
+    const textSnippet = m.text.slice(0, 1000);
+    for (const s of subRows) {
+      inboundRows.push({
+        subscription_id: s.id,
+        recipient_id: null,
+        workspace_id: s.workspace_id,
+        phone: m.from,
+        direction: "in",
+        kind: "resposta",
+        status: "received",
+        delivery_status: "received",
+        triggered_by: "webhook_inbound",
+        provider_message_id: inboundRows.length === 0 ? m.id : null,
+        body: textSnippet,
+      });
+    }
+    for (const r of recipRows) {
+      inboundRows.push({
+        subscription_id: null,
+        recipient_id: r.id,
+        workspace_id: r.workspace_id,
+        phone: m.from,
+        direction: "in",
+        kind: "resposta",
+        status: "received",
+        delivery_status: "received",
+        triggered_by: "webhook_inbound",
+        provider_message_id: inboundRows.length === 0 ? m.id : null,
+        body: textSnippet,
+      });
+    }
+    if (!inboundRows.length) {
+      inboundRows.push({
+        subscription_id: null,
+        recipient_id: null,
+        workspace_id: null,
+        phone: m.from,
+        direction: "in",
+        kind: "resposta",
+        status: "received",
+        delivery_status: "received",
+        triggered_by: "webhook_inbound",
+        provider_message_id: m.id,
+        body: textSnippet,
+      });
+    }
+
+    const { error: logError } = await db.from("whatsapp_messages").insert(inboundRows);
     // id repetido: o Meta reenviou o mesmo evento, já tratado
     if (logError?.code === "23505") continue;
-    if (!ids.length) continue;
+
+    // 1. Confirmação de código de 6 dígitos para destinatários pendentes
+    if (pendingRecips.length) {
+      const code = parseSixDigitCode(m.text);
+      if (code) {
+        const activated = await verifyRecipientCodeFromWebhook(db, m.from, code);
+        if (activated.length) continue;
+      }
+    }
+
+    if (!subIds.length && !recipRows.length) continue;
+
+    // 2. Comandos PARAR / VOLTAR (atuam em subscriptions E recipients do mesmo número)
     const cmd = parseReplyCommand(m.text);
     const now = new Date().toISOString();
     if (cmd === "stop") {
-      await db.from("whatsapp_subscriptions").update({ opted_out_at: now }).in("id", ids);
-      await recordOut(db, ids[0], "texto", await sendText(m.from, STOP_REPLY));
+      if (subIds.length) {
+        await db.from("whatsapp_subscriptions").update({ opted_out_at: now }).in("id", subIds);
+        for (const s of subRows) {
+          await recordRecipientEvent(db, {
+            workspaceId: s.workspace_id,
+            subscriptionId: s.id,
+            eventType: "opt_out",
+            source: "webhook",
+            phone: m.from,
+            details: { command: "PARAR" },
+          });
+        }
+      }
+      if (recipRows.length) {
+        const activeIds = recipRows.filter((r) => r.status === "active").map((r) => r.id);
+        const pendingIds = recipRows.filter((r) => r.status === "pending").map((r) => r.id);
+        if (activeIds.length) {
+          await db.from("whatsapp_recipients").update({ opted_out_at: now, opt_out_reason: "PARAR" }).in("id", activeIds);
+        }
+        if (pendingIds.length) {
+          await db.from("whatsapp_recipients").update({ status: "declined", opted_out_at: now, opt_out_reason: "PARAR" }).in("id", pendingIds);
+        }
+        for (const r of recipRows) {
+          await recordRecipientEvent(db, {
+            workspaceId: r.workspace_id,
+            recipientId: r.id,
+            eventType: "opt_out",
+            source: "webhook",
+            phone: m.from,
+            details: { command: "PARAR", previous_status: r.status },
+          });
+        }
+      }
+
+      const replyRes = await sendText(m.from, STOP_REPLY);
+      if (subIds.length) {
+        await recordOut(db, subIds[0], "texto", replyRes, null, {
+          workspaceId: subRows[0].workspace_id,
+          phone: m.from,
+          triggeredBy: "webhook_inbound",
+        });
+      } else if (recipRows.length) {
+        await recordRecipientMessage(db, {
+          workspaceId: recipRows[0].workspace_id,
+          recipientId: recipRows[0].id,
+          phone: m.from,
+          direction: "out",
+          kind: "texto",
+          result: replyRes,
+          triggeredBy: "webhook_inbound",
+        });
+      }
     } else if (cmd === "resume") {
-      await db.from("whatsapp_subscriptions").update({ opted_out_at: null, opted_in_at: now, opt_in_source: "whatsapp" }).in("id", ids);
-      await recordOut(db, ids[0], "texto", await sendText(m.from, RESUME_REPLY));
+      if (subIds.length) {
+        await db.from("whatsapp_subscriptions").update({ opted_out_at: null, opted_in_at: now, opt_in_source: "whatsapp" }).in("id", subIds);
+        for (const s of subRows) {
+          await recordRecipientEvent(db, {
+            workspaceId: s.workspace_id,
+            subscriptionId: s.id,
+            eventType: "resumed",
+            source: "webhook",
+            phone: m.from,
+            details: { command: "VOLTAR" },
+          });
+        }
+      }
+      const resumableIds = verifiedRecips.map((r) => r.id);
+      if (resumableIds.length) {
+        await db
+          .from("whatsapp_recipients")
+          .update({ status: "active", opted_out_at: null, opt_out_reason: null, opted_in_at: now, opt_in_source: "whatsapp" })
+          .in("id", resumableIds);
+        for (const r of verifiedRecips) {
+          await recordRecipientEvent(db, {
+            workspaceId: r.workspace_id,
+            recipientId: r.id,
+            eventType: "resumed",
+            source: "webhook",
+            phone: m.from,
+            details: { command: "VOLTAR" },
+          });
+        }
+      }
+      if (subIds.length || resumableIds.length) {
+        const replyRes = await sendText(m.from, RESUME_REPLY);
+        if (subIds.length) {
+          await recordOut(db, subIds[0], "texto", replyRes, null, {
+            workspaceId: subRows[0].workspace_id,
+            phone: m.from,
+            triggeredBy: "webhook_inbound",
+          });
+        } else if (verifiedRecips.length) {
+          await recordRecipientMessage(db, {
+            workspaceId: verifiedRecips[0].workspace_id,
+            recipientId: verifiedRecips[0].id,
+            phone: m.from,
+            direction: "out",
+            kind: "texto",
+            result: replyRes,
+            triggeredBy: "webhook_inbound",
+          });
+        }
+      }
     }
   }
   return Response.json({ ok: true }, { headers: NO_STORE });

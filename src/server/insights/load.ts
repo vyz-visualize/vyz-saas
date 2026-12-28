@@ -41,10 +41,11 @@ export async function userProjectIds(db: DB, workspaceId: string, userId: string
  * Lê os `max` atualizados mais recentemente; `total` diz quantos existem (para quem mostra a soma
  * avisar quando ela não cobre tudo).
  */
-export async function loadWorkspaceInsights(db: DB, workspaceId: string, period: PeriodId = "7d", max = 12, projectIds: string[] | null = null): Promise<{ insights: Insight[]; pulse: DashboardPulse[]; total: number }> {
-  if (projectIds && !projectIds.length) return { insights: [], pulse: [], total: 0 };
+export async function loadWorkspaceInsights(db: DB, workspaceId: string, period: PeriodId = "7d", max = 12, projectIds: string[] | null = null, dashboardIds: string[] | null = null): Promise<{ insights: Insight[]; pulse: DashboardPulse[]; total: number }> {
+  if ((projectIds && !projectIds.length) || (dashboardIds && !dashboardIds.length)) return { insights: [], pulse: [], total: 0 };
   let q = db.from("dashboards").select("id, template_id", { count: "exact" }).eq("workspace_id", workspaceId);
   if (projectIds) q = q.in("project_id", projectIds);
+  if (dashboardIds) q = q.in("id", dashboardIds);
   const { data, error, count } = await q.order("updated_at", { ascending: false }).limit(Math.max(1, max));
   if (error) throw error;
   const live = data ?? [];

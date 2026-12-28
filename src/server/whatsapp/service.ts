@@ -18,17 +18,41 @@ type Loaded = Awaited<ReturnType<typeof loadWorkspaceInsights>>;
 export type MessageKind = TemplateId | "teste" | "texto" | "resposta";
 
 /** Registra uma mensagem enviada (ou simulada, ou que falhou). */
-export async function recordOut(db: DB, subscriptionId: string | null, kind: MessageKind, r: SendResult, refKey: string | null = null) {
+export type RecordOutMeta = {
+  workspaceId?: string | null;
+  phone?: string | null;
+  triggeredBy?: "cron_daily" | "cron_weekly" | "cron_alerts" | "manual_test" | "verification" | "welcome" | "webhook_inbound" | "api" | null;
+  actorId?: string | null;
+  templateParams?: string[] | null;
+};
+
+export async function recordOut(
+  db: DB,
+  subscriptionId: string | null,
+  kind: MessageKind,
+  r: SendResult,
+  refKey: string | null = null,
+  meta?: RecordOutMeta,
+) {
+  const deliveryStatus = r.status === "simulado" ? "simulated" : r.status;
   const { error } = await db.from("whatsapp_messages").insert({
     subscription_id: subscriptionId,
+    workspace_id: meta?.workspaceId ?? null,
+    phone: meta?.phone ?? null,
     direction: "out",
     kind: kind === "codigo" ? "codigo" : kind,
     template: r.template,
     status: r.status,
+    delivery_status: deliveryStatus,
     provider_message_id: r.providerMessageId,
     ref_key: refKey,
     body: r.body,
     error: r.error,
+    error_code: r.errorCode != null ? String(r.errorCode) : null,
+    failed_at: r.status === "failed" ? new Date().toISOString() : null,
+    triggered_by: meta?.triggeredBy ?? null,
+    actor_id: meta?.actorId ?? null,
+    template_params: meta?.templateParams ?? null,
   });
   if (error) console.error("[vyz] whatsapp registro", error);
 }
@@ -111,7 +135,8 @@ export async function sendReport(ctx: ReportContext, sub: Subscription, kind: "b
   }
   if (!params) return null;
   const r = await sendTemplate(sub.phone, template, params);
-  await recordOut(ctx.db, sub.id, kind, r);
+  const triggeredBy = kind === "diario" ? "cron_daily" : kind === "semanal" ? "cron_weekly" : kind === "boas-vindas" ? "welcome" : "manual_test";
+  await recordOut(ctx.db, sub.id, kind, r, null, { workspaceId: sub.workspace_id, phone: sub.phone, triggeredBy, templateParams: params });
   if (kind === "boas-vindas" && r.status !== "failed") await ctx.db.from("whatsapp_subscriptions").update({ welcome_sent_at: new Date().toISOString() }).eq("id", sub.id);
   return r;
 }
@@ -127,8 +152,9 @@ export async function sendAlerts(ctx: ReportContext, sub: Subscription, now = Da
   const workspaceName = await ctx.workspaceName(sub.workspace_id);
   let n = 0;
   for (const i of picked) {
-    const r = await sendTemplate(sub.phone, "alertas", alertParams(workspaceName, i));
-    await recordOut(ctx.db, sub.id, "alertas", r, alertKey(i));
+    const params = alertParams(workspaceName, i);
+    const r = await sendTemplate(sub.phone, "alertas", params);
+    await recordOut(ctx.db, sub.id, "alertas", r, alertKey(i), { workspaceId: sub.workspace_id, phone: sub.phone, triggeredBy: "cron_alerts", templateParams: params });
     if (r.status !== "failed") n++;
   }
   return n;

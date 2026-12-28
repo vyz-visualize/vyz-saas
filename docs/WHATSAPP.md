@@ -99,3 +99,30 @@ Sem `WHATSAPP_PHONE_NUMBER_ID` ou `WHATSAPP_ACCESS_TOKEN`, tudo funciona em **mo
 - **Plano**: só envia para workspace com assinatura ativa e plano com `whatsappReports`. Perdeu o plano, para de enviar; nada é apagado.
 - **PARAR / SAIR** (também PARE, STOP, CANCELAR): registra `opted_out_at` e para tudo. **VOLTAR** reativa. A tela também deixa pausar ou remover o número.
 - **Status**: o webhook atualiza enviada > entregue > lida (ou falhou) em `whatsapp_messages`, conferindo o `X-Hub-Signature-256`.
+
+
+## Multi-destinatários (Clientes e Equipe) — Fase 1
+
+### Limites por plano
+- **Básico (`base`):** WhatsApp liberado (`boas-vindas` + `semanal`), limite de **1 número no total na conta inteira** (somando assinatura própria + destinatários ativos/pendentes).
+- **Padrão (`pro`):** `boas-vindas` + `semanal`, até **1 número por espaço** (`projects`).
+- **Avançado (`avancado`):** todos os relatórios (`boas-vindas`, `diario`, `semanal`, `alertas`), até **3 números por espaço**.
+- **Personalizado (`personalizado`):** todos os relatórios, até **10 números por espaço**.
+
+### Banco de dados e logs completos
+Migração `supabase/migrations/20261228180000_whatsapp_recipients_and_logs.sql`:
+- `public.whatsapp_recipients`: destinatários por workspace com escopo isolado (`projects`, `organization`, `dashboards`), blocos personalizáveis (`investimento`, `conversoes`, `cpa`, `roas`, `receita`, `destaques`, `portal`), `portal_token_enc` (AES-256-GCM no servidor), consentimento LGPD e status do último envio.
+- `public.whatsapp_verification_codes`: aceita `subscription_id` ou `recipient_id` (sempre hash HMAC-SHA256, nunca OTP em claro) com consumo atômico via `whatsapp_recipient_code_consume`.
+- `public.whatsapp_messages`: registra `recipient_id`, `workspace_id`, `phone`, `scope`, `project_ids`, `dashboard_ids`, `blocks`, `template_params`, `provider_payload`, `delivery_status`, `delivered_at`, `read_at`, `failed_at`, `error_code`, `triggered_by` e `actor_id`.
+- `public.whatsapp_recipient_events`: trilha de auditoria imutável de toda ação (cadastro, edição, envio/falha de código, verificação, opt-in/opt-out, pausa, envios, portal links, bloqueio por limite e atualização de entrega).
+
+### Rotas REST (Web e Mobile)
+- `GET/POST /api/v1/workspaces/[workspaceId]/whatsapp/recipients`
+- `GET/PATCH/DELETE /api/v1/workspaces/[workspaceId]/whatsapp/recipients/[id]`
+- `POST /api/v1/workspaces/[workspaceId]/whatsapp/recipients/[id]/code`
+- `POST /api/v1/workspaces/[workspaceId]/whatsapp/recipients/[id]/confirm`
+- `POST /api/v1/workspaces/[workspaceId]/whatsapp/recipients/[id]/test`
+- `GET /api/v1/workspaces/[workspaceId]/whatsapp/recipients/[id]/logs`
+
+### Cifragem do token do Portal do Cliente
+O token do `share_link` dedicado é cifrado com AES-256-GCM em `src/server/whatsapp/crypto.ts`. Usa `WHATSAPP_PORTAL_TOKEN_SECRET` se definido no ambiente, com fallback derivado via SHA-256 de `SUPABASE_SERVICE_ROLE_KEY` (sem exigir nova variável obrigatória na Vercel).

@@ -4,7 +4,7 @@
 // workspace, os destaques da semana (dos dashboards com dados reais), os dashboards recentes,
 // a saúde das contas por plataforma, a equipe e as tarefas.
 
-import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, Check, ListChecks, Plug, Share2, Sparkles, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, Check, ListChecks, MessageCircle, Plug, Share2, Sparkles, TrendingDown, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PlatformIcon } from "@/components/brand/PlatformIcon";
@@ -146,6 +146,21 @@ export function Overview({ summary, overview, highlights }: { summary: ProjectSu
         <Tile href={projectHref(id, "pessoas")} icon={<Users size={16} aria-hidden />} label="Pessoas" value={summary.people} hint="Com acesso a este workspace" />
         <Tile href="/painel/compartilhar" icon={<Share2 size={16} aria-hidden />} label="Links ativos" value={overview.activeLinks} hint={overview.activeLinks ? "O cliente acompanhando pelo link" : "Nenhum link ainda"} />
       </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card px-4 py-3.5 shadow-card sm:px-5">
+        <div className="flex items-center gap-2.5 text-[13.5px]">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+            <MessageCircle size={16} aria-hidden />
+          </span>
+          <div>
+            <p className="font-semibold text-fg">Relatórios deste cliente no WhatsApp</p>
+            <p className="text-[12.5px] text-fg-2">Cadastre o número do cliente e escolha quais blocos enviar só deste espaço.</p>
+          </div>
+        </div>
+        <Link href={`/painel/whatsapp?projectId=${id}`} className={cardLink + " inline-flex items-center gap-1.5"}>
+          Enviar por WhatsApp <ArrowRight size={14} aria-hidden />
+        </Link>
+      </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5 lg:space-y-6">

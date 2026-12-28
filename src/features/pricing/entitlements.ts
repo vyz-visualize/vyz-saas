@@ -41,10 +41,12 @@ export type Entitlements = {
   agentVoice: boolean;
   /** A Fazer: "basic" = tarefas automáticas, status e prioridade; "full" = + responsáveis, cronograma, grupos e playbooks. */
   todo: "basic" | "full";
-  /** Relatórios pelo WhatsApp da VYZ (semanal a partir do Padrão; diário e alertas no Avançado/Personalizado). */
+  /** Relatórios pelo WhatsApp da VYZ (semanal desde o Básico; diário e alertas no Avançado/Personalizado). */
   whatsappReports: boolean;
-  /** Nível do WhatsApp: "none" (Básico), "weekly" (Padrão: semanal + boas-vindas), "full" (Avançado/Personalizado: semanal, diário e alertas). */
+  /** Nível do WhatsApp: "none" (sem acesso), "weekly" (Básico/Padrão: semanal + boas-vindas), "full" (Avançado/Personalizado: semanal, diário e alertas). */
   whatsappLevel: "none" | "weekly" | "full";
+  /** Limite de números no WhatsApp: Básico = 1 na conta toda; Padrão = 1/espaço; Avançado = 3/espaço; Personalizado = 10/espaço. */
+  whatsappNumberLimit: { mode: "account" | "per_space"; limit: number };
   /** Otimizações automáticas nas plataformas. Desligado em todos os planos: o VYZ só sugere (ver OPTIMIZE_WRITES). */
   autoOptimize: boolean;
   // Quantidades (ver docs/PENDENCIAS.md)
@@ -74,10 +76,10 @@ const lpCount = (t: Tier) => LANDING_TEMPLATES.filter((x) => RANK_OF(x.tier) <= 
 export const UNLIMITED_MEMBERS = 1000;
 
 export const ENTITLEMENTS: Record<Tier, Entitlements> = {
-  base: { dashboardTemplates: dashCount("base"), landingTemplates: lpCount("base"), platforms: "all", pages: "base", creatives: "list", whiteLabel: true, audio: "none", customDashboards: false, agentChat: true, agentAi: false, agentVoice: false, todo: "basic", whatsappReports: false, whatsappLevel: "none", autoOptimize: false, maxDashboards: 3, maxLandingPages: 1, maxMembers: 1, maxAccountsPerPlatform: 1 },
-  pro: { dashboardTemplates: dashCount("pro"), landingTemplates: lpCount("pro"), platforms: "all", pages: "pro", creatives: "gallery", whiteLabel: true, audio: "none", customDashboards: false, agentChat: true, agentAi: true, agentVoice: false, todo: "basic", whatsappReports: true, whatsappLevel: "weekly", autoOptimize: false, maxDashboards: 10, maxLandingPages: 3, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 3 },
-  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: false, agentChat: true, agentAi: true, agentVoice: true, todo: "full", whatsappReports: true, whatsappLevel: "full", autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 20 },
-  personalizado: { dashboardTemplates: dashCount("personalizado"), landingTemplates: lpCount("personalizado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: true, agentChat: true, agentAi: true, agentVoice: true, todo: "full", whatsappReports: true, whatsappLevel: "full", autoOptimize: false, maxDashboards: 100, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
+  base: { dashboardTemplates: dashCount("base"), landingTemplates: lpCount("base"), platforms: "all", pages: "base", creatives: "list", whiteLabel: true, audio: "none", customDashboards: false, agentChat: true, agentAi: false, agentVoice: false, todo: "basic", whatsappReports: true, whatsappLevel: "weekly", whatsappNumberLimit: { mode: "account", limit: 1 }, autoOptimize: false, maxDashboards: 3, maxLandingPages: 1, maxMembers: 1, maxAccountsPerPlatform: 1 },
+  pro: { dashboardTemplates: dashCount("pro"), landingTemplates: lpCount("pro"), platforms: "all", pages: "pro", creatives: "gallery", whiteLabel: true, audio: "none", customDashboards: false, agentChat: true, agentAi: true, agentVoice: false, todo: "basic", whatsappReports: true, whatsappLevel: "weekly", whatsappNumberLimit: { mode: "per_space", limit: 1 }, autoOptimize: false, maxDashboards: 10, maxLandingPages: 3, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 3 },
+  avancado: { dashboardTemplates: dashCount("avancado"), landingTemplates: lpCount("avancado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: false, agentChat: true, agentAi: true, agentVoice: true, todo: "full", whatsappReports: true, whatsappLevel: "full", whatsappNumberLimit: { mode: "per_space", limit: 3 }, autoOptimize: false, maxDashboards: 40, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 20 },
+  personalizado: { dashboardTemplates: dashCount("personalizado"), landingTemplates: lpCount("personalizado"), platforms: "all", pages: "avancado", creatives: "compare", whiteLabel: true, audio: "soon", customDashboards: true, agentChat: true, agentAi: true, agentVoice: true, todo: "full", whatsappReports: true, whatsappLevel: "full", whatsappNumberLimit: { mode: "per_space", limit: 10 }, autoOptimize: false, maxDashboards: 100, maxLandingPages: 10, maxMembers: UNLIMITED_MEMBERS, maxAccountsPerPlatform: 40 },
 };
 
 /** O que a página de Criativos mostra neste plano (sem plano: só a lista). */

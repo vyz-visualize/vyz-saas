@@ -4392,6 +4392,22 @@ export type Database = {
         Row: {
           id: string
           subscription_id: string | null
+          recipient_id: string | null
+          workspace_id: string | null
+          phone: string | null
+          scope: string | null
+          project_ids: string[] | null
+          dashboard_ids: string[] | null
+          blocks: string[] | null
+          template_params: Json | null
+          provider_payload: Json | null
+          delivery_status: string | null
+          delivered_at: string | null
+          read_at: string | null
+          failed_at: string | null
+          error_code: string | null
+          triggered_by: string | null
+          actor_id: string | null
           direction: string
           kind: string
           template: string | null
@@ -4406,6 +4422,22 @@ export type Database = {
         Insert: {
           id?: string
           subscription_id?: string | null
+          recipient_id?: string | null
+          workspace_id?: string | null
+          phone?: string | null
+          scope?: string | null
+          project_ids?: string[] | null
+          dashboard_ids?: string[] | null
+          blocks?: string[] | null
+          template_params?: Json | null
+          provider_payload?: Json | null
+          delivery_status?: string | null
+          delivered_at?: string | null
+          read_at?: string | null
+          failed_at?: string | null
+          error_code?: string | null
+          triggered_by?: string | null
+          actor_id?: string | null
           direction: string
           kind: string
           template?: string | null
@@ -4420,6 +4452,22 @@ export type Database = {
         Update: {
           id?: string
           subscription_id?: string | null
+          recipient_id?: string | null
+          workspace_id?: string | null
+          phone?: string | null
+          scope?: string | null
+          project_ids?: string[] | null
+          dashboard_ids?: string[] | null
+          blocks?: string[] | null
+          template_params?: Json | null
+          provider_payload?: Json | null
+          delivery_status?: string | null
+          delivered_at?: string | null
+          read_at?: string | null
+          failed_at?: string | null
+          error_code?: string | null
+          triggered_by?: string | null
+          actor_id?: string | null
           direction?: string
           kind?: string
           template?: string | null
@@ -4437,6 +4485,226 @@ export type Database = {
             columns: ["subscription_id"]
             isOneToOne: false
             referencedRelation: "whatsapp_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_messages_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_recipients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_messages_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_recipient_events: {
+        Row: {
+          id: string
+          workspace_id: string
+          recipient_id: string | null
+          subscription_id: string | null
+          actor_id: string | null
+          event_type: string
+          source: string
+          phone: string | null
+          details: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          recipient_id?: string | null
+          subscription_id?: string | null
+          actor_id?: string | null
+          event_type: string
+          source: string
+          phone?: string | null
+          details?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          recipient_id?: string | null
+          subscription_id?: string | null
+          actor_id?: string | null
+          event_type?: string
+          source?: string
+          phone?: string | null
+          details?: Json
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_recipient_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_recipient_events_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_recipients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_recipient_events_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_recipients: {
+        Row: {
+          id: string
+          workspace_id: string
+          created_by: string | null
+          updated_by: string | null
+          kind: string
+          name: string
+          phone: string
+          notes: string | null
+          scope: string
+          project_ids: string[]
+          dashboard_ids: string[]
+          reports: string[]
+          blocks: string[]
+          portal_dashboard_id: string | null
+          portal_share_link_id: string | null
+          portal_token_enc: string | null
+          audio_summary: boolean
+          status: string
+          verification_method: string
+          consent_declared_by: string | null
+          consent_declared_at: string | null
+          verified_at: string | null
+          opted_in_at: string | null
+          opt_in_source: string | null
+          opted_out_at: string | null
+          opt_out_reason: string | null
+          paused: boolean
+          paused_at: string | null
+          paused_by: string | null
+          welcome_sent_at: string | null
+          last_sent_at: string | null
+          last_sent_kind: string | null
+          last_sent_status: string | null
+          last_error: string | null
+          invite_sent_at: string | null
+          invite_expires_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          created_by?: string | null
+          updated_by?: string | null
+          kind?: string
+          name: string
+          phone: string
+          notes?: string | null
+          scope?: string
+          project_ids?: string[]
+          dashboard_ids?: string[]
+          reports?: string[]
+          blocks?: string[]
+          portal_dashboard_id?: string | null
+          portal_share_link_id?: string | null
+          portal_token_enc?: string | null
+          audio_summary?: boolean
+          status?: string
+          verification_method?: string
+          consent_declared_by?: string | null
+          consent_declared_at?: string | null
+          verified_at?: string | null
+          opted_in_at?: string | null
+          opt_in_source?: string | null
+          opted_out_at?: string | null
+          opt_out_reason?: string | null
+          paused?: boolean
+          paused_at?: string | null
+          paused_by?: string | null
+          welcome_sent_at?: string | null
+          last_sent_at?: string | null
+          last_sent_kind?: string | null
+          last_sent_status?: string | null
+          last_error?: string | null
+          invite_sent_at?: string | null
+          invite_expires_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          created_by?: string | null
+          updated_by?: string | null
+          kind?: string
+          name?: string
+          phone?: string
+          notes?: string | null
+          scope?: string
+          project_ids?: string[]
+          dashboard_ids?: string[]
+          reports?: string[]
+          blocks?: string[]
+          portal_dashboard_id?: string | null
+          portal_share_link_id?: string | null
+          portal_token_enc?: string | null
+          audio_summary?: boolean
+          status?: string
+          verification_method?: string
+          consent_declared_by?: string | null
+          consent_declared_at?: string | null
+          verified_at?: string | null
+          opted_in_at?: string | null
+          opt_in_source?: string | null
+          opted_out_at?: string | null
+          opt_out_reason?: string | null
+          paused?: boolean
+          paused_at?: string | null
+          paused_by?: string | null
+          welcome_sent_at?: string | null
+          last_sent_at?: string | null
+          last_sent_kind?: string | null
+          last_sent_status?: string | null
+          last_error?: string | null
+          invite_sent_at?: string | null
+          invite_expires_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_recipients_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_recipients_portal_dashboard_id_fkey"
+            columns: ["portal_dashboard_id"]
+            isOneToOne: false
+            referencedRelation: "dashboards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_recipients_portal_share_link_id_fkey"
+            columns: ["portal_share_link_id"]
+            isOneToOne: false
+            referencedRelation: "share_links"
             referencedColumns: ["id"]
           },
         ]
@@ -4585,7 +4853,8 @@ export type Database = {
       whatsapp_verification_codes: {
         Row: {
           id: string
-          subscription_id: string
+          subscription_id: string | null
+          recipient_id: string | null
           phone: string
           code_hash: string
           expires_at: string
@@ -4595,7 +4864,8 @@ export type Database = {
         }
         Insert: {
           id?: string
-          subscription_id: string
+          subscription_id?: string | null
+          recipient_id?: string | null
           phone: string
           code_hash: string
           expires_at: string
@@ -4605,7 +4875,8 @@ export type Database = {
         }
         Update: {
           id?: string
-          subscription_id?: string
+          subscription_id?: string | null
+          recipient_id?: string | null
           phone?: string
           code_hash?: string
           expires_at?: string
@@ -4619,6 +4890,13 @@ export type Database = {
             columns: ["subscription_id"]
             isOneToOne: false
             referencedRelation: "whatsapp_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_verification_codes_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_recipients"
             referencedColumns: ["id"]
           },
         ]
@@ -5054,6 +5332,14 @@ export type Database = {
         Returns: boolean
       }
       whatsapp_code_consume: {
+        Args: {
+          p_code_id: string
+          p_matched: boolean
+          p_max_attempts?: number
+        }
+        Returns: number
+      }
+      whatsapp_recipient_code_consume: {
         Args: {
           p_code_id: string
           p_matched: boolean
