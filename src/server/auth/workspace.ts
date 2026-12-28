@@ -79,6 +79,7 @@ function toEntitlements(row: Tables<"workspace_access"> | null): Entitlements | 
     todo: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].todo,
     whatsappReports: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].whatsappReports,
     whatsappLevel: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].whatsappLevel,
+    whatsappNumberLimit: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].whatsappNumberLimit,
     autoOptimize: ENTITLEMENTS[isTier(row.pages_plan_id) ? row.pages_plan_id : "base"].autoOptimize,
     maxDashboards: row.max_dashboards,
     maxLandingPages: row.max_landing_pages,

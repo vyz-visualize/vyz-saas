@@ -18,6 +18,7 @@ import { useWorkspaceSession } from "@/features/workspace/WorkspaceProvider";
 import { confirmWhatsappCode, removeWhatsapp, sendWhatsappTest, startWhatsappVerification, updateWhatsappPreferences } from "@/server/whatsapp/actions";
 import type { WhatsappPageData } from "@/server/whatsapp/queries";
 import { whatsappWizardStep } from "./rules";
+import { RecipientsSection } from "./RecipientsSection";
 import { REPORT_KINDS } from "./templates";
 
 const STATUS_LABEL: Record<string, string> = { sent: "enviada", delivered: "entregue", read: "lida", failed: "falhou", simulado: "simulado", received: "recebida" };
@@ -289,7 +290,7 @@ function Messages({ data, timeZone }: { data: WhatsappPageData; timeZone: string
   );
 }
 
-const PITCH = "Receba o resumo semanal a partir do plano Padrão — e resumo diário e alertas em tempo real no Avançado — direto no seu WhatsApp pelo número oficial da VYZ.";
+const PITCH = "Envie resumos e alertas direto pelo WhatsApp oficial da VYZ para você, sua equipe ou clientes — desde o plano Básico (1 número na conta), Padrão (1 por espaço) e Avançado (até 3 por espaço, com diário e alertas).";
 
 function WizardProgress({ step, verified }: { step: 1 | 2; verified: boolean }) {
   return (
@@ -316,7 +317,15 @@ function WizardProgress({ step, verified }: { step: 1 | 2; verified: boolean }) 
   );
 }
 
-export function WhatsappPage({ data }: { data: WhatsappPageData }) {
+export function WhatsappPage({
+  data,
+  initialProjectId,
+  initialDashboardId,
+}: {
+  data: WhatsappPageData;
+  initialProjectId?: string | null;
+  initialDashboardId?: string | null;
+}) {
   const { access, workspace } = useWorkspaceSession();
   const toast = useToast();
   const allowed = access.hasAccess && !!access.entitlements?.whatsappReports;
@@ -341,14 +350,22 @@ export function WhatsappPage({ data }: { data: WhatsappPageData }) {
         title="Frequência e áudio do VYZ"
         text={verified ? "Escolha quais relatórios receber e se deseja o resumo narrado em áudio pelo VYZ." : "Conclua o Passo 1 para liberar a escolha de frequência e o resumo em áudio."}
       >
-        {verified ? <Preferences data={data} notify={toast.show} /> : <p className="text-[14px] text-fg-2">Resumo semanal a partir do Padrão; resumo diário e alertas em tempo real no Avançado.</p>}
+        {verified ? <Preferences data={data} notify={toast.show} /> : <p className="text-[14px] text-fg-2">Resumo semanal desde o plano Básico; resumo diário e alertas em tempo real no Avançado.</p>}
         <StopNote />
       </Section>
       {verified && (
-        <Section id="h-wa-mensagens" title="Últimas mensagens">
+        <Section id="h-wa-mensagens" title="Últimas mensagens (seu número)">
           <Messages data={data} timeZone={workspace.timezone} />
         </Section>
       )}
+      <RecipientsSection
+        workspaceId={workspace.id}
+        timeZone={workspace.timezone}
+        data={data}
+        notify={toast.show}
+        initialProjectId={initialProjectId}
+        initialDashboardId={initialDashboardId}
+      />
     </div>
   );
 
@@ -357,11 +374,11 @@ export function WhatsappPage({ data }: { data: WhatsappPageData }) {
       <Link href="/painel/configuracoes#workspace" className={`${btn.quiet} -ml-3 -mb-2`}>
         <ArrowLeft size={15} aria-hidden /> Configurações
       </Link>
-      <PageHeader title="Relatórios no WhatsApp" text={allowed ? PITCH : `${availableIn("pro")}. ${PITCH}`} />
+      <PageHeader title="Relatórios no WhatsApp" text={allowed ? PITCH : `${availableIn("base")}. ${PITCH}`} />
       {allowed ? (
         body
       ) : (
-        <Paywall current={access.hasAccess ? access.tier : null} required="pro" feature="Relatórios no WhatsApp" text={PITCH}>
+        <Paywall current={access.hasAccess ? access.tier : null} required="base" feature="Relatórios no WhatsApp" text={PITCH}>
           {body}
         </Paywall>
       )}

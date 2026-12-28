@@ -118,6 +118,11 @@ const WHATSAPP: WhatsappPageData = {
     { id: "m5", direction: "out", kind: "boas-vindas", status: "read", body: "Olá, Pedro! Seus relatórios da VYZ pelo WhatsApp estão ativos para Agência Exemplo. Contas conectadas: 2 de Meta Ads e 1 de Google Ads.", error: null, createdAt: ago(60 * 24 * 12) },
   ],
   simulated: false,
+  canManageRecipients: true,
+  recipients: [],
+  limit: { allowed: true, mode: "per_space", limit: 3, used: 0, max: 3, summary: "0 destinatários ativos · até 3 números por espaço", perSpace: {}, organizationUsed: 0 },
+  projects: [{ id: "p1", name: "Loja Aurora" }],
+  dashboards: [{ id: "d1", name: "Loja Aurora · Vendas", projectId: "p1" }],
 };
 
 export const SCREENS_TAREFAS: Record<string, Screen> = {
@@ -125,6 +130,6 @@ export const SCREENS_TAREFAS: Record<string, Screen> = {
   "a-fazer-vazio": { path: "/painel/a-fazer", node: (tier, role) => <TodoPage state={todo(tier === "avancado", role !== "viewer", [])} /> },
   // sem item no menu: a página abre por Configurações
   whatsapp: { path: "/painel/whatsapp", node: () => <WhatsappPage data={WHATSAPP} /> },
-  "whatsapp-novo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: null, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: true }} /> },
-  "whatsapp-codigo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ subscription: { phone: "+5571999575898", verified: false, reports: [], paused: false, audioSummary: false, optedOut: false, optedInAt: null }, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: false }} /> },
+  "whatsapp-novo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ ...WHATSAPP, subscription: null, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: true }} /> },
+  "whatsapp-codigo": { path: "/painel/whatsapp", node: () => <WhatsappPage data={{ ...WHATSAPP, subscription: { phone: "+5571999575898", verified: false, reports: [], paused: false, audioSummary: false, optedOut: false, optedInAt: null }, allowedReports: ["boas-vindas", "semanal"], messages: [], simulated: false }} /> },
 };

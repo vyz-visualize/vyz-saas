@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { decryptPortalToken, encryptPortalToken } from "./crypto";
 import { isValidSignature, signBody } from "./signature";
 import { advances, parseWebhook } from "./webhook";
 
@@ -24,12 +25,35 @@ describe("assinatura do webhook", () => {
   });
 });
 
+describe("cifragem AES-256-GCM do token do portal", () => {
+  it("cifra e decifra o token corretamente e rejeita adulteração", () => {
+    const secret = "segredo-de-teste-portal-123456";
+    const token = "share_token_super_secreto_xyz";
+    const enc = encryptPortalToken(token, secret);
+    expect(enc.startsWith("v1:")).toBe(true);
+    expect(enc).not.toContain(token);
+    expect(decryptPortalToken(enc, secret)).toBe(token);
+    expect(decryptPortalToken(enc, "outro-segredo")).toBeNull();
+    expect(decryptPortalToken(enc + "x", secret)).toBeNull();
+    expect(decryptPortalToken(null, secret)).toBeNull();
+  });
+});
+
 describe("corpo do webhook", () => {
-  it("lê status e mensagens", () => {
+  it("lê status (com errorCode e payload bruto) e mensagens", () => {
     const r = parseWebhook({
       entry: [{ changes: [{ value: { statuses: [{ id: "w1", status: "read" }, { id: "w2", status: "failed", errors: [{ code: 131026, title: "Undeliverable" }] }], messages: [{ id: "m1", from: "5571999999999", type: "text", text: { body: "PARAR" } }] } }] }],
     });
-    expect(r.statuses).toEqual([{ id: "w1", status: "read", error: null }, { id: "w2", status: "failed", error: "131026 Undeliverable" }]);
+    expect(r.statuses).toEqual([
+      { id: "w1", status: "read", error: null, errorCode: null, raw: { id: "w1", status: "read" } },
+      {
+        id: "w2",
+        status: "failed",
+        error: "131026 Undeliverable",
+        errorCode: "131026",
+        raw: { id: "w2", status: "failed", errors: [{ code: 131026, title: "Undeliverable" }] },
+      },
+    ]);
     expect(r.messages).toEqual([{ id: "m1", from: "+5571999999999", text: "PARAR" }]);
   });
   it("status não volta atrás", () => {

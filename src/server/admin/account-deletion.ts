@@ -50,6 +50,8 @@ export type DeletionPlan = {
 /** Filhos diretos do workspace, apagados quando ele fica como casca. O resto sai em cascata. */
 export const SHELL_PURGE_ORDER = [
   "workspace_invitations",
+  "whatsapp_recipient_events",
+  "whatsapp_recipients",
   "whatsapp_subscriptions",
   "task_automation_runs",
   "tasks",
@@ -93,7 +95,7 @@ export const CATEGORY: Record<string, string> = {
   "mmm.raw_insights": "Base de MMM", "mmm.media_daily": "Base de MMM", "mmm.outcomes_daily": "Base de MMM", "mmm.eventos": "Base de MMM", "mmm.daily": "Base de MMM", "mmm.backfill_jobs": "Base de MMM",
   optimization_runs: "Otimizações", optimization_autopilot: "Otimizações",
   tasks: "Tarefas", task_groups: "Tarefas", task_automation_runs: "Tarefas",
-  whatsapp_subscriptions: "WhatsApp", whatsapp_messages: "WhatsApp", whatsapp_verification_codes: "WhatsApp",
+  whatsapp_subscriptions: "WhatsApp", whatsapp_recipients: "WhatsApp", whatsapp_recipient_events: "WhatsApp", whatsapp_messages: "WhatsApp", whatsapp_verification_codes: "WhatsApp",
   push_tokens: "Tokens de push",
   landing_pages: "Landing pages e leads", landing_page_versions: "Landing pages e leads", landing_page_submissions: "Landing pages e leads", landing_waitlist: "Landing pages e leads", landing_waitlist_visits: "Landing pages e leads",
   subscriptions: "Assinatura", subscription_items: "Assinatura", service_orders: "Assinatura", store_customers: "Assinatura",

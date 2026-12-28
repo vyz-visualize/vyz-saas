@@ -32,7 +32,7 @@ export function parseReplyCommand(text: string | null | undefined): ReplyCommand
 const WEEKLY_KINDS: readonly ReportKind[] = ["boas-vindas", "semanal"];
 const FULL_KINDS: readonly ReportKind[] = ["boas-vindas", "diario", "semanal", "alertas"];
 
-/** Quais tipos de relatório no WhatsApp o plano libera. Padrão: semanal + boas-vindas; Avançado/Personalizado: todos. */
+/** Quais tipos de relatório no WhatsApp o plano libera. Básico/Padrão: semanal + boas-vindas; Avançado/Personalizado: todos. */
 export function allowedWhatsappReportKinds(tier: Tier | null | undefined): ReportKind[] {
   if (!tier) return [];
   const level = ENTITLEMENTS[tier].whatsappLevel;
@@ -49,7 +49,7 @@ export function whatsappTierOf(access: { pages_plan_id: string | null; has_acces
 
 /**
  * O plano do workspace (linha do workspace_access) inclui relatórios no
- * WhatsApp? A partir do Padrão (semanal); Avançado e Personalizado têm diário e alertas.
+ * WhatsApp? Desde o Básico (semanal); Avançado e Personalizado têm diário e alertas.
  */
 export function planAllowsWhatsapp(access: { pages_plan_id: string | null; has_access: boolean | null } | null | undefined): boolean {
   const tier = whatsappTierOf(access);
@@ -108,4 +108,183 @@ export function deltaText(current: number | null, previous: number | null): stri
   const d = (current - previous) / previous;
   const pct = Math.round(d * 100);
   return `${pct > 0 ? "+" : ""}${pct}%`;
+}
+
+/** Validade padrão do convite/código de confirmação para destinatários clientes (48 h). */
+export const WHATSAPP_INVITE_TTL_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Extrai código de verificação de 6 dígitos de uma resposta no WhatsApp
+ * (ex.: "482913", "482 913", "482-913", "código: 482913").
+ * Ignora mensagens longas demais para evitar falsos positivos.
+ */
+export function parseSixDigitCode(text: string | null | undefined): string | null {
+  const raw = (text ?? "").trim();
+  if (!raw || raw.length > 60) return null;
+  const compact = raw.replace(/[\s-]/g, "");
+  const exact = /^(\d{6})$/.exec(compact);
+  if (exact) return exact[1];
+  const embedded = /(?:^|\D)(\d{6})(?:\D|$)/.exec(raw);
+  return embedded ? embedded[1] : null;
+}
+
+export type WhatsappNumberLimitRule = {
+  mode: "account" | "per_space";
+  limit: number;
+  label: string;
+};
+
+/** Regra de limite de números do WhatsApp para o plano. */
+export function whatsappLimitsForTier(tier: Tier | null | undefined): WhatsappNumberLimitRule | null {
+  if (!tier) return null;
+  const e = ENTITLEMENTS[tier];
+  if (!e.whatsappReports) return null;
+  const { mode, limit } = e.whatsappNumberLimit;
+  const label =
+    mode === "account"
+      ? `${limit} número no total na conta`
+      : limit === 1
+        ? "até 1 número por espaço"
+        : `até ${limit} números por espaço`;
+  return { mode, limit, label };
+}
+
+export type LimitRecipientLike = {
+  id?: string;
+  status: string;
+  scope: "projects" | "organization" | "dashboards" | string;
+  projectIds: string[];
+};
+
+export type WhatsappLimitEvaluation = {
+  allowed: boolean;
+  reason?: string;
+  mode: "account" | "per_space";
+  limit: number;
+  used: number;
+  max: number;
+  summary: string;
+  perSpace: Record<string, { used: number; max: number }>;
+  organizationUsed: number;
+};
+
+const countsTowardLimit = (status: string) => status === "active" || status === "pending";
+
+/**
+ * Avalia se a organização pode adicionar/manter um número no WhatsApp conforme o plano:
+ * - Básico: 1 número no total na conta toda (somando inscrição própria + destinatários ativos/pendentes).
+ * - Padrão: até 1 número por espaço (e até 1 com escopo organização).
+ * - Avançado: até 3 números por espaço (e até 3 com escopo organização).
+ * - Personalizado: até 10 números por espaço (e até 10 com escopo organização).
+ */
+export function evaluateWhatsappLimit(input: {
+  tier: Tier | null | undefined;
+  totalSpaces: number;
+  existingRecipients: LimitRecipientLike[];
+  /** Quantidade de assinaturas próprias ativas/verificadas em whatsapp_subscriptions (conta no modo "account"). */
+  existingSubscriptionsCount?: number;
+  /** Destinatário candidato a criar/atualizar (opcional: se omitido, apenas calcula o uso atual). */
+  candidate?: {
+    excludeId?: string;
+    scope: "projects" | "organization" | "dashboards";
+    /** Espaços efetivos (no escopo dashboards, já resolvidos a partir dos dashboard_ids). */
+    projectIds: string[];
+  };
+  /** Para checar se o próprio gestor pode cadastrar seu número no plano Básico. */
+  addingOwnSubscription?: boolean;
+}): WhatsappLimitEvaluation {
+  const rule = whatsappLimitsForTier(input.tier);
+  if (!rule) {
+    return {
+      allowed: false,
+      reason: "Seu plano atual não inclui relatórios no WhatsApp.",
+      mode: "account",
+      limit: 0,
+      used: 0,
+      max: 0,
+      summary: "0 de 0 números",
+      perSpace: {},
+      organizationUsed: 0,
+    };
+  }
+
+  const spaces = Math.max(1, input.totalSpaces);
+  const subsCount = Math.max(0, input.existingSubscriptionsCount ?? 0);
+  const activeRecipients = input.existingRecipients.filter(
+    (r) => countsTowardLimit(r.status) && (!input.candidate?.excludeId || r.id !== input.candidate.excludeId),
+  );
+
+  const perSpace: Record<string, { used: number; max: number }> = {};
+  let organizationUsed = 0;
+
+  for (const r of activeRecipients) {
+    if (r.scope === "organization") {
+      organizationUsed++;
+    } else {
+      const uniqueSpaces = [...new Set(r.projectIds)];
+      for (const pid of uniqueSpaces) {
+        const cur = perSpace[pid]?.used ?? 0;
+        perSpace[pid] = { used: cur + 1, max: rule.limit };
+      }
+    }
+  }
+
+  if (rule.mode === "account") {
+    const used = subsCount + activeRecipients.length;
+    const max = rule.limit;
+    const nextUsed = used + (input.candidate || input.addingOwnSubscription ? 1 : 0);
+    const allowed = nextUsed <= max;
+    const summary = `${used} de ${max} número usado no plano Básico`;
+    return {
+      allowed,
+      reason: allowed
+        ? undefined
+        : `O plano Básico permite apenas ${max} número no total na conta toda. Remova o número atual ou faça upgrade para o plano Padrão (1 por espaço) ou Avançado (3 por espaço).`,
+      mode: rule.mode,
+      limit: rule.limit,
+      used,
+      max,
+      summary,
+      perSpace,
+      organizationUsed,
+    };
+  }
+
+  // Modo per_space (Padrão: 1/espaço, Avançado: 3/espaço, Personalizado: 10/espaço)
+  const used = activeRecipients.length;
+  const max = spaces * rule.limit;
+  let allowed = true;
+  let reason: string | undefined;
+
+  if (input.candidate) {
+    if (input.candidate.scope === "organization") {
+      if (organizationUsed + 1 > rule.limit) {
+        allowed = false;
+        reason = `Este plano permite até ${rule.limit} ${rule.limit === 1 ? "número" : "números"} com escopo da organização inteira.`;
+      }
+    } else {
+      const targetSpaces = [...new Set(input.candidate.projectIds)];
+      for (const pid of targetSpaces) {
+        const spaceUsed = perSpace[pid]?.used ?? 0;
+        if (spaceUsed + 1 > rule.limit) {
+          allowed = false;
+          reason = `Limite de ${rule.limit} ${rule.limit === 1 ? "número" : "números"} por espaço atingido. Remova um destinatário deste espaço ou faça upgrade de plano.`;
+          break;
+        }
+      }
+    }
+  }
+
+  const summary = `${used} ${used === 1 ? "destinatário ativo" : "destinatários ativos"} · ${rule.label}`;
+  return {
+    allowed,
+    reason,
+    mode: rule.mode,
+    limit: rule.limit,
+    used,
+    max,
+    summary,
+    perSpace,
+    organizationUsed,
+  };
 }

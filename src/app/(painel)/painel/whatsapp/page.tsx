@@ -7,16 +7,29 @@ import { getWhatsappData } from "@/server/whatsapp/queries";
 
 export const metadata: Metadata = { title: "WhatsApp" };
 
-export default function Page() {
+type Props = {
+  searchParams: Promise<{ projectId?: string; dashboardId?: string }>;
+};
+
+export default function Page({ searchParams }: Props) {
   return (
     <Suspense fallback={<PageSkeleton label="Carregando o WhatsApp" blocks={[44, 40, 56]} />}>
-      <Whatsapp />
+      <Whatsapp searchParams={searchParams} />
     </Suspense>
   );
 }
 
 // Abre sem assinatura ativa (mostra o bloqueio); o envio confere o plano.
-async function Whatsapp() {
-  const session = await requireWorkspace({ access: false, onboarding: false, next: "/painel/whatsapp" });
-  return <WhatsappPage data={await getWhatsappData(session)} />;
+async function Whatsapp({ searchParams }: Props) {
+  const [session, query] = await Promise.all([
+    requireWorkspace({ access: false, onboarding: false, next: "/painel/whatsapp" }),
+    searchParams,
+  ]);
+  return (
+    <WhatsappPage
+      data={await getWhatsappData(session)}
+      initialProjectId={typeof query.projectId === "string" ? query.projectId : null}
+      initialDashboardId={typeof query.dashboardId === "string" ? query.dashboardId : null}
+    />
+  );
 }

@@ -9,7 +9,7 @@ import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { normalizePhone } from "@/features/checkout/phone";
-import { allowedWhatsappReportKinds, filterReportsForTier } from "@/features/whatsapp/rules";
+import { allowedWhatsappReportKinds, evaluateWhatsappLimit, filterReportsForTier } from "@/features/whatsapp/rules";
 import { isReportKind, type ReportKind } from "@/features/whatsapp/templates";
 import { authorize } from "@/server/auth/workspace";
 import { serverEnv } from "@/server/env";
@@ -19,6 +19,7 @@ import { appError, fromPostgrest, toActionError, type ActionResult } from "@/ser
 import { createServerSupabase } from "@/server/supabase/server";
 import { sendTemplate } from "./client";
 import { recordOut, ReportContext, sendReport } from "./service";
+import { recordRecipientEvent } from "./recipients";
 import { logActivity } from "@/server/history/log";
 
 const CODE_TTL_MS = 10 * 60_000;
@@ -28,7 +29,7 @@ const hashCode = (subscriptionId: string, code: string) => createHmac("sha256", 
 
 async function session() {
   const s = await authorize("viewer");
-  if (!s.access.entitlements?.whatsappReports) throw appError("plan:whatsapp", "Relatórios no WhatsApp estão disponíveis a partir do plano Padrão.");
+  if (!s.access.entitlements?.whatsappReports) throw appError("plan:whatsapp", "Relatórios no WhatsApp exigem um plano ativo.");
   return s;
 }
 
@@ -49,6 +50,31 @@ export async function startWhatsappVerification(input: { phone: string; consent:
     const db = createAdminSupabase();
     const current = await ownSubscription(s.workspace.id, s.user.id);
     const changed = current?.phone !== phone;
+    // No plano Básico (1 número no total na conta), confere se já existe outro número ativo/pendente
+    if (!current?.verified_at && s.access.tier === "base") {
+      const [{ data: existingRecips }, { count: otherSubs }] = await Promise.all([
+        db.from("whatsapp_recipients").select("id, status, scope, project_ids").eq("workspace_id", s.workspace.id),
+        db.from("whatsapp_subscriptions").select("id", { count: "exact", head: true }).eq("workspace_id", s.workspace.id).neq("user_id", s.user.id).not("verified_at", "is", null).is("opted_out_at", null),
+      ]);
+      const check = evaluateWhatsappLimit({
+        tier: s.access.tier,
+        totalSpaces: 1,
+        existingRecipients: (existingRecips ?? []).map((r) => ({ id: r.id, status: r.status, scope: r.scope, projectIds: r.project_ids ?? [] })),
+        existingSubscriptionsCount: otherSubs ?? 0,
+        addingOwnSubscription: true,
+      });
+      if (!check.allowed) {
+        await recordRecipientEvent(db, {
+          workspaceId: s.workspace.id,
+          actorId: s.user.id,
+          eventType: "limit_blocked",
+          source: "web",
+          phone,
+          details: { tier: s.access.tier, used: check.used, max: check.max, target: "own_subscription" },
+        });
+        throw appError("plan:whatsapp_limit", check.reason ?? "Limite de números do WhatsApp atingido no seu plano.");
+      }
+    }
     const { data: sub, error } = await db
       .from("whatsapp_subscriptions")
       .upsert({ workspace_id: s.workspace.id, user_id: s.user.id, phone, ...(!current ? { reports: allowedWhatsappReportKinds(s.access.tier) } : {}), ...(changed ? { verified_at: null, welcome_sent_at: null } : {}) }, { onConflict: "workspace_id,user_id" })
@@ -61,7 +87,8 @@ export async function startWhatsappVerification(input: { phone: string; consent:
     await db.from("whatsapp_verification_codes").insert({ subscription_id: sub.id, phone, code_hash: hashCode(sub.id, code), expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString() });
     const r = await sendTemplate(phone, "codigo", [code]);
     // o código nunca vai para o registro, nem simulado
-    await recordOut(db, sub.id, "codigo", { ...r, body: r.body.replace(code, "******") });
+    await recordOut(db, sub.id, "codigo", { ...r, body: r.body.replace(code, "******") }, null, { workspaceId: s.workspace.id, phone, triggeredBy: "verification", actorId: s.user.id, templateParams: ["******"] });
+    await recordRecipientEvent(db, { workspaceId: s.workspace.id, subscriptionId: sub.id, actorId: s.user.id, eventType: r.status === "failed" ? "code_failed" : "code_sent", source: "web", phone, details: { status: r.status, error: r.error } });
     if (r.status === "failed") throw appError("whatsapp:send", r.error ?? "Não conseguimos enviar o código.");
     if (r.status === "simulado") console.info(`[vyz] whatsapp simulado: código de verificação ${code}`);
     await logActivity({ workspaceId: s.workspace.id, actorId: s.user.id, event: "whatsapp.verification_started", entityType: "whatsapp_subscription", entityId: sub.id, metadata: { number_changed: changed } });

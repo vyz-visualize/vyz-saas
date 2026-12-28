@@ -4,7 +4,7 @@
 // vista; duplicar, agendar relatório e excluir no menu. Os botões nunca quebram
 // linha: se faltar espaço, vão para o menu, a partir do último.
 
-import { CalendarClock, Copy, FileDown, MoreHorizontal, Pencil, Presentation, Settings2, Share2, Trash2 } from "lucide-react";
+import { CalendarClock, Copy, FileDown, MessageCircle, MoreHorizontal, Pencil, Presentation, Settings2, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -164,6 +164,9 @@ export function DashboardActions({ dashboard, period, pages, onExport, sampleOnl
           </MenuItem>
           <MenuItem icon={<CalendarClock size={15} />} onSelect={openReport}>
             Agendar relatório
+          </MenuItem>
+          <MenuItem icon={<MessageCircle size={15} />} onSelect={() => router.push(`/painel/whatsapp?dashboardId=${dashboard.id}`)}>
+            Enviar por WhatsApp
           </MenuItem>
           <MenuItem icon={<Trash2 size={15} />} className="text-error-fg" onSelect={() => setRemoving(true)}>
             Excluir
