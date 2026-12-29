@@ -276,6 +276,9 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
       const json = (await res.json().catch(() => ({}))) as {
         error?: { message?: string };
         simulated?: boolean;
+        created?: number;
+        codeSent?: boolean;
+        recipients?: RecipientView[];
       };
       if (!res.ok) {
         setError(json.error?.message ?? "Não foi possível salvar o destinatário.");
@@ -287,11 +290,23 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
       if (form.editingId) {
         notify("Destinatário atualizado.");
       } else {
-        notify(
-          json.simulated
-            ? "Destinatário cadastrado (código simulado no log do servidor)."
-            : "Destinatário cadastrado! Código de confirmação enviado no WhatsApp.",
-        );
+        const created = json.created ?? 1;
+        const rows = json.recipients ?? [];
+        const prefix =
+          created > 1
+            ? created + " cadastros criados (um por espaço)."
+            : "Destinatário cadastrado!";
+        if (rows.length && rows.every((x) => x.optedOutAt)) {
+          notify(prefix + " O número respondeu PARAR antes; ele só volta a receber quando responder VOLTAR no WhatsApp.");
+        } else if (rows.length && rows.every((x) => x.status === "active")) {
+          notify(prefix + " O número já tinha confirmado nesta organização, então não foi preciso enviar novo código.");
+        } else {
+          notify(
+            json.simulated
+              ? prefix + " Código simulado no log do servidor."
+              : prefix + " Código de confirmação enviado no WhatsApp.",
+          );
+        }
       }
     } finally {
       setSaving(false);
@@ -402,15 +417,36 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
     }
   }
 
+  function spaceName(r: RecipientView): string | null {
+    const pid = r.projectId ?? r.projectIds[0] ?? null;
+    return pid ? (projectMap.get(pid) ?? null) : null;
+  }
+
   function describeScope(r: RecipientView): string {
     if (r.scope === "organization") return "Organização inteira";
     if (r.scope === "projects") {
-      const names = r.projectIds.map((id) => projectMap.get(id)).filter(Boolean);
-      return names.length ? "Espaço: " + names.join(", ") : "Espaço selecionado";
+      const name = spaceName(r);
+      return name ? "Relatório do espaço " + name : "Espaço selecionado";
     }
     const names = r.dashboardIds.map((id) => dashboardMap.get(id)?.name).filter(Boolean);
-    return names.length ? "Dashboard: " + names.join(", ") : "Dashboard selecionado";
+    const space = spaceName(r);
+    const dash = names.length ? "Dashboard: " + names.join(", ") : "Dashboard selecionado";
+    return space ? dash + " · espaço " + space : dash;
   }
+
+  // Agrupa por telefone para deixar claro quando o mesmo número tem um cadastro em cada espaço.
+  const phoneGroups = useMemo(() => {
+    const groups = new Map<string, RecipientView[]>();
+    for (const r of recipients) groups.set(r.phone, [...(groups.get(r.phone) ?? []), r]);
+    return [...groups.entries()].map(([phone, items]) => ({ phone, items }));
+  }, [recipients]);
+
+  const selectedSpaceCount =
+    form.scope === "projects"
+      ? form.projectIds.length
+      : form.scope === "dashboards"
+        ? new Set(form.dashboardIds.map((id) => dashboardMap.get(id)?.projectId ?? "sem-espaco")).size
+        : 1;
 
   if (!data.canManageRecipients) {
     return (
@@ -441,7 +477,7 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
             <Badge tone={limit.mode === "account" && limit.used >= limit.max ? "warn" : "neutral"}>{limit.summary}</Badge>
           </div>
           <p className="mt-1 text-[13.5px] leading-relaxed text-fg-2">
-            Cadastre o WhatsApp dos seus clientes ou equipe, escolha o espaço ou dashboard isolado e personalize os blocos do relatório. O destinatário só começa a receber depois de confirmar o código de 6 dígitos (ou responder no próprio WhatsApp).
+            Cadastre o WhatsApp dos seus clientes ou equipe, escolha o espaço ou dashboard isolado e personalize os blocos do relatório. Cada cadastro vale para um espaço: o mesmo número pode ter um cadastro em cada espaço e recebe uma mensagem separada de cada um. O destinatário só começa a receber depois de confirmar o código de 6 dígitos (ou responder no próprio WhatsApp).
           </p>
         </div>
         {!formOpen && (
@@ -533,7 +569,9 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
 
             {form.scope === "projects" && (
               <div className="space-y-2 rounded-control border border-line bg-card p-3.5">
-                <p className="text-[12.5px] font-medium text-fg-2">Escolha os espaços/clientes que este destinatário pode receber:</p>
+                <p className="text-[12.5px] font-medium text-fg-2">
+                  Escolha os espaços/clientes. Se marcar mais de um, será criado um cadastro por espaço e o número recebe uma mensagem separada de cada espaço.
+                </p>
                 {data.projects.length ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {data.projects.map((p) => {
@@ -563,7 +601,9 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
 
             {form.scope === "dashboards" && (
               <div className="space-y-2 rounded-control border border-line bg-card p-3.5">
-                <p className="text-[12.5px] font-medium text-fg-2">Escolha os dashboards incluídos no relatório:</p>
+                <p className="text-[12.5px] font-medium text-fg-2">
+                  Escolha os dashboards incluídos no relatório. Dashboards de espaços diferentes geram um cadastro por espaço.
+                </p>
                 {data.dashboards.length ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {data.dashboards.map((d) => {
@@ -684,7 +724,13 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="submit" className={btn.small + " max-sm:h-11"} disabled={saving}>
-              {saving ? "Salvando…" : form.editingId ? "Salvar alterações" : "Cadastrar e enviar código"}
+              {saving
+                ? "Salvando…"
+                : form.editingId
+                  ? "Salvar alterações"
+                  : selectedSpaceCount > 1
+                    ? "Cadastrar em " + selectedSpaceCount + " espaços"
+                    : "Cadastrar e enviar código"}
             </button>
             <button type="button" className={btn.quiet + " max-sm:h-11"} disabled={saving} onClick={() => setFormOpen(false)}>
               Cancelar
@@ -703,8 +749,16 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
           )}
         </div>
       ) : (
+        <div className="space-y-4">
+          {phoneGroups.map((g) => (
+            <div key={g.phone} className={g.items.length > 1 ? "space-y-2 rounded-[calc(var(--r-card)-2px)] border border-line/70 bg-surface-2/20 p-2.5" : ""}>
+              {g.items.length > 1 && (
+                <p className="px-1.5 pt-0.5 text-[12.5px] font-medium text-fg-2">
+                  <span className="tnum">{formatPhone(g.phone)}</span> · {g.items.length} cadastros, um por espaço (recebe uma mensagem separada de cada espaço)
+                </p>
+              )}
         <ul className="space-y-3">
-          {recipients.map((r) => {
+          {g.items.map((r) => {
             const st = r.optedOutAt
               ? STATUS_BADGE.declined
               : r.paused
@@ -721,6 +775,9 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
                       <span className="text-[13.5px] text-fg-2 tnum">{formatPhone(r.phone)}</span>
                       <Badge tone={st.tone}>{st.label}</Badge>
                       <Badge tone="neutral">{r.kind === "member" ? "Equipe" : "Cliente"}</Badge>
+                      <Badge tone="ok">
+                        {r.scope === "organization" ? "Organização inteira" : "Espaço: " + (spaceName(r) ?? "selecionado")}
+                      </Badge>
                       {r.hasPortalLink && (
                         <Badge tone="neutral">
                           <ExternalLink size={11} aria-hidden className="mr-1 inline" />
@@ -913,6 +970,9 @@ export function RecipientsSection({ workspaceId, timeZone, data, notify, initial
             );
           })}
         </ul>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );

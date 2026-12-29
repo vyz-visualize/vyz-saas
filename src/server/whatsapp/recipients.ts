@@ -23,6 +23,11 @@ import {
   type WhatsappScope,
 } from "@/features/whatsapp/recipient-reports";
 import {
+  decideRecipientConsent,
+  splitRecipientTargets,
+  type SpaceTarget,
+} from "@/features/whatsapp/recipient-space";
+import {
   alertKey,
   allowedWhatsappReportKinds,
   evaluateWhatsappLimit,
@@ -189,6 +194,8 @@ export type RecipientView = {
   phone: string;
   notes: string | null;
   scope: WhatsappScope;
+  /** Espaço do cadastro (um cadastro por telefone em cada espaço); null no escopo organização. */
+  projectId: string | null;
   projectIds: string[];
   dashboardIds: string[];
   reports: ReportKind[];
@@ -226,6 +233,7 @@ export function toRecipientView(r: RecipientRow): RecipientView {
     phone: r.phone,
     notes: r.notes,
     scope: isWhatsappScope(r.scope) ? r.scope : "projects",
+    projectId: r.scope === "organization" ? null : (r.project_id ?? r.project_ids?.[0] ?? null),
     projectIds: r.project_ids ?? [],
     dashboardIds: r.dashboard_ids ?? [],
     reports: (r.reports ?? []).filter(isReportKind),
@@ -598,13 +606,137 @@ function validateScopeAndPortal(input: {
   return { projectIds, dashboardIds, portalDashboardId };
 }
 
-/** Cadastra um novo destinatário, valida plano/limite, cria portal link se marcado e envia código de 6 dígitos. */
+type ConsentFields = {
+  status: "pending" | "active" | "declined";
+  verified_at: string | null;
+  opted_in_at: string | null;
+  opt_in_source: string | null;
+  opted_out_at: string | null;
+  opt_out_reason: string | null;
+};
+
+type ConsentPlan =
+  | { kind: "reuse"; fromId: string; fields: ConsentFields }
+  | { kind: "blocked"; blockedById: string | null; fields: ConsentFields }
+  | { kind: "verify"; fields: ConsentFields };
+
+/**
+ * Consentimento do telefone na organização: olha os outros cadastros do mesmo
+ * telefone (exceto excludeId). PARAR em qualquer cadastro bloqueia; cadastro
+ * verificado e ativo permite reaproveitar o opt-in sem novo código.
+ */
+async function planPhoneConsent(db: DB, workspaceId: string, phone: string, excludeId?: string): Promise<ConsentPlan> {
+  const { data } = await db
+    .from("whatsapp_recipients")
+    .select("id, status, verified_at, opted_in_at, opt_in_source, opted_out_at")
+    .eq("workspace_id", workspaceId)
+    .eq("phone", phone);
+  const siblings = (data ?? []).filter((s) => s.id !== excludeId);
+  const decision = decideRecipientConsent(siblings);
+  if (decision.kind === "blocked") {
+    return {
+      kind: "blocked",
+      blockedById: decision.blockedByRecipientId,
+      fields: {
+        status: "declined",
+        verified_at: null,
+        opted_in_at: null,
+        opt_in_source: null,
+        opted_out_at: new Date().toISOString(),
+        opt_out_reason: "PARAR",
+      },
+    };
+  }
+  if (decision.kind === "reuse") {
+    const from = decision.from;
+    return {
+      kind: "reuse",
+      fromId: from.id,
+      fields: {
+        status: "active",
+        verified_at: from.verified_at,
+        opted_in_at: from.opted_in_at ?? from.verified_at,
+        opt_in_source: from.opt_in_source ?? "whatsapp",
+        opted_out_at: null,
+        opt_out_reason: null,
+      },
+    };
+  }
+  return {
+    kind: "verify",
+    fields: { status: "pending", verified_at: null, opted_in_at: null, opt_in_source: null, opted_out_at: null, opt_out_reason: null },
+  };
+}
+
+/** Espaço de um cadastro existente (null no escopo organização). */
+function recipientProjectId(r: Pick<RecipientRow, "scope" | "project_id" | "project_ids">): string | null {
+  if (r.scope === "organization") return null;
+  return r.project_id ?? r.project_ids?.[0] ?? null;
+}
+
+function sameSpace(
+  r: Pick<RecipientRow, "scope" | "project_id" | "project_ids">,
+  target: Pick<SpaceTarget, "scope" | "projectId">,
+): boolean {
+  if (target.scope === "organization") return r.scope === "organization";
+  return r.scope !== "organization" && recipientProjectId(r) === target.projectId;
+}
+
+function limitLike(r: RecipientRow, dashToProject: Map<string, string | null>) {
+  return {
+    id: r.id,
+    status: r.status,
+    scope: r.scope,
+    projectIds: resolveEffectiveProjectIds(
+      isWhatsappScope(r.scope) ? r.scope : "projects",
+      r.project_ids ?? [],
+      r.dashboard_ids ?? [],
+      dashToProject,
+    ),
+  };
+}
+
+/** Portal só entra no cadastro do espaço dono do dashboard escolhido. */
+function portalForTarget(
+  target: SpaceTarget,
+  blocks: WhatsappBlock[],
+  portalDashboardId: string | null,
+  dashToProject: Map<string, string | null>,
+): { blocks: WhatsappBlock[]; portalDashboardId: string | null } {
+  if (!blocks.includes("portal") || !portalDashboardId) return { blocks, portalDashboardId: null };
+  if (target.scope === "organization") return { blocks, portalDashboardId };
+  const owner = dashToProject.get(portalDashboardId) ?? null;
+  if (owner && owner === target.projectId) {
+    if (target.scope === "dashboards" && !target.dashboardIds.includes(portalDashboardId)) {
+      return { blocks: blocks.filter((b) => b !== "portal"), portalDashboardId: null };
+    }
+    return { blocks, portalDashboardId };
+  }
+  return { blocks: blocks.filter((b) => b !== "portal"), portalDashboardId: null };
+}
+
+function duplicateMessage(target: SpaceTarget): string {
+  return target.scope === "organization"
+    ? "Este número de WhatsApp já está cadastrado com escopo da organização inteira."
+    : "Este número de WhatsApp já está cadastrado neste espaço.";
+}
+
+/**
+ * Cadastra destinatário(s): valida plano/limite, cria portal link se marcado e
+ * envia código de 6 dígitos. Um cadastro vale para um único espaço; se a seleção
+ * tiver vários espaços (ou dashboards de espaços diferentes), cria um cadastro
+ * por espaço, cada um com seus relatórios e blocos.
+ *
+ * Consentimento: se o telefone já confirmou em outro espaço da mesma organização,
+ * o novo cadastro entra ativo sem novo código; se o telefone respondeu PARAR,
+ * o novo cadastro fica bloqueado até o cliente responder VOLTAR.
+ */
 export async function createWorkspaceRecipient(
   db: DB,
   session: WorkspaceSession,
   rawInput: CreateRecipientInput,
   source: RecipientEventSource,
-): Promise<{ recipient: RecipientView; simulated: boolean }> {
+): Promise<{ recipient: RecipientView; recipients: RecipientView[]; created: number; simulated: boolean; codeSent: boolean }> {
   assertManagePermission(session);
   const parsed = CreateRecipientSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -614,18 +746,10 @@ export async function createWorkspaceRecipient(
   const phone = normalizePhone(parsed.data.phone);
   if (!phone) throw appError("validation", "Informe um WhatsApp válido com DDD.");
 
-  if (!(await hitRateLimit("whatsapp_code_user", session.user.id)) || !(await hitRateLimit("whatsapp_code_phone", phone))) {
-    throw appError("rate_limited");
-  }
-
   const [catalog, allowedProjects] = await Promise.all([
     loadWorkspaceScopeCatalog(db, session.workspace.id),
     allowedProjectSet(db, session),
   ]);
-
-  if (catalog.recipients.some((r) => r.phone === phone)) {
-    throw appError("validation", "Este número de WhatsApp já está cadastrado nesta organização.");
-  }
 
   const blocks = (parsed.data.blocks ?? DEFAULT_WHATSAPP_BLOCKS).filter(isWhatsappBlock);
   const effectiveBlocks: WhatsappBlock[] = blocks.length ? [...new Set(blocks)] : DEFAULT_WHATSAPP_BLOCKS;
@@ -640,138 +764,216 @@ export async function createWorkspaceRecipient(
     allowedProjects,
   });
 
-  const limitCheck = evaluateWhatsappLimit({
-    tier: session.access.tier,
-    totalSpaces: catalog.projects.length,
-    existingRecipients: catalog.recipients.map((r) => ({
-      id: r.id,
-      status: r.status,
-      scope: r.scope,
-      projectIds: resolveEffectiveProjectIds(
-        isWhatsappScope(r.scope) ? r.scope : "projects",
-        r.project_ids ?? [],
-        r.dashboard_ids ?? [],
-        catalog.dashToProject,
-      ),
-    })),
-    existingSubscriptionsCount: catalog.verifiedSubsCount,
-    candidate: {
-      scope: parsed.data.scope,
-      projectIds: resolveEffectiveProjectIds(parsed.data.scope, projectIds, dashboardIds, catalog.dashToProject),
-    },
+  const targets = splitRecipientTargets({
+    scope: parsed.data.scope,
+    projectIds,
+    dashboardIds,
+    dashToProject: catalog.dashToProject,
   });
+  if (!targets.length) throw appError("validation", "Selecione pelo menos um espaço/cliente.");
+  if (targets.some((t) => t.scope === "dashboards" && !t.projectId)) {
+    throw appError("validation", "Os dashboards escolhidos precisam pertencer a um espaço.");
+  }
 
-  if (!limitCheck.allowed) {
-    await recordRecipientEvent(db, {
-      workspaceId: session.workspace.id,
-      actorId: session.user.id,
-      eventType: "limit_blocked",
-      source,
-      phone,
-      details: {
-        tier: session.access.tier,
-        mode: limitCheck.mode,
-        used: limitCheck.used,
-        max: limitCheck.max,
-        scope: parsed.data.scope,
-        project_ids: projectIds,
-      },
+  for (const t of targets) {
+    if (catalog.recipients.some((r) => r.phone === phone && sameSpace(r, t))) {
+      throw appError("validation", duplicateMessage(t));
+    }
+  }
+
+  // Limites: valida todos os cadastros que serão criados, acumulando o uso.
+  const simulatedExisting = catalog.recipients.map((r) => limitLike(r, catalog.dashToProject));
+  for (const [i, t] of targets.entries()) {
+    const limitCheck = evaluateWhatsappLimit({
+      tier: session.access.tier,
+      totalSpaces: catalog.projects.length,
+      existingRecipients: simulatedExisting,
+      existingSubscriptionsCount: catalog.verifiedSubsCount,
+      candidate: { scope: t.scope, projectIds: t.projectIds },
     });
-    throw appError("plan:whatsapp_limit", limitCheck.reason ?? "Limite de números do WhatsApp atingido no seu plano.");
+    if (!limitCheck.allowed) {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        actorId: session.user.id,
+        eventType: "limit_blocked",
+        source,
+        phone,
+        details: {
+          tier: session.access.tier,
+          mode: limitCheck.mode,
+          used: limitCheck.used,
+          max: limitCheck.max,
+          scope: t.scope,
+          project_id: t.projectId,
+          project_ids: t.projectIds,
+          requested_spaces: targets.length,
+        },
+      });
+      throw appError("plan:whatsapp_limit", limitCheck.reason ?? "Limite de números do WhatsApp atingido no seu plano.");
+    }
+    simulatedExisting.push({ id: "novo-" + i, status: "pending", scope: t.scope, projectIds: t.projectIds });
+  }
+
+  const consent = await planPhoneConsent(db, session.workspace.id, phone);
+  if (consent.kind === "verify") {
+    if (!(await hitRateLimit("whatsapp_code_user", session.user.id)) || !(await hitRateLimit("whatsapp_code_phone", phone))) {
+      throw appError("rate_limited");
+    }
   }
 
   const requestedReports = (parsed.data.reports ?? allowedWhatsappReportKinds(session.access.tier)).filter(isReportKind);
   const reports = filterReportsForTier(requestedReports.length ? requestedReports : allowedWhatsappReportKinds(session.access.tier), session.access.tier);
 
-  let portalShareLinkId: string | null = null;
-  let portalTokenEnc: string | null = null;
-  if (portalDashboardId) {
-    const createdLink = await createDedicatedPortalLink(db, {
-      workspaceId: session.workspace.id,
-      dashboardId: portalDashboardId,
-      recipientName: parsed.data.name,
-      actorId: session.user.id,
-      hideSpend: !effectiveBlocks.includes("investimento"),
-    });
-    portalShareLinkId = createdLink.shareLinkId;
-    portalTokenEnc = createdLink.tokenEnc;
-  }
+  const createdRows: RecipientRow[] = [];
+  let simulated = false;
+  let codeSent = false;
 
-  const now = new Date().toISOString();
-  const { data: inserted, error } = await db
-    .from("whatsapp_recipients")
-    .insert({
-      workspace_id: session.workspace.id,
-      created_by: session.user.id,
-      updated_by: session.user.id,
-      kind: parsed.data.kind,
-      name: parsed.data.name,
-      phone,
-      notes: parsed.data.notes ?? null,
-      scope: parsed.data.scope,
-      project_ids: projectIds,
-      dashboard_ids: dashboardIds,
-      reports,
-      blocks: effectiveBlocks,
-      portal_dashboard_id: portalDashboardId,
-      portal_share_link_id: portalShareLinkId,
-      portal_token_enc: portalTokenEnc,
-      status: "pending",
-      verification_method: "code",
-      consent_declared_by: session.user.id,
-      consent_declared_at: now,
-    })
-    .select("*")
-    .single();
+  for (const [i, t] of targets.entries()) {
+    const portal = portalForTarget(t, effectiveBlocks, portalDashboardId, catalog.dashToProject);
+    let portalShareLinkId: string | null = null;
+    let portalTokenEnc: string | null = null;
+    if (portal.portalDashboardId) {
+      const createdLink = await createDedicatedPortalLink(db, {
+        workspaceId: session.workspace.id,
+        dashboardId: portal.portalDashboardId,
+        recipientName: parsed.data.name,
+        actorId: session.user.id,
+        hideSpend: !portal.blocks.includes("investimento"),
+      });
+      portalShareLinkId = createdLink.shareLinkId;
+      portalTokenEnc = createdLink.tokenEnc;
+    }
 
-  if (error || !inserted) {
-    if (portalShareLinkId) await revokeDedicatedPortalLink(db, session.workspace.id, portalShareLinkId);
-    throw error ? fromPostgrest(error) : appError("unknown");
-  }
+    const now = new Date().toISOString();
+    const { data: inserted, error } = await db
+      .from("whatsapp_recipients")
+      .insert({
+        workspace_id: session.workspace.id,
+        created_by: session.user.id,
+        updated_by: session.user.id,
+        kind: parsed.data.kind,
+        name: parsed.data.name,
+        phone,
+        notes: parsed.data.notes ?? null,
+        scope: t.scope,
+        project_id: t.projectId,
+        project_ids: t.projectIds,
+        dashboard_ids: t.dashboardIds,
+        reports,
+        blocks: portal.blocks,
+        portal_dashboard_id: portal.portalDashboardId,
+        portal_share_link_id: portalShareLinkId,
+        portal_token_enc: portalTokenEnc,
+        verification_method: "code",
+        consent_declared_by: session.user.id,
+        consent_declared_at: now,
+        ...consent.fields,
+      })
+      .select("*")
+      .single();
 
-  await recordRecipientEvent(db, {
-    workspaceId: session.workspace.id,
-    recipientId: inserted.id,
-    actorId: session.user.id,
-    eventType: "created",
-    source,
-    phone,
-    details: {
-      kind: inserted.kind,
-      name: inserted.name,
-      scope: inserted.scope,
-      project_ids: inserted.project_ids,
-      dashboard_ids: inserted.dashboard_ids,
-      reports: inserted.reports,
-      blocks: inserted.blocks,
-      has_portal: Boolean(portalShareLinkId),
-    },
-  });
+    if (error || !inserted) {
+      if (portalShareLinkId) await revokeDedicatedPortalLink(db, session.workspace.id, portalShareLinkId);
+      if (error?.code === "23505") throw appError("validation", duplicateMessage(t));
+      // mantém os cadastros já criados nesta chamada; informa o erro
+      throw error ? fromPostgrest(error) : appError("unknown");
+    }
+    createdRows.push(inserted);
 
-  if (portalShareLinkId) {
     await recordRecipientEvent(db, {
       workspaceId: session.workspace.id,
       recipientId: inserted.id,
       actorId: session.user.id,
-      eventType: "portal_link_created",
+      eventType: "created",
       source,
       phone,
-      details: { share_link_id: portalShareLinkId, dashboard_id: portalDashboardId },
+      details: {
+        kind: inserted.kind,
+        name: inserted.name,
+        scope: inserted.scope,
+        project_id: inserted.project_id,
+        project_ids: inserted.project_ids,
+        dashboard_ids: inserted.dashboard_ids,
+        reports: inserted.reports,
+        blocks: inserted.blocks,
+        has_portal: Boolean(portalShareLinkId),
+        status: inserted.status,
+        split_index: i,
+        split_total: targets.length,
+      },
+    });
+
+    if (portalShareLinkId) {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        recipientId: inserted.id,
+        actorId: session.user.id,
+        eventType: "portal_link_created",
+        source,
+        phone,
+        details: { share_link_id: portalShareLinkId, dashboard_id: portal.portalDashboardId },
+      });
+    }
+
+    if (consent.kind === "reuse") {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        recipientId: inserted.id,
+        actorId: session.user.id,
+        eventType: "opt_in",
+        source,
+        phone,
+        details: { reused_from_recipient_id: consent.fromId, reason: "telefone_ja_confirmado_na_organizacao" },
+      });
+    } else if (consent.kind === "blocked") {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        recipientId: inserted.id,
+        actorId: session.user.id,
+        eventType: "opt_out",
+        source,
+        phone,
+        details: { reason: "telefone_respondeu_PARAR_na_organizacao", blocked_by_recipient_id: consent.blockedById, awaiting: "VOLTAR" },
+      });
+    }
+
+    await logActivity({
+      workspaceId: session.workspace.id,
+      actorId: session.user.id,
+      event: "whatsapp.recipient_created",
+      entityType: "whatsapp_recipient",
+      entityId: inserted.id,
+      metadata: { scope: inserted.scope, kind: inserted.kind, status: inserted.status, project_id: inserted.project_id },
     });
   }
 
-  const sendRes = await dispatchVerificationCode(db, inserted, session.user.id, source);
-  await logActivity({
-    workspaceId: session.workspace.id,
-    actorId: session.user.id,
-    event: "whatsapp.recipient_created",
-    entityType: "whatsapp_recipient",
-    entityId: inserted.id,
-    metadata: { scope: inserted.scope, kind: inserted.kind, status: sendRes.status },
-  });
+  // Código: um único envio por telefone, mesmo quando vários espaços foram criados.
+  if (consent.kind === "verify" && createdRows.length) {
+    const sendRes = await dispatchVerificationCode(db, createdRows[0], session.user.id, source);
+    simulated = sendRes.status === "simulado";
+    codeSent = sendRes.status !== "failed";
+    const expiresAt = new Date(Date.now() + WHATSAPP_INVITE_TTL_MS).toISOString();
+    for (const row of createdRows.slice(1)) {
+      await db
+        .from("whatsapp_recipients")
+        .update({ invite_sent_at: new Date().toISOString(), invite_expires_at: expiresAt })
+        .eq("id", row.id);
+    }
+  } else if (consent.kind === "reuse") {
+    for (const row of createdRows) {
+      if (row.reports.includes("boas-vindas") && !row.welcome_sent_at) {
+        await sendRecipientReport(new ReportContext(db), row, "boas-vindas", "welcome", session.user.id, source).catch((e) =>
+          console.error("[vyz] whatsapp recipient boas-vindas", e),
+        );
+      }
+    }
+  }
 
-  const { data: refreshed } = await db.from("whatsapp_recipients").select("*").eq("id", inserted.id).single();
-  return { recipient: toRecipientView(refreshed ?? inserted), simulated: sendRes.status === "simulado" };
+  const ids = createdRows.map((r) => r.id);
+  const { data: refreshed } = await db.from("whatsapp_recipients").select("*").in("id", ids);
+  const byId = new Map((refreshed ?? []).map((r) => [r.id, r]));
+  const views = createdRows.map((r) => toRecipientView(byId.get(r.id) ?? r));
+  return { recipient: views[0], recipients: views, created: views.length, simulated, codeSent };
 }
 
 /** Atualiza destinatário (escopo, blocos, relatórios, pausa, portal link ou telefone). */
@@ -800,9 +1002,6 @@ export async function updateWorkspaceRecipient(
     const normalized = normalizePhone(parsed.data.phone);
     if (!normalized) throw appError("validation", "Informe um WhatsApp válido com DDD.");
     if (normalized !== current.phone) {
-      if (catalog.recipients.some((r) => r.id !== current.id && r.phone === normalized)) {
-        throw appError("validation", "Este número de WhatsApp já está cadastrado nesta organização.");
-      }
       nextPhone = normalized;
       phoneChanged = true;
     }
@@ -822,6 +1021,38 @@ export async function updateWorkspaceRecipient(
     allowedProjects,
   });
 
+  // Um cadastro por espaço: o cadastro editado fica com um dos espaços escolhidos;
+  // os demais espaços marcados viram cadastros novos (um por espaço).
+  const targets = splitRecipientTargets({
+    scope: nextScope,
+    projectIds,
+    dashboardIds,
+    dashToProject: catalog.dashToProject,
+  });
+  if (!targets.length) throw appError("validation", "Selecione pelo menos um espaço/cliente.");
+  if (targets.some((t) => t.scope === "dashboards" && !t.projectId)) {
+    throw appError("validation", "Os dashboards escolhidos precisam pertencer a um espaço.");
+  }
+  const currentProject = recipientProjectId(current);
+  const keepIndex = Math.max(
+    0,
+    targets.findIndex((t) =>
+      t.scope === "organization" ? current.scope === "organization" : t.scope === nextScope && t.projectId === currentProject,
+    ),
+  );
+  const keepTarget = targets[keepIndex];
+  const extraTargets = targets.filter((_, i) => i !== keepIndex);
+
+  const others = catalog.recipients.filter((r) => r.id !== current.id);
+  if (others.some((r) => r.phone === nextPhone && sameSpace(r, keepTarget))) {
+    throw appError("validation", duplicateMessage(keepTarget));
+  }
+  for (const t of extraTargets) {
+    if (catalog.recipients.some((r) => r.phone === nextPhone && sameSpace(r, t))) {
+      throw appError("validation", duplicateMessage(t));
+    }
+  }
+
   // Se o escopo ou projetos mudaram, revalidar limite por espaço
   const limitCheck = evaluateWhatsappLimit({
     tier: session.access.tier,
@@ -840,8 +1071,8 @@ export async function updateWorkspaceRecipient(
     existingSubscriptionsCount: catalog.verifiedSubsCount,
     candidate: {
       excludeId: current.id,
-      scope: nextScope,
-      projectIds: resolveEffectiveProjectIds(nextScope, projectIds, dashboardIds, catalog.dashToProject),
+      scope: keepTarget.scope,
+      projectIds: keepTarget.projectIds,
     },
   });
 
@@ -911,6 +1142,23 @@ export async function updateWorkspaceRecipient(
   const now = new Date().toISOString();
   const pauseChanged = parsed.data.paused !== undefined && parsed.data.paused !== current.paused;
 
+  // Telefone alterado: aplica o consentimento do novo telefone na organização.
+  let phoneConsent: ConsentPlan | null = null;
+  if (phoneChanged) {
+    phoneConsent = await planPhoneConsent(db, session.workspace.id, nextPhone, current.id);
+    if (phoneConsent.kind === "verify") {
+      if (!(await hitRateLimit("whatsapp_code_user", session.user.id)) || !(await hitRateLimit("whatsapp_code_phone", nextPhone))) {
+        throw appError("rate_limited");
+      }
+    }
+  }
+  const keepPortal = portalForTarget(keepTarget, nextBlocks, portalDashboardId, catalog.dashToProject);
+  if (keepPortal.portalDashboardId !== portalDashboardId && portalShareLinkId) {
+    await revokeDedicatedPortalLink(db, session.workspace.id, portalShareLinkId);
+    portalShareLinkId = null;
+    portalTokenEnc = null;
+  }
+
   const { data: updated, error } = await db
     .from("whatsapp_recipients")
     .update({
@@ -919,12 +1167,13 @@ export async function updateWorkspaceRecipient(
       name: parsed.data.name ?? current.name,
       phone: nextPhone,
       notes: parsed.data.notes !== undefined ? parsed.data.notes : current.notes,
-      scope: nextScope,
-      project_ids: projectIds,
-      dashboard_ids: dashboardIds,
+      scope: keepTarget.scope,
+      project_id: keepTarget.projectId,
+      project_ids: keepTarget.projectIds,
+      dashboard_ids: keepTarget.dashboardIds,
       reports: nextReports,
-      blocks: nextBlocks,
-      portal_dashboard_id: portalDashboardId,
+      blocks: keepPortal.blocks,
+      portal_dashboard_id: keepPortal.portalDashboardId,
       portal_share_link_id: portalShareLinkId,
       portal_token_enc: portalTokenEnc,
       ...(pauseChanged
@@ -934,12 +1183,9 @@ export async function updateWorkspaceRecipient(
             paused_by: parsed.data.paused ? session.user.id : null,
           }
         : {}),
-      ...(phoneChanged
+      ...(phoneChanged && phoneConsent
         ? {
-            status: "pending",
-            verified_at: null,
-            opted_in_at: null,
-            opted_out_at: null,
+            ...phoneConsent.fields,
             welcome_sent_at: null,
           }
         : {}),
@@ -948,6 +1194,7 @@ export async function updateWorkspaceRecipient(
     .select("*")
     .single();
 
+  if (error?.code === "23505") throw appError("validation", duplicateMessage(keepTarget));
   if (error || !updated) throw error ? fromPostgrest(error) : appError("unknown");
 
   if (pauseChanged) {
@@ -971,14 +1218,60 @@ export async function updateWorkspaceRecipient(
     details: {
       phone_changed: phoneChanged,
       scope: updated.scope,
+      project_id: updated.project_id,
       reports: updated.reports,
       blocks: updated.blocks,
       paused: updated.paused,
     },
   });
 
-  if (phoneChanged) {
-    await dispatchVerificationCode(db, updated, session.user.id, source);
+  if (phoneChanged && phoneConsent) {
+    if (phoneConsent.kind === "verify") {
+      await dispatchVerificationCode(db, updated, session.user.id, source);
+    } else if (phoneConsent.kind === "reuse") {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        recipientId: updated.id,
+        actorId: session.user.id,
+        eventType: "opt_in",
+        source,
+        phone: updated.phone,
+        details: { reused_from_recipient_id: phoneConsent.fromId, reason: "telefone_ja_confirmado_na_organizacao", phone_changed: true },
+      });
+    } else {
+      await recordRecipientEvent(db, {
+        workspaceId: session.workspace.id,
+        recipientId: updated.id,
+        actorId: session.user.id,
+        eventType: "opt_out",
+        source,
+        phone: updated.phone,
+        details: { reason: "telefone_respondeu_PARAR_na_organizacao", blocked_by_recipient_id: phoneConsent.blockedById, awaiting: "VOLTAR" },
+      });
+    }
+  }
+
+  // Espaços adicionais marcados na edição viram cadastros novos (um por espaço).
+  for (const t of extraTargets) {
+    const portal = portalForTarget(t, nextBlocks, portalDashboardId, catalog.dashToProject);
+    await createWorkspaceRecipient(
+      db,
+      session,
+      {
+        kind: (parsed.data.kind ?? current.kind) === "member" ? "member" : "client",
+        name: parsed.data.name ?? current.name,
+        phone: nextPhone,
+        notes: parsed.data.notes !== undefined ? parsed.data.notes : current.notes,
+        scope: t.scope,
+        projectIds: t.projectIds,
+        dashboardIds: t.dashboardIds,
+        reports: nextReports,
+        blocks: portal.blocks,
+        portalDashboardId: portal.portalDashboardId,
+        consentDeclared: true,
+      },
+      source,
+    );
   }
 
   const { data: finalRow } = await db.from("whatsapp_recipients").select("*").eq("id", updated.id).single();
@@ -1041,69 +1334,60 @@ export async function resendWorkspaceRecipientCode(
 ): Promise<{ status: string; simulated: boolean }> {
   assertManagePermission(session);
   const current = await getWorkspaceRecipient(db, session, recipientId);
+  if (current.opted_out_at) {
+    throw appError("validation", "Este número respondeu PARAR. Ele só volta a receber quando responder VOLTAR no WhatsApp.");
+  }
   if (!(await hitRateLimit("whatsapp_code_user", session.user.id)) || !(await hitRateLimit("whatsapp_code_phone", current.phone))) {
     throw appError("rate_limited");
   }
   if (current.status === "expired" || current.status === "declined") {
-    await db.from("whatsapp_recipients").update({ status: "pending", opted_out_at: null }).eq("id", current.id);
+    await db.from("whatsapp_recipients").update({ status: "pending" }).eq("id", current.id);
   }
   const r = await dispatchVerificationCode(db, current, session.user.id, source);
   if (r.status === "failed") throw appError("whatsapp:send", r.error ?? "Não foi possível reenviar o código.");
   return { status: r.status, simulated: r.status === "simulado" };
 }
 
-/** Confirma código de 6 dígitos pelo painel/API (opcional além da confirmação via resposta no WhatsApp). */
-export async function confirmWorkspaceRecipientCode(
-  db: DB,
-  session: WorkspaceSession,
-  recipientId: string,
-  rawCode: string,
-  source: RecipientEventSource,
-): Promise<RecipientView> {
-  assertManagePermission(session);
-  if (!(await hitRateLimit("whatsapp_verify_user", session.user.id))) throw appError("rate_limited");
-  const code = (rawCode ?? "").replace(/\D/g, "");
-  if (code.length !== 6) throw appError("validation", "O código tem 6 dígitos.");
+type CodeRow = Tables<"whatsapp_verification_codes">;
 
-  const current = await getWorkspaceRecipient(db, session, recipientId);
-  const activated = await verifyCodeForRecipientRow(db, current, code, "painel", session.user.id, source);
-  return toRecipientView(activated);
+function codeUsable(row: CodeRow | undefined, phone: string): row is CodeRow {
+  return !!row && row.phone === phone && Date.parse(row.expires_at) >= Date.now() && row.attempts < MAX_ATTEMPTS;
 }
 
-/** Valida e consome código de 6 dígitos para um RecipientRow (compartilhado entre API/painel e webhook). */
-async function verifyCodeForRecipientRow(
+function codeMatches(row: CodeRow, recipientId: string, code: string): boolean {
+  const expected = Buffer.from(hashRecipientCode(recipientId, code));
+  const actual = Buffer.from(row.code_hash);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+/** Último código não consumido de cada destinatário. */
+async function latestCodesByRecipient(db: DB, recipientIds: string[]): Promise<Map<string, CodeRow>> {
+  const out = new Map<string, CodeRow>();
+  if (!recipientIds.length) return out;
+  const { data } = await db
+    .from("whatsapp_verification_codes")
+    .select("*")
+    .in("recipient_id", recipientIds)
+    .is("consumed_at", null)
+    .order("created_at", { ascending: false });
+  for (const row of data ?? []) {
+    if (row.recipient_id && !out.has(row.recipient_id)) out.set(row.recipient_id, row);
+  }
+  return out;
+}
+
+/**
+ * Ativa um destinatário após confirmação do código e, como o consentimento vale
+ * para o telefone na organização, ativa também os outros cadastros pendentes do
+ * mesmo telefone na mesma organização (um por espaço), registrando o reaproveitamento.
+ */
+async function activateRecipientWithSiblings(
   db: DB,
   recipient: RecipientRow,
-  code: string,
   optInSource: "painel" | "whatsapp",
   actorId: string | null,
   eventSource: RecipientEventSource,
 ): Promise<RecipientRow> {
-  const { data: row } = await db
-    .from("whatsapp_verification_codes")
-    .select("*")
-    .eq("recipient_id", recipient.id)
-    .is("consumed_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (!row || row.phone !== recipient.phone || Date.parse(row.expires_at) < Date.now() || row.attempts >= MAX_ATTEMPTS) {
-    throw appError("validation", "Código expirado. Reenvie um novo código.");
-  }
-
-  const ok = timingSafeEqual(Buffer.from(hashRecipientCode(recipient.id, code)), Buffer.from(row.code_hash));
-  const { data: outcome, error: consumeError } = await db.rpc("whatsapp_recipient_code_consume", {
-    p_code_id: row.id,
-    p_matched: ok,
-    p_max_attempts: MAX_ATTEMPTS,
-  });
-  if (consumeError) throw fromPostgrest(consumeError);
-  if (outcome === -1) throw appError("validation", "Código expirado. Reenvie um novo código.");
-  if (!ok) {
-    throw appError("validation", outcome >= MAX_ATTEMPTS ? "Muitas tentativas. Peça um novo código." : "Código incorreto.");
-  }
-
   const now = new Date().toISOString();
   const { data: activated, error } = await db
     .from("whatsapp_recipients")
@@ -1127,7 +1411,7 @@ async function verifyCodeForRecipientRow(
     eventType: "verified",
     source: eventSource,
     phone: activated.phone,
-    details: { method: optInSource },
+    details: { method: optInSource, project_id: activated.project_id },
   });
   await recordRecipientEvent(db, {
     workspaceId: activated.workspace_id,
@@ -1139,34 +1423,200 @@ async function verifyCodeForRecipientRow(
     details: { opt_in_source: optInSource },
   });
 
+  const ctx = new ReportContext(db);
   if (activated.reports.includes("boas-vindas") && !activated.welcome_sent_at) {
-    await sendRecipientReport(new ReportContext(db), activated, "boas-vindas", "welcome", actorId, eventSource).catch((e) =>
+    await sendRecipientReport(ctx, activated, "boas-vindas", "welcome", actorId, eventSource).catch((e) =>
       console.error("[vyz] whatsapp recipient boas-vindas", e),
     );
+  }
+
+  const { data: siblings } = await db
+    .from("whatsapp_recipients")
+    .select("*")
+    .eq("workspace_id", activated.workspace_id)
+    .eq("phone", activated.phone)
+    .eq("status", "pending")
+    .is("opted_out_at", null)
+    .neq("id", activated.id);
+
+  for (const sib of siblings ?? []) {
+    const { data: sibActivated } = await db
+      .from("whatsapp_recipients")
+      .update({
+        status: "active",
+        verified_at: now,
+        opted_in_at: now,
+        opt_in_source: optInSource,
+      })
+      .eq("id", sib.id)
+      .eq("status", "pending")
+      .select("*")
+      .maybeSingle();
+    if (!sibActivated) continue;
+    await db
+      .from("whatsapp_verification_codes")
+      .update({ consumed_at: now })
+      .eq("recipient_id", sib.id)
+      .is("consumed_at", null);
+    await recordRecipientEvent(db, {
+      workspaceId: sibActivated.workspace_id,
+      recipientId: sibActivated.id,
+      actorId,
+      eventType: "verified",
+      source: eventSource,
+      phone: sibActivated.phone,
+      details: { method: optInSource, reused_from_recipient_id: activated.id, project_id: sibActivated.project_id },
+    });
+    await recordRecipientEvent(db, {
+      workspaceId: sibActivated.workspace_id,
+      recipientId: sibActivated.id,
+      actorId,
+      eventType: "opt_in",
+      source: eventSource,
+      phone: sibActivated.phone,
+      details: { opt_in_source: optInSource, reused_from_recipient_id: activated.id, reason: "consentimento_do_telefone_na_organizacao" },
+    });
+    if (sibActivated.reports.includes("boas-vindas") && !sibActivated.welcome_sent_at) {
+      await sendRecipientReport(ctx, sibActivated, "boas-vindas", "welcome", actorId, eventSource).catch((e) =>
+        console.error("[vyz] whatsapp recipient boas-vindas", e),
+      );
+    }
   }
 
   return activated;
 }
 
+/** Confirma código de 6 dígitos pelo painel/API (opcional além da confirmação via resposta no WhatsApp). */
+export async function confirmWorkspaceRecipientCode(
+  db: DB,
+  session: WorkspaceSession,
+  recipientId: string,
+  rawCode: string,
+  source: RecipientEventSource,
+): Promise<RecipientView> {
+  assertManagePermission(session);
+  if (!(await hitRateLimit("whatsapp_verify_user", session.user.id))) throw appError("rate_limited");
+  const code = (rawCode ?? "").replace(/\D/g, "");
+  if (code.length !== 6) throw appError("validation", "O código tem 6 dígitos.");
+
+  const current = await getWorkspaceRecipient(db, session, recipientId);
+  if (current.opted_out_at) {
+    throw appError("validation", "Este número respondeu PARAR. Ele só volta a receber quando responder VOLTAR no WhatsApp.");
+  }
+  if (current.status === "active" && current.verified_at) return toRecipientView(current);
+
+  // O código pode ter sido enviado por outro cadastro do mesmo telefone na mesma organização.
+  const { data: samePhone } = await db
+    .from("whatsapp_recipients")
+    .select("*")
+    .eq("workspace_id", current.workspace_id)
+    .eq("phone", current.phone);
+  const candidates = [current, ...(samePhone ?? []).filter((r) => r.id !== current.id)];
+  const codes = await latestCodesByRecipient(db, candidates.map((r) => r.id));
+
+  const own = codes.get(current.id);
+  let matchedOwner: RecipientRow | null = null;
+  for (const c of candidates) {
+    const row = codes.get(c.id);
+    if (codeUsable(row, current.phone) && codeMatches(row, c.id, code)) {
+      matchedOwner = c;
+      break;
+    }
+  }
+
+  if (!matchedOwner) {
+    if (!codeUsable(own, current.phone)) throw appError("validation", "Código expirado. Reenvie um novo código.");
+    const { data: outcome, error } = await db.rpc("whatsapp_recipient_code_consume", {
+      p_code_id: own.id,
+      p_matched: false,
+      p_max_attempts: MAX_ATTEMPTS,
+    });
+    if (error) throw fromPostgrest(error);
+    if (outcome === -1) throw appError("validation", "Código expirado. Reenvie um novo código.");
+    await recordRecipientEvent(db, {
+      workspaceId: current.workspace_id,
+      recipientId: current.id,
+      actorId: session.user.id,
+      eventType: "code_failed",
+      source,
+      phone: current.phone,
+      details: { reason: "codigo_incorreto", attempts: outcome },
+    });
+    throw appError("validation", (outcome ?? 0) >= MAX_ATTEMPTS ? "Muitas tentativas. Peça um novo código." : "Código incorreto.");
+  }
+
+  const matchedRow = codes.get(matchedOwner.id)!;
+  const { data: outcome, error } = await db.rpc("whatsapp_recipient_code_consume", {
+    p_code_id: matchedRow.id,
+    p_matched: true,
+    p_max_attempts: MAX_ATTEMPTS,
+  });
+  if (error) throw fromPostgrest(error);
+  if (outcome === -1) throw appError("validation", "Código expirado. Reenvie um novo código.");
+
+  const activated = await activateRecipientWithSiblings(db, current, "painel", session.user.id, source);
+  return toRecipientView(activated);
+}
+
 /**
  * Chamado pelo webhook quando um número pendente responde o código de 6 dígitos no WhatsApp.
- * Retorna os destinatários ativados (normalmente 1; pode haver >1 se o mesmo telefone foi convidado em 2 orgs).
+ * O mesmo telefone pode ter vários cadastros pendentes (um por espaço). O código é
+ * comparado com o último código de cada pendente SEM contar tentativa; só o código
+ * correspondente é consumido. O cadastro dono do código é ativado e, na mesma
+ * organização, os demais pendentes do telefone também (consentimento por organização).
+ * Pendentes de outras organizações só são ativados se o código deles também conferir.
+ * Se nenhum conferir, conta uma tentativa em cada código pendente.
  */
 export async function verifyRecipientCodeFromWebhook(db: DB, phone: string, code: string): Promise<RecipientRow[]> {
   const { data: pending } = await db
     .from("whatsapp_recipients")
     .select("*")
     .eq("phone", phone)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .is("opted_out_at", null);
+  const rows = pending ?? [];
+  if (!rows.length) return [];
+
+  const codes = await latestCodesByRecipient(db, rows.map((r) => r.id));
+  const matched = rows.filter((r) => {
+    const row = codes.get(r.id);
+    return codeUsable(row, phone) && codeMatches(row, r.id, code);
+  });
+
+  if (!matched.length) {
+    for (const r of rows) {
+      const row = codes.get(r.id);
+      if (!codeUsable(row, phone)) continue;
+      const { data: outcome } = await db.rpc("whatsapp_recipient_code_consume", {
+        p_code_id: row.id,
+        p_matched: false,
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+      await recordRecipientEvent(db, {
+        workspaceId: r.workspace_id,
+        recipientId: r.id,
+        eventType: "code_failed",
+        source: "webhook",
+        phone,
+        details: { reason: "codigo_incorreto", attempts: outcome ?? null },
+      });
+    }
+    return [];
+  }
 
   const activated: RecipientRow[] = [];
-  for (const r of pending ?? []) {
-    try {
-      const ok = await verifyCodeForRecipientRow(db, r, code, "whatsapp", null, "webhook");
-      activated.push(ok);
-    } catch {
-      // código pode ser de outra organização ou incorreto; já contabilizou tentativa via RPC atômica
-    }
+  const doneWorkspaces = new Set<string>();
+  for (const r of matched) {
+    if (doneWorkspaces.has(r.workspace_id)) continue;
+    const row = codes.get(r.id)!;
+    const { data: outcome, error } = await db.rpc("whatsapp_recipient_code_consume", {
+      p_code_id: row.id,
+      p_matched: true,
+      p_max_attempts: MAX_ATTEMPTS,
+    });
+    if (error || outcome === -1) continue;
+    doneWorkspaces.add(r.workspace_id);
+    activated.push(await activateRecipientWithSiblings(db, r, "whatsapp", null, "webhook"));
   }
   return activated;
 }

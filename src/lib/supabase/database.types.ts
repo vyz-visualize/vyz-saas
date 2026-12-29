@@ -4575,6 +4575,7 @@ export type Database = {
           phone: string
           notes: string | null
           scope: string
+          project_id: string | null
           project_ids: string[]
           dashboard_ids: string[]
           reports: string[]
@@ -4615,6 +4616,7 @@ export type Database = {
           phone: string
           notes?: string | null
           scope?: string
+          project_id?: string | null
           project_ids?: string[]
           dashboard_ids?: string[]
           reports?: string[]
@@ -4655,6 +4657,7 @@ export type Database = {
           phone?: string
           notes?: string | null
           scope?: string
+          project_id?: string | null
           project_ids?: string[]
           dashboard_ids?: string[]
           reports?: string[]
@@ -4691,6 +4694,13 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_recipients_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
