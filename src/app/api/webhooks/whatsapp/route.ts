@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   for (const m of messages) {
     const [{ data: subs }, { data: recips }] = await Promise.all([
       db.from("whatsapp_subscriptions").select("id, workspace_id, opted_out_at").eq("phone", m.from).not("verified_at", "is", null),
-      db.from("whatsapp_recipients").select("id, workspace_id, status, verified_at, opted_out_at").eq("phone", m.from),
+      db.from("whatsapp_recipients").select("id, workspace_id, status, verified_at, opted_out_at, project_id, scope").eq("phone", m.from),
     ]);
 
     const subRows = subs ?? [];
@@ -218,7 +218,7 @@ export async function POST(request: Request) {
             eventType: "opt_out",
             source: "webhook",
             phone: m.from,
-            details: { command: "PARAR", previous_status: r.status },
+            details: { command: "PARAR", previous_status: r.status, project_id: r.project_id },
           });
         }
       }
@@ -255,6 +255,31 @@ export async function POST(request: Request) {
           });
         }
       }
+      // Cadastros criados enquanto o telefone estava com PARAR ficaram bloqueados
+      // (declined, sem verificação). VOLTAR ativa esses cadastros se o telefone já
+      // tinha confirmado antes na mesma organização (consentimento por organização).
+      // Sem confirmação anterior na organização, continuam bloqueados.
+      const verifiedWorkspaces = new Set(verifiedRecips.map((r) => r.workspace_id));
+      const blockedUnverified = recipRows.filter(
+        (r) => r.verified_at === null && r.opted_out_at !== null && verifiedWorkspaces.has(r.workspace_id),
+      );
+      if (blockedUnverified.length) {
+        await db
+          .from("whatsapp_recipients")
+          .update({ status: "active", verified_at: now, opted_in_at: now, opt_in_source: "whatsapp", opted_out_at: null, opt_out_reason: null })
+          .in("id", blockedUnverified.map((r) => r.id));
+        for (const r of blockedUnverified) {
+          await recordRecipientEvent(db, {
+            workspaceId: r.workspace_id,
+            recipientId: r.id,
+            eventType: "resumed",
+            source: "webhook",
+            phone: m.from,
+            details: { command: "VOLTAR", previous_status: r.status, next_status: "active", project_id: r.project_id, reused_from_recipient_id: verifiedRecips.find((v) => v.workspace_id === r.workspace_id)?.id ?? null },
+          });
+        }
+      }
+
       const resumableIds = verifiedRecips.map((r) => r.id);
       if (resumableIds.length) {
         await db
@@ -268,11 +293,11 @@ export async function POST(request: Request) {
             eventType: "resumed",
             source: "webhook",
             phone: m.from,
-            details: { command: "VOLTAR" },
+            details: { command: "VOLTAR", project_id: r.project_id },
           });
         }
       }
-      if (subIds.length || resumableIds.length) {
+      if (subIds.length || resumableIds.length || blockedUnverified.length) {
         const replyRes = await sendText(m.from, RESUME_REPLY);
         if (subIds.length) {
           await recordOut(db, subIds[0], "texto", replyRes, null, {
@@ -280,10 +305,11 @@ export async function POST(request: Request) {
             phone: m.from,
             triggeredBy: "webhook_inbound",
           });
-        } else if (verifiedRecips.length) {
+        } else if (verifiedRecips.length || blockedUnverified.length) {
+          const anchor = verifiedRecips[0] ?? blockedUnverified[0];
           await recordRecipientMessage(db, {
-            workspaceId: verifiedRecips[0].workspace_id,
-            recipientId: verifiedRecips[0].id,
+            workspaceId: anchor.workspace_id,
+            recipientId: anchor.id,
             phone: m.from,
             direction: "out",
             kind: "texto",
